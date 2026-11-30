@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="拡大しても模様が続く、色鮮やかなフラクタルを探索。">
+  <title>フラクタル探索室</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, 'Yu Gothic UI', sans-serif; background: #0b0d15; color: #f0f2fc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 280px; }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
+    .shell { max-width: 1500px; margin: auto; padding: clamp(15px, 3.2vw, 48px); }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 22px; }
+    h1 { font-size: clamp(1.65rem, 4.4vw, 3rem); margin: 0; letter-spacing: -.055em; line-height: 1.1; }
+    .title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+    .version { color: #acb5ce; font: .75rem ui-monospace, monospace; border: 1px solid #383e55; border-radius: 999px; padding: 4px 8px; }
+    header p { color: #a5abc1; font-size: .9rem; margin: 10px 0 0; }
+    .zoom-readout { flex-shrink: 0; text-align: right; }
+    .zoom-readout span { display: block; color: #aeb4cb; font-size: .75rem; margin-bottom: 4px; }
+    output { color: #a7f0e8; font: 600 clamp(.9rem, 2vw, 1.2rem) ui-monospace, Consolas, monospace; }
+    .stage { position: relative; min-height: 310px; height: clamp(310px, 62svh, 900px); overflow: hidden; border: 1px solid #383b53; border-radius: 20px; background: #151424; isolation: isolate; box-shadow: 0 18px 50px #0006; }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+    canvas.dragging { cursor: grabbing; }
+    canvas:focus-visible { outline-offset: -4px; }
+    .classic-view { position: absolute; inset: 0; pointer-events: none; }
+    .stage::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 40px #05061055; pointer-events: none; }
+    .message { position: absolute; inset: 0; margin: auto; display: grid; place-content: center; padding: 2rem; text-align: center; color: #dedff1; pointer-events: none; }
+    [hidden] { display: none !important; }
+    .zoom-buttons { position: absolute; z-index: 1; right: 14px; bottom: 14px; display: flex; gap: 6px; }
+    .zoom-buttons button { width: 46px; height: 46px; padding: 0; font-size: 1.4rem; }
+    button { border: 1px solid #3a3d57; border-radius: 10px; background: #151827; padding: 9px 13px; min-height: 42px; color: #e8eaf8; }
+    button:hover { background: #23283c; border-color: #848bac; }
+    button[aria-pressed="true"] { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; justify-content: space-between; margin-top: 14px; }
+    .diagram-bar { display: grid; grid-template-columns: minmax(230px, 310px) minmax(0, 1fr); align-items: center; gap: 12px 20px; margin-bottom: 14px; }
+    .diagram-bar label { display: grid; gap: 5px; color: #b6bed4; font-size: .83rem; }
+    select { width: 100%; color: #f0f2fc; background: #171b2a; border: 1px solid #40465e; border-radius: 10px; padding: 9px 12px; min-height: 44px; font: inherit; font-size: 1rem; }
+    .diagram-info h2 { margin: 0; font-size: 1rem; }
+    .diagram-info small { color: #a7f0e8; font: .73rem ui-monospace, monospace; }
+    .diagram-info p { margin: 4px 0 0; color: #b6bed4; font-size: .83rem; line-height: 1.5; }
+    .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
+    .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
+    @media (max-width: 580px) {
+      header { flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+      .zoom-readout { text-align: left; }
+      .zoom-readout span { display: inline; margin-right: 6px; }
+      header p { line-height: 1.55; }
+      .diagram-bar { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .stage { height: 49svh; border-radius: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.0.0</span></div>
+        <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
+      </div>
+      <div class="zoom-readout"><span id="zoom-label">倍率</span><output id="zoom" aria-labelledby="zoom-label" aria-live="off">1.00×</output></div>
+    </header>
+    <div class="diagram-bar">
+      <label for="diagram">図形
+        <select id="diagram" disabled>
+          <option value="bloom">オーロラ模様</option>
+          <option value="koch">コッホ雪片</option>
+          <option value="triangle">シェルピンスキーのギャスケット</option>
+          <option value="carpet">シェルピンスキーのカーペット</option>
+          <option value="mandelbrot">マンデルブロ集合</option>
+        </select>
+      </label>
+      <div class="diagram-info" aria-live="polite">
+        <h2 id="diagram-name">オーロラ模様</h2>
+        <small id="diagram-english" lang="en">Aurora Pattern</small>
+        <p id="diagram-detail">異なる尺度の模様が重なり、拡大すると細部が現れます。</p>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="view" tabindex="0" aria-label="フラクタル。矢印キーで移動、プラス・マイナスキーでズーム" aria-describedby="instructions"></canvas>
+      <canvas id="classic-view" class="classic-view" aria-hidden="true" hidden></canvas>
+      <p class="message" id="message" role="status">フラクタルを読み込み中…</p>
+      <div class="zoom-buttons" role="group" aria-label="ズーム操作">
+        <button type="button" data-action="out" aria-label="縮小" disabled>−</button>
+        <button type="button" data-action="in" aria-label="拡大" disabled>+</button>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="group" role="group" aria-label="配色">
+        <span class="group-label" aria-hidden="true">配色</span>
+        <button type="button" data-palette="0" aria-pressed="true" disabled><i class="swatch" style="--swatch:#b597ff" aria-hidden="true"></i>オーロラ</button>
+        <button type="button" data-palette="1" aria-pressed="false" disabled><i class="swatch" style="--swatch:#ff9a71" aria-hidden="true"></i>サンセット</button>
+        <button type="button" data-palette="2" aria-pressed="false" disabled><i class="swatch" style="--swatch:#43dce1" aria-hidden="true"></i>深海</button>
+      </div>
+      <div class="group" role="group" aria-label="表示操作">
+        <button type="button" data-action="auto" aria-pressed="false" disabled>自動ズーム</button>
+        <button type="button" data-action="reset" disabled>初期位置</button>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./explorer.js"></script>
+</body>
+</html>
