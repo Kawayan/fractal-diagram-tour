@@ -22,6 +22,9 @@ export function encodeSharedView(diagram, palette, { x, y, level, phase }, optio
 }
 
 const exhibitOptionRanges = {
+  newton: { degree: [3, 5, true, 3] },
+  multibrot: { power: [3, 5, true] },
+  buddha: { samples: [2000, 144000, true] },
   ...Object.fromEntries(Object.entries(curveGenerations).map(([name, [min, max]]) =>
     [name, { generation: [min, max, true], progress: [0, 1] }])),
   gosper: { progress: [0, 1] },
@@ -60,8 +63,8 @@ export function decodeSharedView(hash, diagrams, paletteCount) {
   }
   if (Object.hasOwn(exhibitOptionRanges, diagram)) {
     shared.options = {};
-    for (const [key, [min, max, integer]] of Object.entries(exhibitOptionRanges[diagram])) {
-      const raw = params.get(key) ?? '';
+    for (const [key, [min, max, integer, legacy]] of Object.entries(exhibitOptionRanges[diagram])) {
+      const raw = params.get(key) ?? (legacy === undefined ? '' : String(legacy));
       if (!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(raw)) return;
       const value = Number(raw);
       if (value < min || value > max || (integer && !Number.isInteger(value))) return;

@@ -27,15 +27,20 @@ test('neighboring reduced fractions have tangent Ford circles', () => {
   assert(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - a.radius - b.radius) < 1e-12);
 });
 
-test('Newton colors the three roots separately and leaves zero unclassified', async () => {
-  const sample = async (x, y) => {
+test('Newton colors 3–5 roots separately and leaves zero unclassified', async () => {
+  const sample = async (x, y, degree) => {
     const view = { x: toViewFixed(x), y: toViewFixed(y), level: 0n, phase: 0 };
-    const pixels = await renderMandelbrot({ name: 'newton', view, scale: 1, palette: palettes[0].escape,
+    const pixels = await renderMandelbrot({ name: 'newton', options: { degree }, view, scale: 1, palette: palettes[0].escape,
       width: 1, height: 1, preview: true }, () => true);
     return new Uint32Array(pixels)[0];
   };
-  const roots = await Promise.all([sample(1, 0), sample(-0.5, Math.sqrt(3) / 2), sample(-0.5, -Math.sqrt(3) / 2)]);
-  assert.equal(new Set([...roots, await sample(0, 0)]).size, 4);
+  for (const degree of [3, 4, 5]) {
+    const roots = await Promise.all(Array.from({ length: degree }, (_, i) => {
+      const angle = 2 * Math.PI * i / degree;
+      return sample(Math.cos(angle), Math.sin(angle), degree);
+    }));
+    assert.equal(new Set([...roots, await sample(0, 0, degree)]).size, degree + 1);
+  }
 });
 
 test('Harper bands match zero and half magnetic flux', () => {

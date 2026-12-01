@@ -1,5 +1,5 @@
 import { viewUnit } from './classic-view.js';
-import { createDensityOrbit, exhibitRandom, growDla, renderPointExhibit } from './point-exhibits.js';
+import { createDensityOrbit, exhibitRandom, growDla, renderBuddhabrot, renderPointExhibit } from './point-exhibits.js';
 import { harperBands, renderButterfly } from './hofstadter.js';
 
 const deepMandelbrotLevel = 36n;
@@ -254,25 +254,55 @@ function createShipSampler(view, scale, width, height, iterations) {
   };
 }
 
-function createNewtonSampler(view, scale, width, height, iterations) {
+function createComplexVariant(name, view, scale, width, height, iterations, options) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  const power = options?.power ?? 2;
+  return (column, row, dx = 0, dy = 0) => {
+    const px = left + (column + dx / 4) * step;
+    const py = top - (row + dy / 4) * step;
+    let x = name === 'phoenix' ? px : 0;
+    let y = name === 'phoenix' ? py : 0;
+    let previousX = 0, previousY = 0;
+    for (let i = 0; i < iterations; i++) {
+      const xx = x * x, yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude > 16) return smoothEscape(i, magnitude);
+      let re = xx - yy, im = 2 * x * y;
+      for (let degree = 2; degree < power; degree++) [re, im] = [re * x - im * y, re * y + im * x];
+      if (name === 'phoenix') {
+        [x, y, previousX, previousY] = [re + 0.5667 - 0.5 * previousX, im - 0.5 * previousY, x, y];
+      } else {
+        x = re + px;
+        y = (name === 'tricorn' ? -im : im) + py;
+      }
+    }
+    return null;
+  };
+}
+
+function createNewtonSampler(view, scale, width, height, iterations, degree) {
   const { left, top, step } = shallowViewport(view, scale, width, height);
   const limit = Math.min(iterations, 120);
-  const rootY = Math.sqrt(3) / 2;
+  const sector = 2 * Math.PI / degree;
+  const roots = Array.from({ length: degree }, (_, index) => [Math.cos(index * sector), Math.sin(index * sector)]);
   return (column, row, dx = 0, dy = 0) => {
     let x = left + (column + dx / 4) * step;
     let y = top - (row + dy / 4) * step;
     for (let i = 0; i < limit; i++) {
-      const root = x > 0 ? 0 : y > 0 ? 1 : 2;
-      const offsetX = x - (root === 0 ? 1 : -0.5);
-      const offsetY = y - (root === 0 ? 0 : root === 1 ? rootY : -rootY);
-      if (offsetX * offsetX + offsetY * offsetY < 1e-12) return root + 0.85 / (1 + i * 0.08);
       const xx = x * x;
       const yy = y * y;
       const magnitude = xx + yy;
       if (magnitude === 0 || !Number.isFinite(magnitude)) return null;
-      const denominator = 3 * magnitude * magnitude;
-      y = 2 * y / 3 - 2 * x * y / denominator;
-      x = 2 * x / 3 + (xx - yy) / denominator;
+      if (Math.abs(magnitude - 1) < 3e-6) {
+        const root = (degree + Math.round(Math.atan2(y, x) / sector)) % degree;
+        const [rx, ry] = roots[root];
+        if ((x - rx) ** 2 + (y - ry) ** 2 < 1e-12) return root + 0.85 / (1 + i * 0.08);
+      }
+      let re = xx - yy, im = 2 * x * y;
+      for (let exponent = 2; exponent < degree - 1; exponent++) [re, im] = [re * x - im * y, re * y + im * x];
+      const denominator = degree * (re * re + im * im);
+      y = (degree - 1) * y / degree - im / denominator;
+      x = (degree - 1) * x / degree + re / denominator;
     }
     return null;
   };
@@ -309,11 +339,13 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   const deep = quadratic && view.level >= deepMandelbrotLevel;
   const level = Number(view.level);
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
+  const newtonDegree = options?.degree ?? 3;
   const colors = makeMandelbrotColors(palette);
   if (name === 'fern' || name === 'dla' || name === 'flame') {
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
+  if (name === 'buddha') return renderBuddhabrot(options, shallowViewport(view, scale, width, height), width, height, colors, isCurrent);
   const julia = name === 'julia' ? options : undefined;
   if (name === 'mandelbrot' && !deep && kernel) {
     try {
@@ -328,7 +360,8 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   if (deep) sample = createDeepSampler(view, scale, width, height, iterations, julia);
   else if (julia) sample = createJuliaSampler(view, scale, width, height, iterations, julia);
   else if (name === 'ship') sample = createShipSampler(view, scale, width, height, iterations);
-  else if (name === 'newton') sample = createNewtonSampler(view, scale, width, height, iterations);
+  else if (name === 'newton') sample = createNewtonSampler(view, scale, width, height, iterations, newtonDegree);
+  else if (['multibrot', 'tricorn', 'phoenix'].includes(name)) sample = createComplexVariant(name, view, scale, width, height, iterations, options);
   else sample = createShallowSampler(view, scale, width, height, iterations);
   const bands = colors.length - 1;
   const frequency = palette.frequency ?? 0.28;
@@ -347,7 +380,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     if (value === -1) return bands;
     if (name === 'newton') {
       const root = Math.floor(value);
-      return Math.floor(bands * (0.02 + root * 0.15 + (value - root) * 0.12));
+      return Math.floor(bands * (0.02 + (root + (value - root) * 0.8) * 0.45 / newtonDegree));
     }
     const phase = value * frequency + offset;
     return Math.min(bands - 1, Math.floor((phase - Math.floor(phase)) * bands));
@@ -495,7 +528,9 @@ export function createMandelbrotRenderer(present, onError) {
     ${createShallowSampler}
     ${createJuliaSampler}
     ${createShipSampler}
+    ${createComplexVariant}
     ${createNewtonSampler}
+    ${renderBuddhabrot}
     ${renderMandelbrotWasm}
     ${renderMandelbrot}
     (${runMandelbrotWorker})(${JSON.stringify(mandelbrotWasmUrl)});

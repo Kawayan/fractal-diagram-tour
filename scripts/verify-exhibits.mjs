@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export const exhibitNames = ['julia', 'ship', 'newton', 'apollonian', 'dragon', 'pythagoras', 'gosper',
-  'fern', 'dla', 'flame', 'butterfly', 'menger', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford'];
+  'fern', 'dla', 'flame', 'butterfly', 'menger', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford',
+  'multibrot', 'tricorn', 'phoenix', 'buddha'];
 
 function installExhibitObservers() {
   window.exhibitFrames = {};
@@ -123,6 +124,23 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     }
     await afterPaint(diagram, () => click('[data-palette="7"]'));
     if (diagram === 'julia') await afterPaint(diagram, () => change('#julia-preset', '1'));
+    if (diagram === 'julia') {
+      for (const preset of ['3', '4']) {
+        await afterPaint(diagram, () => change('#julia-preset', preset));
+        assert.notEqual(new URLSearchParams((await share()).slice(1)).get('cx'), null);
+      }
+    }
+    if (diagram === 'multibrot' || diagram === 'newton') {
+      await afterPaint(diagram, () => change('#iteration-degree', '5'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get(diagram === 'newton' ? 'degree' : 'power'), '5');
+    }
+    if (diagram === 'buddha') {
+      const previous = Number(new URLSearchParams((await share()).slice(1)).get('samples'));
+      await click('[data-action=buddha-play]');
+      await waitFor(`parseInt(document.querySelector('#buddha-samples').value) > ${previous}`);
+      await afterPaint(diagram, () => click('[data-action=buddha-play]'));
+      assert(Number(new URLSearchParams((await share()).slice(1)).get('samples')) > previous);
+    }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
     if (['hilbert', 'moore', 'peano', 'levy'].includes(diagram)) {
       await afterPaint(diagram, () => change('#path-generation', '2'));
@@ -168,7 +186,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await drive('zoom');
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
-    const raster = ['julia', 'ship', 'newton', 'fern', 'dla', 'flame', 'butterfly'].includes(diagram);
+    const raster = ['julia', 'ship', 'newton', 'fern', 'dla', 'flame', 'butterfly', 'multibrot', 'tricorn', 'phoenix', 'buddha'].includes(diagram);
     await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
     const { drag, zoom, recordCopies } = await evaluate('endBench()');
     const settle = await evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);

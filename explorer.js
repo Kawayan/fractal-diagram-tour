@@ -193,6 +193,10 @@ const highlights = {
   levy: [['C字の輪郭', 0, 0, 0], ['輪郭の細部', 0.45, 0.20, 1.9]],
   cantor: [['四隅の島', 0, 0, 0], ['左上の小さな島', -0.91, 0.91, 3.2]],
   ford: [['1/2の接点', 0, -0.75, 2.5], ['2/5の接点', -0.2, -0.75, 5]],
+  multibrot: [['集合の全体', 0, 0, 0], ['右側の境界', 0.65, 0.05, 1.8]],
+  tricorn: [['三つの角', -0.25, 0, 0], ['左の角の先端', -1.7, 0, 2]],
+  phoenix: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
+  buddha: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
   fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
   flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
@@ -339,7 +343,7 @@ async function start() {
   let classicRenderer;
   let classicView;
   let rasterFrameReady = false;
-  const juliaPresets = [[-1, 0], [-0.12256117, 0.74486177], [-0.8, 0.156]].map(([x, y]) => ({
+  const juliaPresets = [[-1, 0], [-0.12256117, 0.74486177], [-0.8, 0.156], [-1.75487767, 0], [0, 1]].map(([x, y]) => ({
     x: toViewFixed(x), y: toViewFixed(y), level: 0n,
   }));
   let diagramOptions;
@@ -348,6 +352,7 @@ async function start() {
   let pathPlaying = false;
   let pathTime;
   let dlaTimer = 0;
+  let buddhaTimer = 0;
   let previewTimer = 0;
   let dragPreview = false;
   let autoFocus;
@@ -504,6 +509,11 @@ async function start() {
   const fordOptions = document.querySelector('#ford-options');
   const fordNumerator = document.querySelector('#ford-numerator');
   const fordDenominator = document.querySelector('#ford-denominator');
+  const degreeOptions = document.querySelector('#degree-options');
+  const degreeSelect = document.querySelector('#iteration-degree');
+  const buddhaOptions = document.querySelector('#buddha-options');
+  const buddhaPlay = buddhaOptions.querySelector('button');
+  const buddhaSamples = document.querySelector('#buddha-samples');
   const treeOptions = document.querySelector('#tree-options');
   const treeAngle = document.querySelector('#tree-angle');
   const treeAngleValue = document.querySelector('#tree-angle-value');
@@ -639,6 +649,41 @@ async function start() {
     startTour(null, [`${p}/${q}`, x, -0.75, Math.max(1, Math.log2(q ** 2 / 2))]);
   };
   fordOptions.oninput = () => fordNumerator.setCustomValidity('');
+
+  function updateComplexControls() {
+    const isNewton = diagram === 'newton';
+    degreeOptions.hidden = !isNewton && diagram !== 'multibrot';
+    degreeOptions.querySelector('label').textContent = isNewton ? '根の数' : '次数';
+    if (!degreeOptions.hidden) degreeSelect.value = diagramOptions[isNewton ? 'degree' : 'power'];
+    buddhaOptions.hidden = diagram !== 'buddha';
+    if (!buddhaOptions.hidden) buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
+  }
+
+  degreeSelect.onchange = () => {
+    diagramOptions[diagram === 'newton' ? 'degree' : 'power'] = Number(degreeSelect.value);
+    classicRenderer.cancel();
+    rasterFrameReady = false;
+    requestDraw();
+  };
+
+  function setBuddhaPlaying(value) {
+    clearTimeout(buddhaTimer);
+    buddhaTimer = value ? setTimeout(() => {
+      diagramOptions.samples = Math.min(144000, diagramOptions.samples + 4000);
+      buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
+      setBuddhaPlaying(diagramOptions.samples < 144000);
+    }, 220) : 0;
+    buddhaPlay.textContent = value ? '積算を停止' : '積算を再生';
+    requestDraw();
+  }
+
+  buddhaPlay.onclick = () => {
+    if (!buddhaTimer && diagramOptions.samples === 144000) {
+      diagramOptions.samples = 2000;
+      buddhaSamples.textContent = '2000 試行';
+    }
+    setBuddhaPlaying(!buddhaTimer);
+  };
 
   pathGeneration.oninput = () => {
     diagramOptions.generation = pathGeneration.valueAsNumber;
@@ -974,6 +1019,7 @@ async function start() {
     setControlsEnabled(false);
     setJuliaPicking(false);
     setDlaPlaying(false);
+    setBuddhaPlaying(false);
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
     diagramOptions = shared?.options ?? (name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name));
@@ -992,6 +1038,7 @@ async function start() {
     }
     updateJuliaControls();
     updateGeometryControls();
+    updateComplexControls();
     updatePointControls();
     updateSpongeControls();
     updateTourControls();
@@ -1007,7 +1054,7 @@ async function start() {
   const diagramFilter = document.querySelector('#diagram-filter');
   const diagramGroups = {
     patterns: ['bloom', 'rosette', 'labyrinth', 'ripples'],
-    complex: ['mandelbrot', 'julia', 'ship', 'newton'],
+    complex: ['mandelbrot', 'julia', 'ship', 'newton', 'multibrot', 'tricorn', 'phoenix', 'buddha'],
     geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford'],
     growth: ['fern', 'dla', 'flame', 'butterfly'],
     solid: ['menger'],
@@ -1158,6 +1205,7 @@ async function start() {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
     juliaPreset.disabled = !enabled;
     pathGeneration.disabled = !enabled;
+    degreeSelect.disabled = !enabled;
     fordNumerator.disabled = fordDenominator.disabled = !enabled;
     treeAngle.disabled = !enabled;
     dlaSeed.disabled = !enabled;
@@ -1178,6 +1226,7 @@ async function start() {
   function showFailure(error) {
     console.error(error);
     unavailable = true;
+    setBuddhaPlaying(false);
     setDlaPlaying(false);
     setPathPlaying(false);
     takeControl();
