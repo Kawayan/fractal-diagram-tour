@@ -19,12 +19,17 @@ export const diagrams = {
   dragon: { maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
   pythagoras: { maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n] },
   gosper: { maxLevel: 6n, label: 'ゴスパー曲線', english: 'Gosper Curve', detail: '60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。', span: 2.65, yScale: 1, focus: [0n, 0n] },
+  fern: { raster: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)] },
+  dla: { raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。', span: 3.25, yScale: 1, focus: [0n, 0n] },
+  flame: { raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)] },
 };
 
 export function initialExhibitOptions(name) {
   if (name === 'dragon') return { generation: 11, progress: 1 };
   if (name === 'gosper') return { progress: 1 };
   if (name === 'pythagoras') return { angle: 45 };
+  if (name === 'dla') return { seed: 103, particles: 850 };
+  if (name === 'flame') return { preset: 0 };
 }
 
 export function worldSpan(name, aspect) {
@@ -159,7 +164,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
-        mandelbrot.draw({ name, options, view, scale, palette: escape, width, height, preview });
+        mandelbrot.draw({ name, options: options && { ...options }, view, scale, palette: escape, width, height, preview });
         return;
       }
       const { width, height } = canvas;

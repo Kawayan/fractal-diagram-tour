@@ -23,6 +23,8 @@ const exhibitOptionRanges = {
   dragon: { generation: [3, 13, true], progress: [0, 1] },
   gosper: { progress: [0, 1] },
   pythagoras: { angle: [25, 65, true] },
+  dla: { seed: [0, 4294967295, true], particles: [1, 3000, true] },
+  flame: { preset: [0, 1, true] },
 };
 
 export function decodeSharedView(hash, diagrams, paletteCount) {
