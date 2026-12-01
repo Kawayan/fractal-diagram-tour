@@ -1,0 +1,33 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: WebAssembly, standalone HTML and tests
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Set up the pinned Rust toolchain
+        run: rustup show
+      - name: Build WebAssembly
+        run: node scripts/build-mandelbrot-wasm.mjs
+      - name: Regenerate standalone HTML
+        run: node scripts/build-standalone.mjs
+      - name: Run regression tests
+        run: node --test
+      - name: Verify generated files are current
+        run: git diff --exit-code -- native/mandelbrot.wasm fractal-explorer.html

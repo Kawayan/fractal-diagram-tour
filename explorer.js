@@ -351,7 +351,7 @@ async function start() {
   function drawPattern() {
     updateOffsets(x, y);
     renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
-    recording.capture(canvas);
+    recording.capture(canvas, requestDraw);
   }
 
   function draw(now) {

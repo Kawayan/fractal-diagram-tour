@@ -142,4 +142,28 @@ node scripts/benchmark-input.mjs --settle
 - 速度スライダーの範囲と刻み、追加配色の切り替え、2^40倍の構図と配色の共有、PNG保存を両版で確認しました。Node.jsの回帰テスト5件も通過しました。
 - [READMEの操作デモ](fractal-explorer-demo.gif)を、v1.3.0の配色切り替えから録画停止と保存操作までを収めたGIFに更新しました。
 
+### 録画と精細描画の最適化（ローカル検証）
+
+録画は1枚のCanvasを使い、描画が変わったときに最大30fpsで更新します。静止中は短い間隔で動画の時間を進めるための更新だけを行います。マンデルブロ集合では、通常倍率の反復計算と輪郭補正をRustのWebAssemblyモジュールで実行します。深い倍率では、BigIntで求めた基準軌道を使い、必要な画素だけ正確なBigInt計算に切り替えます。
+
+Windows 11のChrome 158.0.8127.37で、v1.3.0のコミット `a6bfba8` と比較しました。精細描画の数値は各操作を2回測った中央値です。
+
+| デスクトップ相当の精細描画 | v1.3.0 | 最適化後 |
+| --- | ---: | ---: |
+| 渦の入口・ドラッグ後 | 314.6 ms | 234.7 ms |
+| 渦の入口・連続ズーム後 | 431.4 ms | 323.9 ms |
+| 2^40倍・ドラッグ後 | 316.7 ms | 201.9 ms |
+| 2^40倍・連続ズーム後 | 280.1 ms | 200.8 ms |
+
+端末ピクセル比2のデスクトップ相当でオーロラ模様を録画しながら同じ操作を行うと、録画用の全面コピーは365回から173回、ドラッグ入力遅延（p95）は17.2msから13.8msになりました。
+
+同条件のマンデルブロ集合では全面コピーが418回から179回になり、ズーム入力遅延（p95）は14.4msから11.4ms、ドラッグ入力遅延（p95）は10.7msから14.0msでした。通常版と単体HTML版でRustによる描画を確認し、WebAssemblyなしの描画と、静止場面を含む録画の保存・再生も確認しました。
+
+```powershell
+node scripts/benchmark-input.mjs --settle --runs 2 --seconds 0.35 --ref a6bfba8
+node scripts/benchmark-input.mjs --settle --runs 2 --seconds 0.35
+node scripts/benchmark-input.mjs --record --diagram bloom --diagram mandelbrot --dpr 2 --seconds 3 --ref a6bfba8
+node scripts/benchmark-input.mjs --record --diagram bloom --diagram mandelbrot --dpr 2 --seconds 3
+```
+
 [公開サイト](https://kawayan.github.io/fractal-diagram-tour/)

@@ -49,9 +49,21 @@
 
 - `index.html` と `explorer.js` が通常版の画面と操作を担当します。
 - `canvas-renderer.js`、`classic-renderer.js`、`mandelbrot.js` が描画を担当します。Three.jsは `vendor/` に同梱しています。
+- マンデルブロ集合の通常倍率は、Web Worker内で `native/mandelbrot.wasm` を使って計算します。WebAssemblyを使えない環境ではJavaScriptの描画に切り替わります。深い倍率ではBigIntの基準軌道と摂動計算を使います。
 - `fractal-explorer.html` は同じ実装と依存ファイルを埋め込んだ単体版です。変更後は `node scripts/build-standalone.mjs` で再生成します。
 - Node.js 22以降で `node --test` を実行すると、深いズームと共有リンクの回帰テストを実行できます。
 - Chromeをインストールした環境で `node scripts/benchmark-input.mjs` を実行すると、8図形の入力追従を計測できます。Chromeのパスは `--chrome` で指定できます。
 - `node scripts/benchmark-input.mjs --settle` で、マンデルブロ集合の操作終了後に精細画像が表示されるまでの時間と、その内訳を計測できます。
+- `node scripts/benchmark-input.mjs --record --diagram mandelbrot --dpr 2` で、録画中の入力追従を計測できます。`--js-only` を付けると計算をJavaScriptに切り替えて比較できます。
+
+RustのバージョンとWebAssemblyターゲットは `rust-toolchain.toml` で指定しています。Rustupを利用できる環境で、次の手順でWebAssemblyと単体版を再生成します。
+
+```powershell
+node scripts/build-mandelbrot-wasm.mjs
+node scripts/build-standalone.mjs
+node --test
+```
+
+[GitHub Actions](.github/workflows/ci.yml) はPRと `main` へのプッシュで同じ手順を実行し、再生成したWebAssemblyと単体HTMLがコミット内のファイルと一致することを確認します。
 
 [ロードマップと検証記録](docs/roadmap.md)
