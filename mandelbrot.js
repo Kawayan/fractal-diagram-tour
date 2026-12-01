@@ -2,6 +2,8 @@ import { viewUnit } from './classic-view.js';
 
 const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
+const mandelbrotWasmUrl = new URL('./native/mandelbrot.wasm', import.meta.url).href;
+let mandelbrotWasm;
 
 export function mandelbrotPixelBudget(level, preview) {
   if (level < deepMandelbrotLevel) return preview ? 95000 : 1400000;
@@ -65,11 +67,19 @@ function createDeepSampler(view, scale, width, height, iterations) {
   const refX = nearLandmark ? 0n : centerX;
   const refY = nearLandmark ? one : centerY;
   const floatScale = 2 ** Number(precision);
-  const orbit = [];
+  const orbitX = new Float64Array(iterations);
+  const orbitY = new Float64Array(iterations);
+  const orbitMagnitude = new Float64Array(iterations);
+  let orbitLength = 0;
   let x = 0n;
   let y = 0n;
   for (let i = 0; i < iterations; i++) {
-    orbit.push([Number(x) / floatScale, Number(y) / floatScale]);
+    const rx = Number(x) / floatScale;
+    const ry = Number(y) / floatScale;
+    orbitX[i] = rx;
+    orbitY[i] = ry;
+    orbitMagnitude[i] = rx * rx + ry * ry;
+    orbitLength++;
     const xx = x * x;
     const yy = y * y;
     if (xx + yy > escapeRadius) break;
@@ -77,26 +87,35 @@ function createDeepSampler(view, scale, width, height, iterations) {
     x = ((xx - yy) >> precision) + refX;
   }
 
+  // Only problematic pixels need BigInt coordinates. Compute perturbation
+  // deltas directly in doubles after subtracting the reference in fixed point.
+  const deltaLeft = Number(left - refX) / floatScale;
+  const deltaTop = Number(top - refY) / floatScale;
+  const deltaStep = Number(step) / floatScale;
+  const deltaQuarter = Number(quarterStep) / floatScale;
   return (column, row, sampleX = 0, sampleY = 0) => {
-    const cx = left + pixelOffset(column, sampleX);
-    const cy = top - pixelOffset(row, sampleY);
-    const dcX = Number(cx - refX) / floatScale;
-    const dcY = Number(cy - refY) / floatScale;
+    const dcX = deltaLeft + column * deltaStep + sampleX * deltaQuarter;
+    const dcY = deltaTop - row * deltaStep - sampleY * deltaQuarter;
     let dx = 0;
     let dy = 0;
-    for (let i = 0; i < orbit.length; i++) {
-      const [rx, ry] = orbit[i];
+    for (let i = 0; i < orbitLength; i++) {
+      const rx = orbitX[i];
+      const ry = orbitY[i];
       const px = rx + dx;
       const py = ry + dy;
       const magnitude = px * px + py * py;
       if (magnitude > 16) return smoothEscape(i, magnitude);
       // Cancellation near a critical point can invalidate a perturbation.
-      if (magnitude < 1e-8 * (rx * rx + ry * ry)) return exactEscape(cx, cy);
+      if (magnitude < 1e-8 * orbitMagnitude[i]) {
+        return exactEscape(left + pixelOffset(column, sampleX), top - pixelOffset(row, sampleY));
+      }
       const nextX = (2 * rx + dx) * dx - (2 * ry + dy) * dy + dcX;
       dy = 2 * (rx * dy + ry * dx + dx * dy) + dcY;
       dx = nextX;
     }
-    return orbit.length < iterations ? exactEscape(cx, cy) : null;
+    return orbitLength < iterations
+      ? exactEscape(left + pixelOffset(column, sampleX), top - pixelOffset(row, sampleY))
+      : null;
   };
 }
 
@@ -141,12 +160,17 @@ function makeMandelbrotColors(palette) {
   return colors;
 }
 
-function createShallowSampler(view, scale, width, height, iterations) {
+function shallowViewport(view, scale, width, height) {
   const level = Number(view.level);
   const zoomScale = 2 ** -level;
   const step = scale * zoomScale / height;
   const left = Number(view.x) / Number(viewUnit) * zoomScale - (width - 1) * step / 2;
   const top = Number(view.y) / Number(viewUnit) * zoomScale + (height - 1) * step / 2;
+  return { left, top, step };
+}
+
+function createShallowSampler(view, scale, width, height, iterations) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
 
   return (column, row, dx = 0, dy = 0) => {
     const cx = left + (column + dx / 4) * step;
@@ -168,13 +192,47 @@ function createShallowSampler(view, scale, width, height, iterations) {
   };
 }
 
-async function renderMandelbrot({ view, scale, palette, width, height, preview }, isCurrent) {
-  const pixels = new Uint32Array(width * height);
+async function renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  const frame = kernel.mandelbrot_frame(
+    width, height, iterations, preview ? 0 : 1, left, top, step,
+    palette.frequency ?? 0.28, palette.offset ?? 0, colors.length,
+  );
+  try {
+    new Uint32Array(kernel.memory.buffer, kernel.mandelbrot_colors(frame), colors.length).set(colors);
+    const rowsPerCall = Math.max(1, Math.min(8, Math.floor(4096 / width)));
+    let sliceStart = performance.now();
+    for (let refine = 0; refine < (preview ? 1 : 2); refine++) {
+      for (let row = 0; row < height; row += rowsPerCall) {
+        kernel.mandelbrot_rows(frame, row, Math.min(row + rowsPerCall, height), refine);
+        if (performance.now() - sliceStart >= 8) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (!isCurrent()) return;
+          sliceStart = performance.now();
+        }
+      }
+    }
+    return new Uint8Array(kernel.memory.buffer, kernel.mandelbrot_pixels(frame), width * height * 4).slice().buffer;
+  } finally {
+    kernel.mandelbrot_free(frame);
+  }
+}
+
+export async function renderMandelbrot({ view, scale, palette, width, height, preview }, isCurrent, kernel = mandelbrotWasm) {
   const deep = view.level >= deepMandelbrotLevel;
   const level = Number(view.level);
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
-  const sample = deep ? createDeepSampler(view, scale, width, height, iterations) : createShallowSampler(view, scale, width, height, iterations);
   const colors = makeMandelbrotColors(palette);
+  if (!deep && kernel) {
+    try {
+      return await renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent);
+    } catch {
+      mandelbrotWasm = undefined;
+      if (!isCurrent()) return;
+    }
+  }
+  const pixels = new Uint32Array(width * height);
+  const sample = deep ? createDeepSampler(view, scale, width, height, iterations) : createShallowSampler(view, scale, width, height, iterations);
   const bands = colors.length - 1;
   const frequency = palette.frequency ?? 0.28;
   const offset = palette.offset ?? 0;
@@ -253,12 +311,24 @@ async function renderMandelbrot({ view, scale, palette, width, height, preview }
   return pixels.buffer;
 }
 
-function runMandelbrotWorker() {
+function runMandelbrotWorker(wasmUrl) {
   let current;
+  const ready = typeof WebAssembly !== 'undefined'
+    ? fetch(wasmUrl).then((response) => {
+      if (!response.ok) throw new Error('WebAssembly unavailable');
+      return response.arrayBuffer();
+    }).then((bytes) => WebAssembly.instantiate(bytes)).then(({ instance }) => {
+      mandelbrotWasm = instance.exports;
+    }).catch(() => {})
+    : undefined;
   self.onmessage = async ({ data: job }) => {
     current = job;
     if (!job) return;
     try {
+      if (ready && !mandelbrotWasm && !job.preview && job.view.level < deepMandelbrotLevel) {
+        await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
+        if (current !== job) return;
+      }
       const result = await renderMandelbrot(job, () => current === job);
       if (result && current === job) self.postMessage({ id: job.id, result }, [result]);
     } catch {
@@ -305,12 +375,15 @@ export function createMandelbrotRenderer(present, onError) {
     const viewUnit = ${viewUnit}n;
     const deepMandelbrotLevel = ${deepMandelbrotLevel}n;
     const perturbationLimit = ${perturbationLimit}n;
+    let mandelbrotWasm;
     ${smoothEscape}
     ${createDeepSampler}
     ${makeMandelbrotColors}
+    ${shallowViewport}
     ${createShallowSampler}
+    ${renderMandelbrotWasm}
     ${renderMandelbrot}
-    (${runMandelbrotWorker})();
+    (${runMandelbrotWorker})(${JSON.stringify(mandelbrotWasmUrl)});
   `;
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   try {

@@ -3,6 +3,8 @@ const videoFormats = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/w
 export function setupRecording(button, download, status, viewSize, drawFirstFrame) {
   const supported = typeof window.MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
   const framesPerSecond = 30;
+  const frameInterval = 1000 / framesPerSecond;
+  const stillInterval = 250;
   let ready = false;
   let session;
   let downloadUrl;
@@ -16,8 +18,9 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
 
   function save(sessionAtStop) {
     if (session !== sessionAtStop) return;
-    const { recorder, stream, chunks, timer, error, moveFocus } = sessionAtStop;
-    clearInterval(timer);
+    const { recorder, stream, chunks, idleTimer, deferredTimer, error, moveFocus } = sessionAtStop;
+    clearTimeout(idleTimer);
+    clearTimeout(deferredTimer);
     for (const track of stream.getTracks()) track.stop();
     session = undefined;
     if (chunks.length && !error) {
@@ -39,20 +42,54 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
   function stop() {
     if (session?.recorder.state !== 'recording') return;
     session.moveFocus = document.activeElement === button;
-    clearInterval(session.timer);
+    clearTimeout(session.idleTimer);
+    clearTimeout(session.deferredTimer);
     session.recorder.stop();
     status.textContent = '動画を準備中…';
     updateButton();
   }
 
-  function capture(surface) {
+  function keepStillFrame(current) {
+    clearTimeout(current.idleTimer);
+    current.idleTimer = setTimeout(() => {
+      if (session !== current || current.recorder.state !== 'recording') return;
+      // Keep the timeline advancing while the view is still, without blitting the whole frame.
+      current.track?.requestFrame?.();
+      current.drawing.drawImage(current.output, 0, 0, 1, 1, 0, 0, 1, 1);
+      keepStillFrame(current);
+    }, stillInterval);
+  }
+
+  function capture(surface, redraw) {
     if (session?.recorder.state !== 'recording' || !surface.width || !surface.height) return;
-    const { drawing, width, height } = session;
+    const current = session;
+    const now = performance.now();
+    const delay = current.lastFrame + frameInterval - now;
+    if (delay > 1) {
+      current.deferredFrame = redraw ?? (() => capture(surface));
+      if (!current.deferredTimer) {
+        current.deferredTimer = setTimeout(() => {
+          current.deferredTimer = 0;
+          if (session === current && current.recorder.state === 'recording') current.deferredFrame();
+        }, delay);
+      }
+      return;
+    }
+    clearTimeout(current.deferredTimer);
+    current.deferredTimer = 0;
+    current.lastFrame = now;
+    const { drawing, width, height } = current;
     const factor = Math.min(width / surface.width, height / surface.height);
     const drawnWidth = surface.width * factor;
     const drawnHeight = surface.height * factor;
-    drawing.fillRect(0, 0, width, height);
+    if (drawnWidth !== current.drawnWidth || drawnHeight !== current.drawnHeight) {
+      drawing.fillRect(0, 0, width, height);
+      current.drawnWidth = drawnWidth;
+      current.drawnHeight = drawnHeight;
+    }
+    current.track?.requestFrame?.();
     drawing.drawImage(surface, (width - drawnWidth) / 2, (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+    keepStillFrame(current);
   }
 
   function begin() {
@@ -61,20 +98,19 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
       1920 / Math.max(size.width, size.height), 1080 / Math.min(size.width, size.height));
     const width = Math.max(2, Math.round(size.width * ratio / 2) * 2);
     const height = Math.max(2, Math.round(size.height * ratio / 2) * 2);
-    const latest = document.createElement('canvas');
     const output = document.createElement('canvas');
-    latest.width = output.width = width;
-    latest.height = output.height = height;
-    const drawing = latest.getContext('2d', { alpha: false });
-    const encoding = output.getContext('2d', { alpha: false });
+    output.width = width;
+    output.height = height;
+    const drawing = output.getContext('2d', { alpha: false });
     let stream;
     let next;
     try {
-      if (!drawing || !encoding) throw new Error('Recording canvas unavailable');
+      if (!drawing) throw new Error('Recording canvas unavailable');
       stream = output.captureStream(framesPerSecond);
+      const [track] = stream.getVideoTracks();
       const mimeType = videoFormats.find((type) => MediaRecorder.isTypeSupported?.(type));
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      next = { recorder, stream, drawing, width, height, chunks: [] };
+      next = { recorder, stream, track, output, drawing, width, height, lastFrame: -Infinity, chunks: [] };
       recorder.ondataavailable = ({ data }) => {
         if (data.size) next.chunks.push(data);
       };
@@ -86,9 +122,6 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
       session = next;
       recorder.start(1000);
       drawFirstFrame();
-      // Copy the latest painted image even while the view is stationary.
-      next.timer = setInterval(() => encoding.drawImage(latest, 0, 0), 1000 / framesPerSecond);
-      encoding.drawImage(latest, 0, 0);
       status.textContent = '';
       updateButton();
     } catch (error) {

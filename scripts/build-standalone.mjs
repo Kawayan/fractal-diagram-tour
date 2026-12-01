@@ -29,6 +29,8 @@ const modules = [
   .replace(/^import .+;\n/gm, '')
   .replace(/^export /gm, '')
   .replace("await import('./vendor/three.module.min.js')", 'await loadEmbeddedThree()')
+  .replace("new URL('./native/mandelbrot.wasm', import.meta.url).href", () =>
+    JSON.stringify(`data:application/wasm;base64,${readFileSync(new URL('native/mandelbrot.wasm', root)).toString('base64')}`))
   .trimStart());
 
 if (!page.includes(entry)) throw new Error('Could not find the explorer module in index.html');

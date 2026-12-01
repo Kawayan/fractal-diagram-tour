@@ -16,6 +16,9 @@ const { values: options } = parseArgs({
     seconds: { type: 'string' },
     settle: { type: 'boolean', default: false },
     runs: { type: 'string', default: '10' },
+    record: { type: 'boolean', default: false },
+    dpr: { type: 'string', default: '1' },
+    'js-only': { type: 'boolean', default: false },
   },
 });
 const root = new URL('../', import.meta.url);
@@ -26,6 +29,9 @@ const duration = Number(options.seconds ?? (options.settle ? '0.5' : '5')) * 100
 assert(Number.isFinite(duration) && duration > 0, 'Expected a positive number of seconds per gesture');
 const runs = Number(options.runs);
 assert(Number.isInteger(runs) && runs > 0, 'Expected a positive repeat count');
+const inputDpr = Number(options.dpr);
+assert(Number.isFinite(inputDpr) && inputDpr > 0, 'Expected a positive device pixel ratio');
+assert(!(options.settle && options.record), 'Use --record with the input benchmark');
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
@@ -65,6 +71,19 @@ async function source(path) {
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   if (path === '/favicon.ico') return response.writeHead(204).end();
+  if (path === '/native/mandelbrot.wasm') {
+    if (options['js-only']) return response.writeHead(404).end();
+    try {
+      const file = path.slice(1);
+      const body = options.ref
+        ? execFileSync('git', ['show', `${options.ref}:${file}`], { cwd: root })
+        : await readFile(new URL(file, root));
+      response.writeHead(200, { 'content-type': 'application/wasm' });
+      return response.end(body);
+    } catch {
+      return response.writeHead(404).end();
+    }
+  }
   if (!/^\/(?:vendor\/three\.[\w.]+\.js|[a-z-]+\.js)?$/.test(path)) return response.writeHead(404).end();
   try {
     const body = await source(path === '/' ? 'index.html' : path.slice(1));
@@ -76,7 +95,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-function installInputRecorder() {
+function installInputRecorder(measureRecording) {
   const pending = [];
   let lastInput = 0;
   let measuring = false;
@@ -87,6 +106,27 @@ function installInputRecorder() {
   const timing = new WeakMap();
   let samples;
   let pointerId;
+  let recordCopies = 0;
+  if (measureRecording) {
+    const outputs = new WeakSet();
+    const staging = new WeakSet();
+    const captureStream = HTMLCanvasElement.prototype.captureStream;
+    HTMLCanvasElement.prototype.captureStream = function (...args) {
+      outputs.add(this);
+      return captureStream.apply(this, args);
+    };
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+      if (outputs.has(this.canvas) && source instanceof HTMLCanvasElement && !source.isConnected && source !== this.canvas) {
+        staging.add(source);
+      }
+      if (measuring && (outputs.has(this.canvas) || staging.has(this.canvas))) {
+        // A one-pixel idle update does not copy a full view.
+        if (args.length !== 8 || args[6] !== 1 || args[7] !== 1) recordCopies++;
+      }
+      return drawImage.call(this, source, ...args);
+    };
+  }
   document.addEventListener('pointerdown', (event) => { pointerId = event.pointerId; }, true);
   window.benchDraw = () => {
     if (!measuring) return;
@@ -123,11 +163,12 @@ function installInputRecorder() {
     measuring = true;
     fullImage = undefined;
     idle = detail = undefined;
+    recordCopies = 0;
     samples = { drag: [], zoom: [] };
   };
   window.endBench = () => {
     measuring = false;
-    return { ...samples, fullImage };
+    return { ...samples, fullImage, recordCopies };
   };
   window.sendBench = async (kind, duration) => {
     const surface = document.querySelector('#view');
@@ -217,7 +258,7 @@ try {
   const cdp = connect(socket, exceptions);
   await cdp('Page.enable');
   await cdp('Runtime.enable');
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${installInputRecorder.toString()})()` });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${installInputRecorder.toString()})(${options.record})` });
   const chromeInfo = await (await fetch(`${debugging}/json/version`)).json();
   console.log(chromeInfo.Browser);
 
@@ -249,7 +290,7 @@ try {
     }
   }
 
-  const viewports = [['desktop', 1280, 900, 1], ['mobile', 390, 844, 1]];
+  const viewports = [['desktop', 1280, 900, inputDpr], ['mobile', 390, 844, inputDpr]];
   if (options.settle) viewports.push(['mobile', 390, 844, 3]);
   for (const [viewport, width, height, deviceScaleFactor] of viewports) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: viewport === 'mobile', deviceScaleFactor });
@@ -302,16 +343,28 @@ try {
       await evaluate('document.querySelector("[data-highlight]").click()');
       await sleep(diagram === 'mandelbrot' ? 900 : 160);
 
+      let oldDownload;
+      if (options.record) {
+        await waitFor('Boolean(document.querySelector("[data-action=record]:enabled"))');
+        oldDownload = await evaluate('document.querySelector("#recording-download").href');
+        await evaluate('document.querySelector("[data-action=record]").click()');
+        await waitFor('document.querySelector("[data-action=record]").classList.contains("recording")');
+      }
       await evaluate('startBench()');
       await drive('drag');
       await drive('zoom');
       await sleep(diagram === 'mandelbrot' ? 1800 : 80);
-      const { drag, zoom, fullImage } = await evaluate('endBench()');
+      const { drag, zoom, fullImage, recordCopies } = await evaluate('endBench()');
+      if (options.record) {
+        await evaluate('document.querySelector("[data-action=record]").click()');
+        await waitFor(`document.querySelector("#recording-download").href !== ${JSON.stringify(oldDownload)}`);
+      }
       assert.equal(drag.length, Math.ceil(duration / 33), `${diagram} drag sample count`);
       assert.equal(zoom.length, Math.ceil(duration / 33), `${diagram} zoom sample count`);
       console.log(JSON.stringify({
-        viewport, diagram, dragP95: p95(drag), zoomP95: p95(zoom),
+        viewport, dpr: deviceScaleFactor, recording: options.record, diagram, dragP95: p95(drag), zoomP95: p95(zoom),
         fullImage: fullImage === undefined ? null : Math.round(fullImage), samples: zoom.length,
+        ...(options.record && { recordCopies }),
       }));
     }
   }
