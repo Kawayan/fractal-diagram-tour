@@ -1,3 +1,5 @@
+import { curveGenerations } from './geometric-exhibits.js';
+
 export function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
   const params = new URLSearchParams({
     view: '1',
@@ -20,7 +22,8 @@ export function encodeSharedView(diagram, palette, { x, y, level, phase }, optio
 }
 
 const exhibitOptionRanges = {
-  dragon: { generation: [3, 13, true], progress: [0, 1] },
+  ...Object.fromEntries(Object.entries(curveGenerations).map(([name, [min, max]]) =>
+    [name, { generation: [min, max, true], progress: [0, 1] }])),
   gosper: { progress: [0, 1] },
   pythagoras: { angle: [25, 65, true] },
   dla: { seed: [0, 4294967295, true], particles: [1, 3000, true] },

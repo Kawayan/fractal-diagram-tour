@@ -1,7 +1,7 @@
 import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes } from './palettes.js';
-import { drawApollonian, drawExhibitPath, drawPythagorasTree } from './geometric-exhibits.js';
+import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPythagorasTree, initialCurveOptions } from './geometric-exhibits.js';
 import { createSpongeRenderer } from './menger.js';
 
 export const diagrams = {
@@ -25,15 +25,20 @@ export const diagrams = {
   flame: { raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)] },
   butterfly: { raster: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n] },
   menger: { maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n] },
+  hilbert: { maxLevel: 7n, label: 'ヒルベルト曲線', english: 'Hilbert Curve', detail: '正方形を4区画に分け、向きを変えた曲線を一本につなぎます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
+  moore: { maxLevel: 7n, label: 'ムーア曲線', english: 'Moore Curve', detail: '4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
+  peano: { maxLevel: 6n, label: 'ペアノ曲線', english: 'Peano Curve', detail: '正方形を3×3に分け、折り返しながら各区画をたどります。', span: 2.55, yScale: 1, focus: [0n, 0n] },
+  levy: { maxLevel: 7n, label: 'レヴィのC曲線', english: 'Lévy C Curve', detail: '各線分を直角に折れる2本の線分に置き換え続けます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
+  cantor: { maxLevel: 13n, label: 'カントール・ダスト', english: 'Cantor Dust', detail: '正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。', span: 2.55, yScale: 1, focus: [toViewFixed(-0.9), toViewFixed(0.9)] },
+  ford: { maxLevel: 13n, label: 'フォード円', english: 'Ford Circles', detail: '既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。', span: 3.3, yScale: 1, focus: [0n, toViewFixed(-0.75)] },
 };
 
 export function initialExhibitOptions(name) {
-  if (name === 'dragon') return { generation: 11, progress: 1 };
-  if (name === 'gosper') return { progress: 1 };
   if (name === 'pythagoras') return { angle: 45 };
   if (name === 'dla') return { seed: 103, particles: 850 };
   if (name === 'flame') return { preset: 0 };
   if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
+  return initialCurveOptions(name);
 }
 
 export function worldSpan(name, aspect) {
@@ -210,12 +215,14 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
-      if (name === 'dragon' || name === 'gosper' || name === 'pythagoras' || name === 'apollonian') {
+      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford'].includes(name)) {
         const zoom = 2 ** Number(view.level);
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
-        if (name === 'dragon' || name === 'gosper') drawExhibitPath(context, name, options, projectExhibit, appearance, visible);
+        if (options?.progress !== undefined) drawExhibitPath(context, name, options, projectExhibit, appearance, visible);
         else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible, preview);
+        else if (name === 'cantor') drawCantorDust(context, projectExhibit, factor * zoom, appearance, visible);
+        else if (name === 'ford') drawFordCircles(context, projectExhibit, factor * zoom, appearance, visible);
         else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }

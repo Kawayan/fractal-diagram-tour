@@ -1,6 +1,28 @@
 const exhibitPaths = new Map();
 
-function getExhibitPath(name, generation) {
+export const curveGenerations = {
+  dragon: [3, 13, 11],
+  hilbert: [1, 7, 5],
+  moore: [1, 7, 5],
+  peano: [1, 4, 3],
+  levy: [1, 13, 10],
+};
+
+const hilbertRules = { A: '+BF-AFA-FB+', B: '-AF+BFB+FA-' };
+const curveRules = {
+  gosper: { start: 'A', angle: Math.PI / 3, rules: { A: 'A-B--B+A++AA+B-', B: '+A-BB--B-A++A+B' }, draw: 'AB' },
+  hilbert: { start: 'A', angle: Math.PI / 2, rules: hilbertRules, draw: 'F' },
+  moore: { start: 'AFA+F+AFA', angle: Math.PI / 2, rules: { A: '-BF+AFA+FB-', B: '+AF-BFB-FA+' }, draw: 'F', offset: 1, close: true },
+  peano: { start: 'A', angle: Math.PI / 2, rules: { A: 'AFBFA+F+BFAFB-F-AFBFA', B: 'BFAFB-F-AFBFA+F+BFAFB' }, draw: 'F' },
+  levy: { start: 'F', angle: Math.PI / 4, rules: { F: '+F--F+' }, draw: 'F' },
+};
+
+export function initialCurveOptions(name) {
+  if (Object.hasOwn(curveGenerations, name)) return { generation: curveGenerations[name][2], progress: 1 };
+  if (name === 'gosper') return { progress: 1 };
+}
+
+export function getExhibitPath(name, generation) {
   const key = `${name}:${generation}`;
   if (exhibitPaths.has(key)) return exhibitPaths.get(key);
   const points = [[0, 0]];
@@ -18,14 +40,16 @@ function getExhibitPath(name, generation) {
       heading += (((i & -i) << 1) & i) ? -1 : 1;
     }
   } else {
-    const rules = { A: 'A-B--B+A++AA+B-', B: '+A-BB--B-A++A+B' };
+    const { start, angle, rules, draw, offset = 0, close } = curveRules[name];
     const trace = (letter, depth) => {
       if (letter === '+') heading++;
       else if (letter === '-') heading--;
-      else if (!depth) advance(Math.PI / 3);
-      else for (const next of rules[letter]) trace(next, depth - 1);
+      else if (depth && rules[letter]) {
+        for (const next of rules[letter]) trace(next, depth - 1);
+      } else if (draw.includes(letter)) advance(angle);
     };
-    trace('A', generation);
+    for (const letter of start) trace(letter, generation - offset);
+    if (close) points.push(points[0]);
   }
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
@@ -39,7 +63,7 @@ function getExhibitPath(name, generation) {
 }
 
 export function drawExhibitPath(context, name, options, project, palette, visible) {
-  const path = getExhibitPath(name, name === 'dragon' ? options.generation : 5);
+  const path = getExhibitPath(name, options.generation ?? 5);
   const end = Math.floor((path.length - 1) * options.progress);
   context.lineWidth = 1.25;
   context.strokeStyle = palette[2];
@@ -55,6 +79,58 @@ export function drawExhibitPath(context, name, options, project, palette, visibl
     if (!penDown) context.moveTo(x1, y1);
     context.lineTo(x2, y2);
     penDown = true;
+  }
+  context.stroke();
+}
+
+export function drawCantorDust(context, project, factor, palette, visible) {
+  const stack = [[-1, 1, 2, 0]];
+  context.fillStyle = palette[2];
+  context.beginPath();
+  while (stack.length) {
+    const [x, y, size, depth] = stack.pop();
+    const [left, top] = project(x, y);
+    const pixels = size * factor;
+    if (!visible(left, top, left + pixels, top + pixels)) continue;
+    if (pixels < 3 || depth === 15) {
+      context.rect(left, top, Math.max(1, pixels), Math.max(1, pixels));
+      continue;
+    }
+    const third = size / 3;
+    for (const dx of [0, 2]) for (const dy of [0, 2]) {
+      stack.push([x + dx * third, y - dy * third, third, depth + 1]);
+    }
+  }
+  context.fill();
+}
+
+export function fordCircle(numerator, denominator) {
+  const radius = 1 / denominator ** 2;
+  return { x: 2 * numerator / denominator - 1, y: radius - 0.75, radius };
+}
+
+export function drawFordCircles(context, project, factor, palette, visible) {
+  context.strokeStyle = palette[1];
+  context.beginPath();
+  context.moveTo(...project(-2, -0.75));
+  context.lineTo(...project(2, -0.75));
+  context.stroke();
+  context.strokeStyle = palette[2];
+  context.beginPath();
+  // Consecutive fractions in a Farey sequence generate one circle each.
+  const limit = Math.min(128, Math.max(1, Math.floor(Math.sqrt(factor * 1.5))));
+  let p = 0, q = 1, r = 1, s = limit;
+  while (p <= q) {
+    const circle = fordCircle(p, q);
+    const pixels = circle.radius * factor;
+    const [x, y] = project(circle.x, circle.y);
+    if (visible(x - pixels, y - pixels, x + pixels, y + pixels)) {
+      context.moveTo(x + pixels, y);
+      context.arc(x, y, pixels, 0, 2 * Math.PI);
+    }
+    if (p === q) break;
+    const k = Math.floor((limit + q) / s);
+    [p, q, r, s] = [r, s, k * r - p, k * s - q];
   }
   context.stroke();
 }
