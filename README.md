@@ -9,11 +9,10 @@
 - **画面全体に広がる模様**は、オーロラ模様、星紋、格子回廊、波紋の4種類です。どこを拡大しても新しい細部が現れます。
 - **古典フラクタル**は、コッホ雪片、シェルピンスキーのギャスケットとカーペット、マンデルブロ集合の4種類です。
 
-## v1.3.1 の変更
+## v1.3.2 の変更
 
-- 録画用Canvasを1枚にまとめ、描画中の画面全体のコピーを減らしました。
-- マンデルブロ集合の通常倍率の計算と輪郭補正をRust／WebAssemblyで高速化し、深い倍率ではBigIntで計算する画素を絞りました。
-- GitHub ActionsにWebAssemblyのビルド、単体HTMLの再生成、回帰テスト、生成物の一致確認を追加しました。 [計測結果](docs/roadmap.md#v131-の検証結果)
+- マンデルブロ集合をドラッグすると、座標の更新直後にプレビューの計算を開始します。
+- ドラッグ中はプレビューの解像度を下げ、止めると高解像度で描画します。 [計測結果](docs/roadmap.md#v132-の検証結果)
 
 ## 起動
 
@@ -61,6 +60,7 @@
 - Chromeをインストールした環境で `node scripts/benchmark-input.mjs` を実行すると、8図形の入力追従を計測できます。Chromeのパスは `--chrome` で指定できます。
 - `node scripts/benchmark-input.mjs --settle` で、マンデルブロ集合の操作終了後に精細画像が表示されるまでの時間と、その内訳を計測できます。
 - `node scripts/benchmark-input.mjs --record --diagram mandelbrot --dpr 2` で、録画中の入力追従を計測できます。`--js-only` を付けると計算をJavaScriptに切り替えて比較できます。
+- `node scripts/benchmark-input.mjs --preview --dpr 2` で、マンデルブロ集合をドラッグした位置がCanvasに描画されるまでを計測できます。`--record` を付けると録画しながら測定します。
 
 RustのバージョンとWebAssemblyターゲットは `rust-toolchain.toml` で指定しています。Rustupを利用できる環境で、次の手順でWebAssemblyと単体版を再生成します。
 
