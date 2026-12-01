@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diagrams } from '../classic-renderer.js';
+import { diagrams, initialExhibitOptions } from '../classic-renderer.js';
 import { harperBands } from '../hofstadter.js';
-import { drawApollonian, fordCircle, getExhibitPath } from '../geometric-exhibits.js';
+import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../geometric-exhibits.js';
 import { toViewFixed } from '../classic-view.js';
 import { renderMandelbrot } from '../mandelbrot.js';
 import { palettes } from '../palettes.js';
@@ -13,6 +13,8 @@ test('space-filling curve generations visit every grid point and Moore closes wi
   for (const [name, count] of [['hilbert', 64], ['moore', 65], ['peano', 729], ['levy', 9]]) {
     const path = getExhibitPath(name, 3);
     assert.equal(path.length, count);
+    const distinct = new Set(path.map((point) => point.map((value) => Math.round(value * 1e9)).join(',')));
+    assert.equal(distinct.size, name === 'moore' ? count - 1 : count);
     const step = Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1]);
     for (let i = 1; i < path.length; i++) {
       assert(Math.abs(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) - step) < 1e-10);
@@ -25,6 +27,46 @@ test('neighboring reduced fractions have tangent Ford circles', () => {
   const a = fordCircle(2, 5);
   const b = fordCircle(3, 7);
   assert(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - a.radius - b.radius) < 1e-12);
+});
+
+test('Penrose refinement preserves the covered area in both tiling modes', () => {
+  const previous = globalThis.Path2D;
+  globalThis.Path2D = class {
+    area = 0;
+    points = [];
+    moveTo(x, y) { this.points = [[x, y]]; }
+    lineTo(x, y) { this.points.push([x, y]); }
+    closePath() {
+      const [[ax, ay], [bx, by], [cx, cy]] = this.points;
+      this.area += Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
+    }
+  };
+  try {
+    for (const [mode, side] of [[0, 7], [1, 4.4]]) {
+      const area = (preview) => {
+        let sum = 0;
+        drawPenrose({ fill: (path) => { sum += path.area; }, stroke() {} }, mode, (x, y) => [x, y],
+          () => true, ['', '', ''], preview);
+        return sum;
+      };
+      const expected = 2 * side ** 2 * Math.sin(Math.PI / 5) / (1 + Math.sqrt(5));
+      assert(Math.abs(area(true) - expected) < 1e-8);
+      assert(Math.abs(area(false) - expected) < 1e-8);
+    }
+  } finally {
+    globalThis.Path2D = previous;
+  }
+});
+
+test('every diagram has a readable default shared view, including new option choices', () => {
+  assert.equal(Object.keys(diagrams).length, 37);
+  const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
+  for (const name of Object.keys(diagrams)) {
+    const options = name === 'julia' ? { x: -1n, y: 0n, level: 0n } : initialExhibitOptions(name);
+    const decoded = decodeSharedView(encodeSharedView(name, 0, camera, options), diagrams, palettes.length);
+    assert.equal(decoded?.diagram, name);
+    assert.deepEqual(decoded?.options, options);
+  }
 });
 
 test('Newton colors 3–5 roots separately and leaves zero unclassified', async () => {

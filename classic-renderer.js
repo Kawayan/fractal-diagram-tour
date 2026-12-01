@@ -55,7 +55,7 @@ export function initialExhibitOptions(name) {
   if (name === 'dla') return { seed: 103, particles: 850, shape: 0 };
   if (name === 'flame') return { preset: 0 };
   if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
-  if (diagrams[name].solid) return { yaw: 0.62, pitch: 0.34, depth: 2 };
+  if (diagrams[name]?.solid) return { yaw: 0.62, pitch: 0.34, depth: 2 };
   return initialCurveOptions(name);
 }
 
