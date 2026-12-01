@@ -1,6 +1,6 @@
 import { createCanvasRenderer } from './canvas-renderer.js';
 import { createClassicRenderer, diagrams, worldSpan } from './classic-renderer.js';
-import { fromViewFixed, toViewFixed } from './classic-view.js';
+import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes, patternHighlight } from './palettes.js';
 
 const stage = document.querySelector('#stage');
@@ -11,6 +11,9 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
+const highlightGroup = document.querySelector('#highlight');
+const tourButton = document.querySelector('[data-action="tour"]');
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
 const buttons = [...document.querySelectorAll('button')].filter((button) => button !== retryButton && button !== fullscreenButton);
 
@@ -159,6 +162,70 @@ async function createWebGLRenderer(canvas) {
   };
 }
 
+// Highlights use the classic view coordinates. `zoom` is log2 of the
+// magnification, so the arrival view has level + phase === zoom.
+const highlights = {
+  mandelbrot: { name: '渦の入口', x: toViewFixed(-0.74331), y: toViewFixed(0.13118), zoom: 10.5 },
+};
+
+const smooth = (value) => value * value * (3 - 2 * value);
+
+function log2Magnitude(value) {
+  const magnitude = value < 0n ? -value : value;
+  if (magnitude === 0n) return -Infinity;
+  const extra = Math.max(0, magnitude.toString(2).length - 53);
+  return extra + Math.log2(Number(magnitude >> BigInt(extra)));
+}
+
+// Plan a camera move that first zooms out until both ends fit, then pans,
+// then zooms in. Coordinates are kept in fixed point at a common level so
+// moves that start deep inside the set do not lose precision.
+function planTour(from, target, shortSpan) {
+  const startZoom = Number(from.level) + from.phase;
+  const targetLevel = BigInt(Math.floor(target.zoom));
+  const work = (from.level > targetLevel ? from.level : targetLevel) + 32n;
+  const toWork = (value, level) => value << (work - level);
+  const startX = toWork(from.x, from.level);
+  const startY = toWork(from.y, from.level);
+  const deltaX = toWork(target.x, 0n) - startX;
+  const deltaY = toWork(target.y, 0n) - startY;
+  const distance = Math.max(log2Magnitude(deltaX), log2Magnitude(deltaY)) - Math.log2(Number(viewUnit)) - Number(work);
+  // Both ends stay inside the shorter side of the screen while panning.
+  const fitZoom = Math.log2(0.4 * shortSpan) - distance;
+  const middleZoom = Math.max(-4, Math.min(startZoom, target.zoom, fitZoom));
+  const panScreens = 2 ** (distance + middleZoom) / shortSpan;
+  const durations = [
+    Math.min(2600, Math.max(0, startZoom - middleZoom) * 450),
+    panScreens < 0.002 ? 0 : 700 + 900 * Math.min(1, panScreens / 0.4),
+    Math.min(7000, Math.max(0, target.zoom - middleZoom) * 520),
+  ];
+  const scale = (delta, amount) => delta * BigInt(Math.round(amount * 2 ** 30)) >> 30n;
+
+  function viewAt(x, y, zoom) {
+    const whole = Math.floor(zoom);
+    const level = BigInt(whole);
+    return { x: x >> (work - level), y: y >> (work - level), level, phase: zoom - whole };
+  }
+
+  return {
+    duration: durations[0] + durations[1] + durations[2],
+    viewAt(elapsed) {
+      let time = Math.max(0, elapsed);
+      if (time < durations[0]) {
+        return viewAt(startX, startY, startZoom + (middleZoom - startZoom) * smooth(time / durations[0]));
+      }
+      time -= durations[0];
+      if (time < durations[1]) {
+        const amount = smooth(time / durations[1]);
+        return viewAt(startX + scale(deltaX, amount), startY + scale(deltaY, amount), middleZoom);
+      }
+      time -= durations[1];
+      const amount = durations[2] ? smooth(Math.min(1, time / durations[2])) : 1;
+      return viewAt(startX + deltaX, startY + deltaY, middleZoom + (target.zoom - middleZoom) * amount);
+    },
+  };
+}
+
 function setupFullscreen() {
   const root = document.documentElement;
   const expanded = () => root.classList.contains('explorer-fullscreen');
@@ -235,6 +302,7 @@ async function start() {
   let classicView;
   let previewTimer = 0;
   let autoFocus;
+  let tour;
   const pointers = new Map();
   const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
 
@@ -251,6 +319,16 @@ async function start() {
   }
 
   function drawView(now) {
+    if (tour) {
+      tour.start ??= now;
+      const elapsed = now - tour.start;
+      classicView = tour.plan.viewAt(elapsed);
+      if (elapsed >= tour.plan.duration) {
+        // This frame draws the arrival view at full resolution.
+        tour = undefined;
+        updateTourButton();
+      }
+    }
     if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
     lastTime = automatic ? now : 0;
     if (isPattern()) {
@@ -261,7 +339,7 @@ async function start() {
       }
       renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
     } else {
-      classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(previewTimer));
+      classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(tour) || Boolean(previewTimer));
     }
     const zoomLevel = isPattern() ? level : classicView.level;
     const zoomPhase = isPattern() ? phase : classicView.phase;
@@ -269,7 +347,7 @@ async function start() {
     zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
       : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
-    if (automatic) requestDraw();
+    if (automatic || tour) requestDraw();
   }
 
   function requestDraw() {
@@ -367,6 +445,8 @@ async function start() {
 
   const autoButton = document.querySelector('[data-action="auto"]');
   function setAuto(value) {
+    // Only one of the tour, automatic zoom, and manual input moves the camera.
+    if (value) stopTour();
     automatic = value;
     lastTime = 0;
     autoFocus = undefined;
@@ -390,11 +470,44 @@ async function start() {
     level = 0n;
     phase = 0;
     classicView = { x: diagram === 'mandelbrot' ? toViewFixed(-0.58) : 0n, y: 0n, level: 0n, phase: 0 };
+    stopTour();
     setAuto(false);
   }
 
-  function manualZoom(delta, [anchorX, anchorY] = [0, 0]) {
+  function updateTourButton() {
+    const highlight = highlights[diagram];
+    highlightGroup.hidden = !highlight;
+    tourButton.classList.toggle('moving', Boolean(tour));
+    tourButton.textContent = tour ? '移動を止める' : highlight?.name ?? '';
+  }
+
+  function stopTour() {
+    if (!tour) return;
+    tour = undefined;
+    updateTourButton();
+    requestDraw();
+  }
+
+  function startTour() {
+    const highlight = highlights[diagram];
+    if (!highlight || isPattern() || unavailable) return;
+    setAuto(false);
+    stopPreview();
+    const aspect = width / height;
+    const span = worldSpan(diagram, aspect);
+    const plan = planTour(classicView, highlight, span * Math.min(1, aspect));
+    tour = { plan, start: reducedMotion?.matches ? -Infinity : undefined };
+    updateTourButton();
+    requestDraw();
+  }
+
+  function takeControl() {
     if (automatic) setAuto(false);
+    stopTour();
+  }
+
+  function manualZoom(delta, [anchorX, anchorY] = [0, 0]) {
+    takeControl();
     zoomAt(delta, anchorX, anchorY);
   }
 
@@ -427,7 +540,7 @@ async function start() {
 
   stage.addEventListener('pointerdown', (event) => {
     if (event.target !== canvas || event.button !== 0 || pointers.size >= 2 || unavailable) return;
-    if (automatic) setAuto(false);
+    takeControl();
     pointers.set(event.pointerId, event);
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('dragging');
@@ -454,7 +567,7 @@ async function start() {
     if (event.target !== canvas || unavailable) return;
     const direction = { ArrowLeft: [-0.09, 0], ArrowRight: [0.09, 0], ArrowUp: [0, 0.09], ArrowDown: [0, -0.09] }[event.key];
     if (Array.isArray(direction)) {
-      if (automatic) setAuto(false);
+      takeControl();
       moveBy(...direction);
     } else if (event.key === '+' || event.key === '=') manualZoom(0.5);
     else if (event.key === '-') manualZoom(-0.5);
@@ -467,6 +580,7 @@ async function start() {
   document.querySelector('[data-action="out"]').onclick = () => manualZoom(-0.5);
   document.querySelector('[data-action="reset"]').onclick = reset;
   autoButton.onclick = () => setAuto(!automatic);
+  tourButton.onclick = () => (tour ? stopTour() : startTour());
   diagramPicker.onchange = () => {
     diagram = diagramPicker.value;
     classicCanvas.hidden = isPattern();
@@ -475,6 +589,7 @@ async function start() {
     document.querySelector('#diagram-english').textContent = english;
     document.querySelector('#diagram-detail').textContent = detail;
     reset();
+    updateTourButton();
     prepareView();
   };
 
@@ -504,6 +619,7 @@ async function start() {
     console.error(error);
     unavailable = true;
     setAuto(false);
+    stopTour();
     stopPreview();
     clearPointers();
     if (isPattern()) {
