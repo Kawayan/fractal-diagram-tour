@@ -37,7 +37,7 @@
     .fullscreen-button { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); font-size: .85rem; }
     button { border: 1px solid #3a3d57; border-radius: 10px; background: #151827; padding: 9px 13px; min-height: 42px; color: #e8eaf8; }
     button:hover { background: #23283c; border-color: #848bac; }
-    button[aria-pressed="true"] { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
+    button[aria-pressed="true"], button.moving { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
     button:disabled { opacity: 0.5; cursor: default; }
     .controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; justify-content: space-between; margin-top: 14px; }
     .diagram-bar { display: grid; grid-template-columns: minmax(230px, 310px) minmax(0, 1fr); align-items: center; gap: 12px 20px; margin-bottom: 14px; }
@@ -46,6 +46,8 @@
     .diagram-info h2 { margin: 0; font-size: 1rem; }
     .diagram-info small { color: #a7f0e8; font: .73rem ui-monospace, monospace; }
     .diagram-info p { margin: 4px 0 0; color: #b6bed4; font-size: .83rem; line-height: 1.5; }
+    .highlight { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .highlight button { font-weight: 600; }
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
@@ -55,6 +57,7 @@
       .zoom-readout span { display: inline; margin-right: 6px; }
       header p { line-height: 1.55; }
       .diagram-bar { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .highlight { grid-column: auto; }
       .stage { height: 49svh; border-radius: 14px; }
     }
   </style>
@@ -91,6 +94,10 @@
         <h2 id="diagram-name">オーロラ模様</h2>
         <small id="diagram-english" lang="en">Aurora Pattern</small>
         <p id="diagram-detail">異なる尺度の模様が重なり、拡大すると細部が現れます。</p>
+      </div>
+      <div class="highlight" id="highlight" role="group" aria-labelledby="highlight-label" hidden>
+        <span class="group-label" id="highlight-label">見どころ</span>
+        <button type="button" data-action="tour" disabled>渦の入口</button>
       </div>
     </div>
     <div class="stage" id="stage">
