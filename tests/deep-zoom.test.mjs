@@ -12,10 +12,12 @@ const landmarkView = (name) => {
   return { x: x << level, y: y << level, level, phase: 0 };
 };
 
-test('geometric fractals still draw visible paths at 2^1100', () => {
+test('geometric fractals draw at 2^1100 and batch triangle fills', () => {
   const noop = () => {};
   const gradient = { addColorStop: noop };
   let segments = 0;
+  let segmentsAtLastFill = 0;
+  let largestFill = 0;
   function recordPath(...coords) {
     assert(coords.every(Number.isFinite));
     segments++;
@@ -25,7 +27,10 @@ test('geometric fractals still draw visible paths at 2^1100', () => {
     createRadialGradient: () => gradient,
     fillRect: noop,
     beginPath: noop,
-    fill: noop,
+    fill() {
+      largestFill = Math.max(largestFill, segments - segmentsAtLastFill);
+      segmentsAtLastFill = segments;
+    },
     stroke: noop,
     closePath: noop,
     rect: recordPath,
@@ -37,10 +42,17 @@ test('geometric fractals still draw visible paths at 2^1100', () => {
     const renderer = createClassicRenderer({ getContext: () => context });
     renderer.resize(380, 420);
     for (const name of ['koch', 'triangle', 'carpet']) {
-      segments = 0;
+      segments = segmentsAtLastFill = largestFill = 0;
       renderer.draw(name, landmarkView(name), 0);
       assert(segments > 8, name);
     }
+
+    segments = segmentsAtLastFill = largestFill = 0;
+    renderer.resize(860, 556);
+    renderer.draw('triangle', { x: 0n, y: 0n, level: 2n, phase: 0 }, 0);
+    assert(segments > 384, 'the viewport spans more than one drawing batch');
+    assert.equal(segmentsAtLastFill, segments, 'the last batch is also filled');
+    assert(largestFill <= 384, 'a fill batches no more than 128 triangles');
   } finally {
     delete globalThis.window;
   }
