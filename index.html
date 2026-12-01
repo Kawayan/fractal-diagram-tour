@@ -151,9 +151,19 @@
               <option value="0">バシリカ</option>
               <option value="1">ウサギ</option>
               <option value="2">枝の迷路</option>
+              <option value="3">飛行機</option>
+              <option value="4">デンドライト</option>
               <option value="custom" disabled>共有・選択した点</option>
             </select>
             <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
+          </div>
+          <div id="degree-options" class="group" hidden>
+            <label for="iteration-degree">次数</label>
+            <select id="iteration-degree" disabled><option>3</option><option>4</option><option>5</option></select>
+          </div>
+          <div id="buddha-options" class="group" hidden>
+            <output id="buddha-samples" aria-label="試行した軌道数"></output>
+            <button type="button" data-action="buddha-play" disabled>積算を再生</button>
           </div>
           <div id="path-options" class="group" hidden>
             <label>描画世代 <input id="path-generation" type="range" min="3" max="13" step="1" value="11" disabled></label>

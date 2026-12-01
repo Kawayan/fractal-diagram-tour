@@ -8,6 +8,43 @@ export function exhibitRandom(seed) {
   };
 }
 
+export async function renderBuddhabrot(options, { left, top, step }, width, height, colors, isCurrent) {
+  const random = exhibitRandom(1731);
+  const orbitX = new Float64Array(220);
+  const orbitY = new Float64Array(220);
+  const density = new Uint32Array(width * height);
+  let slice = performance.now();
+  for (let sample = 0; sample < options.samples; sample++) {
+    const cx = -2.15 + 3.1 * random(), cy = 2.8 * (random() - 0.5);
+    let x = 0, y = 0, n = 0;
+    while (n < orbitX.length && x * x + y * y <= 4) {
+      const nextX = x * x - y * y + cx;
+      y = 2 * x * y + cy;
+      x = nextX;
+      orbitX[n] = x;
+      orbitY[n++] = y;
+    }
+    if (n >= 5 && n < orbitX.length) {
+      for (let i = 0; i < n - 1; i++) {
+        const column = Math.round((orbitY[i] - left) / step);
+        const row = Math.round((top - orbitX[i]) / step);
+        if (column >= 0 && column < width && row >= 0 && row < height) density[row * width + column]++;
+      }
+    }
+    if ((sample & 255) === 0 && performance.now() - slice > 8) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (!isCurrent()) return;
+      slice = performance.now();
+    }
+  }
+  const pixels = new Uint32Array(density.length);
+  for (let i = 0; i < pixels.length; i++) {
+    const light = Math.min(0.49, 0.05 + Math.log1p(density[i]) * 0.095);
+    pixels[i] = density[i] ? colors[Math.floor(light * (colors.length - 2))] : colors.at(-1);
+  }
+  return pixels.buffer;
+}
+
 export function createDensityOrbit(name, preset) {
   const random = exhibitRandom(21);
   let x = 0.01;
