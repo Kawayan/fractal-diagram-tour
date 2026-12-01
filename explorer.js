@@ -468,7 +468,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if ((!isRaster() && diagram !== 'menger') || automatic) return;
+    if ((!isRaster() && !['menger', 'apollonian', 'pythagoras'].includes(diagram)) || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -689,7 +689,7 @@ async function start() {
       const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
       classicView.x += toViewFixed(screenX * scale);
       classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
-      if (dragPreview) {
+      if (dragPreview && isRaster()) {
         // Start the worker while handling the drag. Its queue already coalesces busy frames.
         cancelAnimationFrame(frame);
         draw(performance.now());
@@ -774,6 +774,11 @@ async function start() {
     classicView = initialClassicView(diagram);
     stopTour();
     setAuto(false);
+  }
+
+  function resetCamera() {
+    if (diagram === 'menger') aimSponge(false);
+    reset();
   }
 
   function updateTourControls() {
@@ -911,14 +916,14 @@ async function start() {
       moveBy(...direction);
     } else if (event.key === '+' || event.key === '=') manualZoom(0.5);
     else if (event.key === '-') manualZoom(-0.5);
-    else if (event.key === '0') reset();
+    else if (event.key === '0') resetCamera();
     else return;
     event.preventDefault();
   });
 
   document.querySelector('[data-action="in"]').onclick = () => animateZoom(0.5);
   document.querySelector('[data-action="out"]').onclick = () => animateZoom(-0.5);
-  document.querySelector('[data-action="reset"]').onclick = reset;
+  document.querySelector('[data-action="reset"]').onclick = resetCamera;
   autoButton.onclick = () => setAuto(!automatic);
   autoSpeedInput.oninput = () => {
     const speed = autoSpeedInput.value;
@@ -1015,8 +1020,10 @@ async function start() {
           thumbnailRenderer.dispose();
           console.warn('Fractal thumbnail could not be drawn.', error);
         });
-        thumbnailRenderer.draw({ name, options: name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name),
-          preview: name === 'fern' || name === 'flame', view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+        const options = name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name);
+        if (name === 'dla') options.particles = 450;
+        thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot',
+          view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
       } else if (name === 'menger') {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         try {
@@ -1205,7 +1212,10 @@ async function start() {
   new ResizeObserver(() => resize()).observe(stage);
   function restoreSharedView() {
     const shared = decodeSharedView(location.hash, diagrams, palettes.length);
-    if (shared) return selectDiagram(shared.diagram, shared);
+    if (shared) {
+      mandelbrotReturn = undefined;
+      return selectDiagram(shared.diagram, shared);
+    }
   }
   window.addEventListener('hashchange', restoreSharedView);
   await (restoreSharedView() ?? selectDiagram(diagram));

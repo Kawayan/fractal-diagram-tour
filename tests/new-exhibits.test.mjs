@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagrams } from '../classic-renderer.js';
 import { harperBands } from '../hofstadter.js';
+import { drawApollonian } from '../geometric-exhibits.js';
 import { toViewFixed } from '../classic-view.js';
 import { renderMandelbrot } from '../mandelbrot.js';
 import { palettes } from '../palettes.js';
@@ -29,6 +30,41 @@ test('Harper bands match zero and half magnetic flux', () => {
   const third = harperBands(1, 3);
   assert(third[0][1] < third[1][0] && third[1][1] < third[2][0]);
   assert(Math.abs(third[1][0] + third[1][1]) < 1e-5);
+});
+
+test('the fixed Julia parameter keeps both sides of the unit circle distinct at 2^40', async () => {
+  const level = 40n;
+  const view = { x: toViewFixed(1) << level, y: 0n, level, phase: 0 };
+  const image = await renderMandelbrot({ name: 'julia', options: { x: 0n, y: 0n, level: 0n }, view,
+    scale: 2, palette: palettes[0].escape, width: 9, height: 1, preview: true }, () => true);
+  const pixels = new Uint32Array(image);
+  assert.equal(pixels[0], pixels[3]);
+  assert.notEqual(pixels[3], pixels[5]);
+});
+
+test('first-level Apollonian circles meet their three neighbors at both drawing scales', () => {
+  const previous = globalThis.Path2D;
+  try {
+    for (const scale of [150, 6000]) {
+      const circles = [];
+      globalThis.Path2D = class {
+        moveTo() {}
+        arc(x, y, radius) { circles.push({ x, y, radius }); }
+      };
+      const center = 4 / 15;
+      drawApollonian({ stroke() {} }, (x, y) => [x * scale, (y - center) * scale], scale, ['', '', '', ''],
+        (left, top, right, bottom) => left < 50 && top < 50 && right > -50 && bottom > -50, false);
+      const neighbors = [{ x: -0.5, y: 0, r: 0.5 }, { x: 0.5, y: 0, r: 0.5 }, { x: 0, y: 2 / 3, r: 1 / 3 }];
+      const first = circles.find(({ x, y, radius }) => Math.abs(x) < 1e-9 && Math.abs(y) < 1e-9 &&
+        Math.abs(radius / scale - 1 / 15) < 1e-9);
+      assert(first);
+      for (const { x, y, r } of neighbors) {
+        assert(Math.abs(Math.hypot(first.x - scale * x, first.y - scale * (y - center)) - first.radius - scale * r) < 1e-9);
+      }
+    }
+  } finally {
+    globalThis.Path2D = previous;
+  }
 });
 
 test('a DLA seed recreates exactly the same cluster prefix and shared state', async () => {

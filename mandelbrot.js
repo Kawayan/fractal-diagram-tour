@@ -415,21 +415,22 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
 
 function runMandelbrotWorker(wasmUrl) {
   let current;
-  const ready = typeof WebAssembly !== 'undefined'
-    ? fetch(wasmUrl).then((response) => {
-      if (!response.ok) throw new Error('WebAssembly unavailable');
-      return response.arrayBuffer();
-    }).then((bytes) => WebAssembly.instantiate(bytes)).then(({ instance }) => {
-      mandelbrotWasm = instance.exports;
-    }).catch(() => {})
-    : undefined;
+  let ready;
   self.onmessage = async ({ data: job }) => {
     current = job;
     if (!job) return;
     try {
-      if ((!job.name || job.name === 'mandelbrot') && ready && !mandelbrotWasm && !job.preview && job.view.level < deepMandelbrotLevel) {
-        await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
-        if (current !== job) return;
+      if ((!job.name || job.name === 'mandelbrot') && job.view.level < deepMandelbrotLevel && typeof WebAssembly !== 'undefined') {
+        ready ??= fetch(wasmUrl).then((response) => {
+          if (!response.ok) throw new Error('WebAssembly unavailable');
+          return response.arrayBuffer();
+        }).then((bytes) => WebAssembly.instantiate(bytes)).then(({ instance }) => {
+          mandelbrotWasm = instance.exports;
+        }).catch(() => {});
+        if (!mandelbrotWasm && !job.preview) {
+          await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
+          if (current !== job) return;
+        }
       }
       const result = await renderMandelbrot(job, () => current === job);
       if (result && current === job) self.postMessage({ id: job.id, result }, [result]);

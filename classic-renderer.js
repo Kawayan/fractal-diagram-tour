@@ -215,8 +215,8 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
         if (name === 'dragon' || name === 'gosper') drawExhibitPath(context, name, options, projectExhibit, appearance, visible);
-        else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible);
-        else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible);
+        else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible, preview);
+        else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }
 

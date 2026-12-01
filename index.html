@@ -10,7 +10,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; min-width: 280px; }
     button { font: inherit; cursor: pointer; }
-    button:focus-visible, summary:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
+    button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
     .shell { max-width: 1500px; margin: auto; padding: clamp(15px, 3.2vw, 48px); }
     header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 22px; }
     h1 { font-size: clamp(1.65rem, 4.4vw, 3rem); margin: 0; letter-spacing: -.055em; line-height: 1.1; }
@@ -35,6 +35,8 @@
     [hidden] { display: none !important; }
     .zoom-buttons { position: absolute; z-index: 1; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; }
     .zoom-buttons button { width: 46px; height: 46px; padding: 0; font-size: 1.4rem; }
+    #julia-pick-hint { position: absolute; z-index: 1; left: 14px; bottom: 14px; max-width: calc(100% - 132px); margin: 0; padding: 8px 10px; border-radius: 8px; background: #151827; color: #f0f2fc; font-size: .85rem; pointer-events: none; }
+    #julia-pick-hint:empty { display: none; }
     .fullscreen-button { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); font-size: .85rem; }
     .recording-controls { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); left: max(14px, env(safe-area-inset-left, 0px)); max-width: 54%; display: grid; justify-items: start; gap: 6px; font-size: .85rem; }
     .recording-controls .recording { border-color: #f58f9d; background: #3c1826; color: #ffe2e6; }
@@ -49,7 +51,7 @@
     .exploration-panel, .controls, .diagram-bar { display: grid; gap: 14px; }
     .panel-toggle { display: none; }
     .diagram-picker summary { cursor: pointer; border: 1px solid #40465e; background: #171b2a; border-radius: 10px; padding: 11px 12px; }
-    .diagram-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; }
+    .diagram-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; max-height: min(56svh, 480px); overflow-y: auto; }
     .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
     .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
     .diagram-list button[aria-pressed="true"] span::before { content: '✓ '; }
@@ -60,6 +62,7 @@
     .highlight button { font-weight: 600; }
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
+    #dla-seed { width: 12ch; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
     .auto-speed { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
     .auto-speed-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
@@ -109,6 +112,7 @@
           <p id="recording-status" role="status"></p>
         </div>
         <button type="button" class="fullscreen-button" data-action="fullscreen">全画面</button>
+        <p id="julia-pick-hint" role="status"></p>
         <div class="zoom-buttons" role="group" aria-label="ズーム操作">
           <button type="button" data-action="out" aria-label="縮小" disabled>−</button>
           <button type="button" data-action="in" aria-label="拡大" disabled>+</button>
@@ -133,7 +137,6 @@
           </div>
           <div id="julia-source" class="group" hidden>
             <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
-            <span id="julia-pick-hint" role="status"></span>
           </div>
           <div id="julia-options" class="group" hidden>
             <label for="julia-preset">ジュリア集合の形</label>

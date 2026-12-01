@@ -10,7 +10,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; min-width: 280px; }
     button { font: inherit; cursor: pointer; }
-    button:focus-visible, summary:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
+    button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
     .shell { max-width: 1500px; margin: auto; padding: clamp(15px, 3.2vw, 48px); }
     header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 22px; }
     h1 { font-size: clamp(1.65rem, 4.4vw, 3rem); margin: 0; letter-spacing: -.055em; line-height: 1.1; }
@@ -35,6 +35,8 @@
     [hidden] { display: none !important; }
     .zoom-buttons { position: absolute; z-index: 1; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; }
     .zoom-buttons button { width: 46px; height: 46px; padding: 0; font-size: 1.4rem; }
+    #julia-pick-hint { position: absolute; z-index: 1; left: 14px; bottom: 14px; max-width: calc(100% - 132px); margin: 0; padding: 8px 10px; border-radius: 8px; background: #151827; color: #f0f2fc; font-size: .85rem; pointer-events: none; }
+    #julia-pick-hint:empty { display: none; }
     .fullscreen-button { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); font-size: .85rem; }
     .recording-controls { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); left: max(14px, env(safe-area-inset-left, 0px)); max-width: 54%; display: grid; justify-items: start; gap: 6px; font-size: .85rem; }
     .recording-controls .recording { border-color: #f58f9d; background: #3c1826; color: #ffe2e6; }
@@ -49,7 +51,7 @@
     .exploration-panel, .controls, .diagram-bar { display: grid; gap: 14px; }
     .panel-toggle { display: none; }
     .diagram-picker summary { cursor: pointer; border: 1px solid #40465e; background: #171b2a; border-radius: 10px; padding: 11px 12px; }
-    .diagram-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; }
+    .diagram-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; max-height: min(56svh, 480px); overflow-y: auto; }
     .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
     .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
     .diagram-list button[aria-pressed="true"] span::before { content: '✓ '; }
@@ -60,6 +62,7 @@
     .highlight button { font-weight: 600; }
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
+    #dla-seed { width: 12ch; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
     .auto-speed { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
     .auto-speed-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
@@ -109,6 +112,7 @@
           <p id="recording-status" role="status"></p>
         </div>
         <button type="button" class="fullscreen-button" data-action="fullscreen">全画面</button>
+        <p id="julia-pick-hint" role="status"></p>
         <div class="zoom-buttons" role="group" aria-label="ズーム操作">
           <button type="button" data-action="out" aria-label="縮小" disabled>−</button>
           <button type="button" data-action="in" aria-label="拡大" disabled>+</button>
@@ -133,7 +137,6 @@
           </div>
           <div id="julia-source" class="group" hidden>
             <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
-            <span id="julia-pick-hint" role="status"></span>
           </div>
           <div id="julia-options" class="group" hidden>
             <label for="julia-preset">ジュリア集合の形</label>
@@ -491,6 +494,11 @@ function createDensityOrbit(name, preset) {
   let x = 0.01;
   let y = 0;
   let tint = 0;
+  const branchCount = preset ? 5 : 3;
+  const rotation = Array.from({ length: branchCount }, (_, branch) => {
+    const angle = branch * 2 * Math.PI / branchCount;
+    return [Math.cos(angle), Math.sin(angle)];
+  });
   return () => {
     const choice = random();
     if (name === 'fern') {
@@ -500,10 +508,8 @@ function createDensityOrbit(name, preset) {
       else [x, y] = [-0.15 * x + 0.28 * y, 0.26 * x + 0.24 * y + 0.44];
       return [x * 0.26, (y - 5) * 0.23, Math.min(1, y / 10)];
     }
-    const branch = Math.floor(choice * (preset ? 5 : 3));
-    const angle = branch * (preset ? 2 * Math.PI / 5 : 2 * Math.PI / 3);
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
+    const branch = Math.floor(choice * branchCount);
+    const [cos, sin] = rotation[branch];
     const u = (x * cos - y * sin) * 0.54 + 0.61 * cos;
     const v = (x * sin + y * cos) * 0.54 + 0.61 * sin;
     const radius = u * u + v * v;
@@ -515,7 +521,7 @@ function createDensityOrbit(name, preset) {
       x = u * Math.sin(radius) - v * Math.cos(radius);
       y = u * Math.cos(radius) + v * Math.sin(radius);
     }
-    tint = (tint + (branch + 0.5) / (preset ? 5 : 3)) / 2;
+    tint = (tint + (branch + 0.5) / branchCount) / 2;
     return [x, y, tint];
   };
 }
@@ -524,7 +530,7 @@ let cachedDla;
 
 async function growDla(seed, count, isCurrent) {
   if (cachedDla?.seed !== seed) {
-    const row = 1024;
+    const row = 16384;
     cachedDla = { seed, row, points: [[0, 0]], occupied: new Set([0]), random: exhibitRandom(seed), reach: 1 };
   }
   const state = cachedDla;
@@ -1114,21 +1120,22 @@ async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, pal
 
 function runMandelbrotWorker(wasmUrl) {
   let current;
-  const ready = typeof WebAssembly !== 'undefined'
-    ? fetch(wasmUrl).then((response) => {
-      if (!response.ok) throw new Error('WebAssembly unavailable');
-      return response.arrayBuffer();
-    }).then((bytes) => WebAssembly.instantiate(bytes)).then(({ instance }) => {
-      mandelbrotWasm = instance.exports;
-    }).catch(() => {})
-    : undefined;
+  let ready;
   self.onmessage = async ({ data: job }) => {
     current = job;
     if (!job) return;
     try {
-      if ((!job.name || job.name === 'mandelbrot') && ready && !mandelbrotWasm && !job.preview && job.view.level < deepMandelbrotLevel) {
-        await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
-        if (current !== job) return;
+      if ((!job.name || job.name === 'mandelbrot') && job.view.level < deepMandelbrotLevel && typeof WebAssembly !== 'undefined') {
+        ready ??= fetch(wasmUrl).then((response) => {
+          if (!response.ok) throw new Error('WebAssembly unavailable');
+          return response.arrayBuffer();
+        }).then((bytes) => WebAssembly.instantiate(bytes)).then(({ instance }) => {
+          mandelbrotWasm = instance.exports;
+        }).catch(() => {});
+        if (!mandelbrotWasm && !job.preview) {
+          await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
+          if (current !== job) return;
+        }
       }
       const result = await renderMandelbrot(job, () => current === job);
       if (result && current === job) self.postMessage({ id: job.id, result }, [result]);
@@ -1294,47 +1301,51 @@ function drawExhibitPath(context, name, options, project, palette, visible) {
   context.stroke();
 }
 
-function drawPythagorasTree(context, angle, project, factor, palette, visible) {
+function drawPythagorasTree(context, angle, project, factor, palette, visible, preview) {
   const theta = angle * Math.PI / 180;
   const cos = Math.cos(theta);
   const sin = Math.sin(theta);
   const shrink = Math.max(cos, sin);
   const stack = [[-0.23, -1.05, 0.46, 0, 0]];
+  const extraDepth = Math.max(0, Math.floor(Math.log2(factor / 600) / 2));
+  const maxDepth = (preview ? 8 : 12) + Math.min(4, extraDepth);
+  context.save();
   while (stack.length) {
     const [x, y, dx, dy, depth] = stack.pop();
     const size = Math.hypot(dx, dy) * factor;
-    if (size < 0.7) continue;
+    if (size < (preview ? 3 : 1.2)) continue;
     const [px, py] = project(x, y);
     const reach = 2 * size / (1 - shrink);
     if (!visible(px - reach, py - reach, px + reach, py + reach)) continue;
     const topX = x - dy;
     const topY = y + dx;
-    context.fillStyle = palette[1 + Math.min(2, Math.floor(depth / 3))];
-    context.beginPath();
-    context.moveTo(px, py);
-    context.lineTo(...project(x + dx, y + dy));
-    context.lineTo(...project(topX + dx, topY + dy));
-    context.lineTo(...project(topX, topY));
-    context.fill();
-    if (depth === 17) continue;
+    if (visible(px - size * 1.42, py - size * 1.42, px + size * 1.42, py + size * 1.42)) {
+      const a = dx * factor;
+      const b = -dy * factor;
+      context.fillStyle = palette[1 + Math.min(2, Math.floor(depth / 3))];
+      context.setTransform(a, b, b, -a, px, py);
+      context.fillRect(0, 0, 1, 1);
+    }
+    if (depth === maxDepth) continue;
     const leftX = (dx * cos - dy * sin) * cos;
     const leftY = (dy * cos + dx * sin) * cos;
     stack.push([topX, topY, leftX, leftY, depth + 1],
       [topX + leftX, topY + leftY, dx - leftX, dy - leftY, depth + 1]);
   }
+  context.restore();
 }
 
-function drawApollonian(context, project, factor, palette, visible) {
+function drawApollonian(context, project, factor, palette, visible, preview) {
   // Store each circle as curvature and curvature times its center.
   const initial = [[-1, 0, 0], [2, -1, 0], [2, 1, 0], [3, 0, 2]];
+  const layers = Array.from({ length: 3 }, () => new Path2D());
   const paint = ([k, kx, ky], depth) => {
     const radius = factor / Math.abs(k);
     const [x, y] = project(kx / k, ky / k);
     if (!visible(x - radius, y - radius, x + radius, y + radius)) return;
-    context.strokeStyle = palette[1 + (depth % 3)];
-    context.beginPath();
-    context.arc(x, y, radius, 0, 2 * Math.PI);
-    context.stroke();
+    const layer = layers[depth % 3];
+    layer.moveTo(x + radius, y);
+    layer.arc(x, y, radius, 0, 2 * Math.PI);
   };
   for (const circle of initial) paint(circle, 0);
   const stack = [[initial, -1, 0]];
@@ -1346,7 +1357,7 @@ function drawApollonian(context, project, factor, palette, visible) {
       if (i === last) continue;
       const next = sum.map((value, j) => 2 * value - 3 * quad[i][j]);
       const k = next[0];
-      if (k <= 0 || factor / k < 0.85) continue;
+      if (k <= 0 || factor / k < (preview ? 2.1 : 0.85)) continue;
       const others = quad.filter((_, j) => j !== i);
       if (others.every(([bend]) => bend > 0)) {
         // The descendants of an inner gap stay within its three circle centers.
@@ -1361,6 +1372,10 @@ function drawApollonian(context, project, factor, palette, visible) {
       following[i] = next;
       stack.push([following, i, depth + 1]);
     }
+  }
+  for (const [index, layer] of layers.entries()) {
+    context.strokeStyle = palette[index + 1];
+    context.stroke(layer);
   }
 }
 
@@ -1389,8 +1404,14 @@ float scene(vec3 point) {
 void main() {
   vec2 xy = (2.0 * gl_FragCoord.xy - resolution) / resolution.y;
   vec3 ray = normalize(forward + lens * (xy.x * right + xy.y * up));
-  float distance = 0.0;
+  vec3 t1 = (-1.0 - eye) / ray;
+  vec3 t2 = (1.0 - eye) / ray;
+  vec3 nearBox = min(t1, t2);
+  vec3 farBox = max(t1, t2);
+  float distance = max(0.0, max(nearBox.x, max(nearBox.y, nearBox.z)));
+  float end = min(farBox.x, min(farBox.y, farBox.z));
   for (int i = 0; i < 144; i++) {
+    if (distance > end) break;
     vec3 point = eye + ray * distance;
     float stepSize = scene(point);
     if (stepSize < 0.00075) {
@@ -1405,7 +1426,6 @@ void main() {
       return;
     }
     distance += stepSize;
-    if (distance > 14.0) break;
   }
   pixel = vec4(background * (1.0 - 0.24 * min(dot(xy, xy), 1.0)), 1.0);
 }`;
@@ -1680,8 +1700,8 @@ function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
         if (name === 'dragon' || name === 'gosper') drawExhibitPath(context, name, options, projectExhibit, appearance, visible);
-        else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible);
-        else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible);
+        else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible, preview);
+        else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }
 
@@ -1831,6 +1851,7 @@ function decodeSharedView(hash, diagrams, paletteCount) {
       if (value < min || value > max || (integer && !Number.isInteger(value))) return;
       shared.options[key] = value;
     }
+    if (diagram === 'menger' && shared.options.inside && shared.options.depth === 0) return;
   }
   return shared;
 }
@@ -2452,7 +2473,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if ((!isRaster() && diagram !== 'menger') || automatic) return;
+    if ((!isRaster() && !['menger', 'apollonian', 'pythagoras'].includes(diagram)) || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -2673,7 +2694,7 @@ async function start() {
       const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
       classicView.x += toViewFixed(screenX * scale);
       classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
-      if (dragPreview) {
+      if (dragPreview && isRaster()) {
         // Start the worker while handling the drag. Its queue already coalesces busy frames.
         cancelAnimationFrame(frame);
         draw(performance.now());
@@ -2758,6 +2779,11 @@ async function start() {
     classicView = initialClassicView(diagram);
     stopTour();
     setAuto(false);
+  }
+
+  function resetCamera() {
+    if (diagram === 'menger') aimSponge(false);
+    reset();
   }
 
   function updateTourControls() {
@@ -2895,14 +2921,14 @@ async function start() {
       moveBy(...direction);
     } else if (event.key === '+' || event.key === '=') manualZoom(0.5);
     else if (event.key === '-') manualZoom(-0.5);
-    else if (event.key === '0') reset();
+    else if (event.key === '0') resetCamera();
     else return;
     event.preventDefault();
   });
 
   document.querySelector('[data-action="in"]').onclick = () => animateZoom(0.5);
   document.querySelector('[data-action="out"]').onclick = () => animateZoom(-0.5);
-  document.querySelector('[data-action="reset"]').onclick = reset;
+  document.querySelector('[data-action="reset"]').onclick = resetCamera;
   autoButton.onclick = () => setAuto(!automatic);
   autoSpeedInput.oninput = () => {
     const speed = autoSpeedInput.value;
@@ -2999,8 +3025,10 @@ async function start() {
           thumbnailRenderer.dispose();
           console.warn('Fractal thumbnail could not be drawn.', error);
         });
-        thumbnailRenderer.draw({ name, options: name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name),
-          preview: name === 'fern' || name === 'flame', view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+        const options = name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name);
+        if (name === 'dla') options.particles = 450;
+        thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot',
+          view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
       } else if (name === 'menger') {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         try {
@@ -3189,7 +3217,10 @@ async function start() {
   new ResizeObserver(() => resize()).observe(stage);
   function restoreSharedView() {
     const shared = decodeSharedView(location.hash, diagrams, palettes.length);
-    if (shared) return selectDiagram(shared.diagram, shared);
+    if (shared) {
+      mandelbrotReturn = undefined;
+      return selectDiagram(shared.diagram, shared);
+    }
   }
   window.addEventListener('hashchange', restoreSharedView);
   await (restoreSharedView() ?? selectDiagram(diagram));
