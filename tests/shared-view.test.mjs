@@ -21,3 +21,11 @@ test('malformed share links fall back without throwing or constructing extreme v
     hash.replace('phase=0.25', 'phase=1'),
   ]) assert.equal(decodeSharedView(change, diagrams, palettes.length), undefined);
 });
+
+test('a Julia link preserves the original fixed-point parameter separately from the camera', () => {
+  const camera = { x: 5n, y: -7n, level: 9n, phase: 0.5 };
+  const options = { x: -(3n << 495n) + 1n, y: 17n, level: 500n };
+  const hash = encodeSharedView('julia', 2, camera, options);
+  assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram: 'julia', palette: 2, camera, options });
+  assert.equal(decodeSharedView(hash.replace('cl=500', 'cl=999999'), diagrams, palettes.length), undefined);
+});

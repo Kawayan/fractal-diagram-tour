@@ -26,6 +26,7 @@
     .explorer-fullscreen :is(header, .exploration-panel, .panel-toggle) { visibility: hidden; }
     canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
     canvas.dragging { cursor: grabbing; }
+    canvas.picking { cursor: crosshair; }
     canvas:focus-visible { outline-offset: -4px; }
     .classic-view { position: absolute; inset: 0; pointer-events: none; }
     .stage::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 40px #05061055; pointer-events: none; }
@@ -129,6 +130,20 @@
             <button type="button" data-highlight disabled>光の分岐</button>
             <button type="button" data-highlight disabled>色の波</button>
             <button type="button" data-action="tour" hidden disabled>一時停止</button>
+          </div>
+          <div id="julia-source" class="group" hidden>
+            <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
+            <span id="julia-pick-hint" role="status"></span>
+          </div>
+          <div id="julia-options" class="group" hidden>
+            <label for="julia-preset">ジュリア集合の形</label>
+            <select id="julia-preset" disabled>
+              <option value="0">バシリカ</option>
+              <option value="1">ウサギ</option>
+              <option value="2">枝の迷路</option>
+              <option value="custom" disabled>共有・選択した点</option>
+            </select>
+            <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
           </div>
         </div>
         <div class="controls">

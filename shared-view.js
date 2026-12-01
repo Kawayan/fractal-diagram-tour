@@ -1,4 +1,4 @@
-export function encodeSharedView(diagram, palette, { x, y, level, phase }) {
+export function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
   const params = new URLSearchParams({
     view: '1',
     diagram,
@@ -8,6 +8,11 @@ export function encodeSharedView(diagram, palette, { x, y, level, phase }) {
     level: String(level),
     phase: String(phase),
   });
+  if (diagram === 'julia' && options) {
+    params.set('cx', String(options.x));
+    params.set('cy', String(options.y));
+    params.set('cl', String(options.level));
+  }
   return `#${params}`;
 }
 
@@ -28,6 +33,15 @@ export function decodeSharedView(hash, diagrams, paletteCount) {
   if (palette >= paletteCount || phase >= 1) return;
   const [x, y, level] = coordinates.map(BigInt);
   const minLevel = diagrams[diagram].pattern === undefined ? -4n : -65536n;
-  if (level < minLevel || level > 65536n) return;
-  return { diagram, palette, camera: { x, y, level, phase } };
+  const maxLevel = diagrams[diagram].maxLevel ?? 65536n;
+  if (level < minLevel || level > maxLevel || (diagrams[diagram].maxLevel === level && phase > 0)) return;
+  const shared = { diagram, palette, camera: { x, y, level, phase } };
+  if (diagram === 'julia') {
+    const parts = ['cx', 'cy', 'cl'].map((key) => params.get(key) ?? '');
+    if (!parts.every((value) => /^-?\d+$/.test(value))) return;
+    const [cx, cy, cl] = parts.map(BigInt);
+    if (cl < -4n || cl > 65536n) return;
+    shared.options = { x: cx, y: cy, level: cl };
+  }
+  return shared;
 }
