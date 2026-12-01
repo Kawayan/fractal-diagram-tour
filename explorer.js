@@ -189,6 +189,8 @@ const highlights = {
   fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
   flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
+  butterfly: [['蝶の全体', 0, 0, 0], ['小さな翼', -1.17, 0.7, 2.3]],
+  menger: [['外から立方体を見る', 0, 0, 0], ['穴の内側を見る', 0, 0, 0.6]],
 };
 
 const smooth = (value) => value * value * (3 - 2 * value);
@@ -466,7 +468,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if (!isRaster() || automatic) return;
+    if ((!isRaster() && diagram !== 'menger') || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -501,6 +503,39 @@ async function start() {
   const dlaPlay = dlaOptions.querySelector('[data-action="dla-play"]');
   const flameOptions = document.querySelector('#flame-options');
   const flamePreset = document.querySelector('#flame-preset');
+  const spongeOptions = document.querySelector('#sponge-options');
+  const spongeDepth = document.querySelector('#sponge-depth');
+  const spongeDepthValue = document.querySelector('#sponge-depth-value');
+  const spongeInside = spongeOptions.querySelector('button');
+
+  function updateSpongeControls() {
+    spongeOptions.hidden = diagram !== 'menger';
+    canvas.setAttribute('aria-label', diagram === 'menger'
+      ? 'メンガーのスポンジ。矢印キーで回転、プラス・マイナスキーでズーム'
+      : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
+    if (diagram !== 'menger') return;
+    spongeDepth.value = diagramOptions.depth;
+    spongeDepthValue.textContent = diagramOptions.depth;
+    spongeInside.setAttribute('aria-pressed', String(Boolean(diagramOptions.inside)));
+    spongeInside.textContent = diagramOptions.inside ? '立方体の外へ戻る' : '穴の中に入る';
+  }
+
+  function aimSponge(inside) {
+    Object.assign(diagramOptions, inside ? { yaw: 0.4, pitch: -0.22, inside: 1 } : { yaw: 0.62, pitch: 0.34, inside: 0 });
+    updateSpongeControls();
+  }
+
+  spongeDepth.oninput = () => {
+    diagramOptions.depth = spongeDepth.valueAsNumber;
+    spongeDepthValue.textContent = diagramOptions.depth;
+    if (diagramOptions.depth === 0 && diagramOptions.inside) aimSponge(false);
+    requestDraw();
+  };
+  spongeInside.onclick = () => {
+    if (!diagramOptions.inside && !diagramOptions.depth) diagramOptions.depth = 1;
+    aimSponge(!diagramOptions.inside);
+    reset();
+  };
 
   function setDlaPlaying(value) {
     clearTimeout(dlaTimer);
@@ -640,6 +675,15 @@ async function start() {
   }
 
   function moveBy(screenX, screenY, dragging = false) {
+    if (diagram === 'menger') {
+      const turn = 2 * Math.PI;
+      const yaw = diagramOptions.yaw + screenX * 3.8;
+      diagramOptions.yaw = ((yaw + Math.PI) % turn + turn) % turn - Math.PI;
+      diagramOptions.pitch = Math.min(1.5, Math.max(-1.5, diagramOptions.pitch - screenY * 3.8));
+      previewMotion();
+      requestDraw();
+      return;
+    }
     if (!isPattern()) {
       previewMotion(dragging);
       const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
@@ -668,6 +712,7 @@ async function start() {
         : view.phase + delta;
       const maxLevel = diagrams[diagram].maxLevel;
       if (maxLevel !== undefined) next = Math.min(Number(maxLevel - view.level), next);
+      if (automatic && delta > 0 && next <= view.phase) setAuto(false);
       const whole = Math.floor(next);
       const step = BigInt(whole);
       const nextLevel = view.level + step;
@@ -755,6 +800,10 @@ async function start() {
     takeControl();
     stopPreview();
     clearPointers();
+    if (diagram === 'menger') {
+      if (index === 1 && diagramOptions.depth === 0) diagramOptions.depth = 1;
+      aimSponge(index === 1);
+    }
     const aspect = width / height;
     const pattern = isPattern();
     const span = pattern ? 1 : worldSpan(diagram, aspect);
@@ -908,9 +957,10 @@ async function start() {
     updateJuliaControls();
     updateGeometryControls();
     updatePointControls();
+    updateSpongeControls();
     updateTourControls();
     await prepareView();
-    if (diagram === 'fern' || diagram === 'flame') previewMotion();
+    if (diagram === 'fern' || diagram === 'flame' || diagram === 'butterfly') previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
@@ -967,6 +1017,16 @@ async function start() {
         });
         thumbnailRenderer.draw({ name, options: name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name),
           preview: name === 'fern' || name === 'flame', view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+      } else if (name === 'menger') {
+        const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
+        try {
+          thumbnailRenderer.resize(width, height);
+          thumbnailRenderer.draw(name, view, 0, true);
+        } catch {
+          // Keep the labeled tile available so selection can explain the WebGL requirement.
+        } finally {
+          thumbnailRenderer.dispose();
+        }
       } else {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         thumbnailRenderer.resize(width, height);
@@ -1050,6 +1110,7 @@ async function start() {
     treeAngle.disabled = !enabled;
     dlaSeed.disabled = !enabled;
     flamePreset.disabled = !enabled;
+    spongeDepth.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
     recording.setReady(enabled);
   }
@@ -1078,7 +1139,10 @@ async function start() {
       discardClassicRenderer();
     }
     setControlsEnabled(false);
-    messageText.textContent = 'フラクタルを描画できませんでした。';
+    if (diagram === 'menger') {
+      for (const button of diagramButtons) button.disabled = false;
+      messageText.textContent = 'メンガーのスポンジを描画できませんでした。WebGL 2を利用できる環境で再試行するか、別の図形を選べます。';
+    } else messageText.textContent = 'フラクタルを描画できませんでした。';
     message.hidden = false;
     retryButton.hidden = false;
   }
