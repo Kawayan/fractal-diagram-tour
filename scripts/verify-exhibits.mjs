@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export const exhibitNames = ['julia', 'ship', 'newton', 'apollonian', 'dragon', 'pythagoras', 'gosper',
-  'fern', 'dla', 'flame', 'butterfly', 'menger'];
+  'fern', 'dla', 'flame', 'butterfly', 'menger', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford'];
 
 function installExhibitObservers() {
   window.exhibitFrames = {};
@@ -57,6 +57,11 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     input.value = ${JSON.stringify(value)};
     input.dispatchEvent(new Event(input.type === 'range' ? 'input' : 'change', { bubbles: true }));
   })()`);
+  if (diagrams.includes('ford')) {
+    await change('#diagram-filter', 'geometry');
+    assert(await evaluate('document.querySelector("[data-diagram=bloom]").hidden && !document.querySelector("[data-diagram=ford]").hidden'));
+    await change('#diagram-filter', 'all');
+  }
 
   if (diagrams.includes('julia')) {
     await afterPaint('mandelbrot', () => select('mandelbrot'));
@@ -119,6 +124,16 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await afterPaint(diagram, () => click('[data-palette="7"]'));
     if (diagram === 'julia') await afterPaint(diagram, () => change('#julia-preset', '1'));
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
+    if (['hilbert', 'moore', 'peano', 'levy'].includes(diagram)) {
+      await afterPaint(diagram, () => change('#path-generation', '2'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('generation'), '2');
+    }
+    if (diagram === 'ford') {
+      await change('#ford-numerator', '13');
+      await change('#ford-denominator', '21');
+      await afterPaint(diagram, () => click('#ford-options button'));
+      assert(Number(new URLSearchParams((await share()).slice(1)).get('level')) >= 7);
+    }
     if (diagram === 'pythagoras') await afterPaint(diagram, () => change('#tree-angle', '37'));
     if (diagram === 'flame') await afterPaint(diagram, () => change('#flame-preset', '1'));
     if (diagram === 'menger') {
@@ -139,7 +154,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
 
     const oldDownload = recording ? await startRecording() : null;
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
-    if (diagram === 'dragon' || diagram === 'gosper') {
+    if (['dragon', 'gosper', 'hilbert', 'moore', 'peano', 'levy'].includes(diagram)) {
       await click('[data-action=path-play]');
       await sleep(500);
       await click('[data-action=path-play]');

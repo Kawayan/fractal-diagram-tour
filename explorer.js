@@ -5,6 +5,7 @@ import { palettes, patternHighlight } from './palettes.js';
 import { createMandelbrotRenderer } from './mandelbrot.js';
 import { decodeSharedView, encodeSharedView } from './shared-view.js';
 import { setupRecording } from './recording.js';
+import { curveGenerations, fordCircle } from './geometric-exhibits.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -186,6 +187,12 @@ const highlights = {
   dragon: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
   pythagoras: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
   gosper: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
+  hilbert: [['四つの区画', 0, 0, 0], ['折り返しの連なり', -0.55, 0.55, 2]],
+  moore: [['閉じた経路', 0, 0, 0], ['区画をつなぐ線', 0, 0.53, 2]],
+  peano: [['九つの区画', 0, 0, 0], ['中央の折り返し', 0, 0, 2.5]],
+  levy: [['C字の輪郭', 0, 0, 0], ['輪郭の細部', 0.45, 0.20, 1.9]],
+  cantor: [['四隅の島', 0, 0, 0], ['左上の小さな島', -0.91, 0.91, 3.2]],
+  ford: [['1/2の接点', 0, -0.75, 2.5], ['2/5の接点', -0.2, -0.75, 5]],
   fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
   flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
@@ -494,6 +501,9 @@ async function start() {
   const pathGeneration = document.querySelector('#path-generation');
   const pathGenerationValue = document.querySelector('#path-generation-value');
   const pathPlay = pathOptions.querySelector('button');
+  const fordOptions = document.querySelector('#ford-options');
+  const fordNumerator = document.querySelector('#ford-numerator');
+  const fordDenominator = document.querySelector('#ford-denominator');
   const treeOptions = document.querySelector('#tree-options');
   const treeAngle = document.querySelector('#tree-angle');
   const treeAngleValue = document.querySelector('#tree-angle-value');
@@ -595,12 +605,15 @@ async function start() {
   }
 
   function updateGeometryControls() {
-    pathOptions.hidden = diagram !== 'dragon' && diagram !== 'gosper';
-    pathGeneration.parentElement.hidden = pathGenerationValue.hidden = diagram !== 'dragon';
-    if (diagram === 'dragon') {
+    const generation = Object.hasOwn(curveGenerations, diagram) ? curveGenerations[diagram] : undefined;
+    pathOptions.hidden = diagramOptions?.progress === undefined;
+    pathGeneration.parentElement.hidden = pathGenerationValue.hidden = !generation;
+    if (generation) {
+      [pathGeneration.min, pathGeneration.max] = generation;
       pathGeneration.value = diagramOptions.generation;
       pathGenerationValue.textContent = diagramOptions.generation;
     }
+    fordOptions.hidden = diagram !== 'ford';
     treeOptions.hidden = diagram !== 'pythagoras';
     if (diagram === 'pythagoras') {
       treeAngle.value = diagramOptions.angle;
@@ -608,6 +621,24 @@ async function start() {
     }
     setPathPlaying(false);
   }
+
+  fordOptions.onsubmit = (event) => {
+    event.preventDefault();
+    let p = fordNumerator.valueAsNumber;
+    let q = fordDenominator.valueAsNumber;
+    if (!Number.isInteger(p) || !Number.isInteger(q) || q < 1 || q > 64 || p < 0 || p > q) {
+      fordNumerator.setCustomValidity('分子は0以上、分母以下の整数にしてください。');
+      fordNumerator.reportValidity();
+      return;
+    }
+    let a = p, b = q;
+    while (b) [a, b] = [b, a % b];
+    p /= a;
+    q /= a;
+    const { x } = fordCircle(p, q);
+    startTour(null, [`${p}/${q}`, x, -0.75, Math.max(1, Math.log2(q ** 2 / 2))]);
+  };
+  fordOptions.oninput = () => fordNumerator.setCustomValidity('');
 
   pathGeneration.oninput = () => {
     diagramOptions.generation = pathGeneration.valueAsNumber;
@@ -800,7 +831,7 @@ async function start() {
     requestDraw();
   }
 
-  function startTour(index) {
+  function startTour(index, landmark = highlights[diagram][index]) {
     if (unavailable) return;
     takeControl();
     stopPreview();
@@ -812,7 +843,7 @@ async function start() {
     const aspect = width / height;
     const pattern = isPattern();
     const span = pattern ? 1 : worldSpan(diagram, aspect);
-    const [, targetX, targetY, zoom] = highlights[diagram][index];
+    const [, targetX, targetY, zoom] = landmark;
     const fixed = pattern ? asFixed : toViewFixed;
     const target = { x: fixed(targetX), y: fixed(targetY), zoom };
     const view = pattern ? { x, y, level, phase } : classicView;
@@ -973,6 +1004,19 @@ async function start() {
   }
 
   const diagramList = diagramPicker.querySelector('.diagram-list');
+  const diagramFilter = document.querySelector('#diagram-filter');
+  const diagramGroups = {
+    patterns: ['bloom', 'rosette', 'labyrinth', 'ripples'],
+    complex: ['mandelbrot', 'julia', 'ship', 'newton'],
+    geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford'],
+    growth: ['fern', 'dla', 'flame', 'butterfly'],
+    solid: ['menger'],
+  };
+  diagramFilter.onchange = () => {
+    const group = diagramGroups[diagramFilter.value];
+    for (const button of diagramButtons) button.hidden = Boolean(group && !group.includes(button.dataset.diagram));
+    diagramList.scrollTop = 0;
+  };
   let thumbnailsDrawn = false;
   const diagramButtons = Object.entries(diagrams).map(([name, { label }]) => {
     const button = document.createElement('button');
@@ -1114,6 +1158,7 @@ async function start() {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
     juliaPreset.disabled = !enabled;
     pathGeneration.disabled = !enabled;
+    fordNumerator.disabled = fordDenominator.disabled = !enabled;
     treeAngle.disabled = !enabled;
     dlaSeed.disabled = !enabled;
     flamePreset.disabled = !enabled;

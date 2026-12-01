@@ -2,12 +2,30 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagrams } from '../classic-renderer.js';
 import { harperBands } from '../hofstadter.js';
-import { drawApollonian } from '../geometric-exhibits.js';
+import { drawApollonian, fordCircle, getExhibitPath } from '../geometric-exhibits.js';
 import { toViewFixed } from '../classic-view.js';
 import { renderMandelbrot } from '../mandelbrot.js';
 import { palettes } from '../palettes.js';
 import { growDla } from '../point-exhibits.js';
 import { decodeSharedView, encodeSharedView } from '../shared-view.js';
+
+test('space-filling curve generations visit every grid point and Moore closes with one unit step', () => {
+  for (const [name, count] of [['hilbert', 64], ['moore', 65], ['peano', 729], ['levy', 9]]) {
+    const path = getExhibitPath(name, 3);
+    assert.equal(path.length, count);
+    const step = Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1]);
+    for (let i = 1; i < path.length; i++) {
+      assert(Math.abs(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) - step) < 1e-10);
+    }
+    if (name === 'moore') assert.deepEqual(path[0], path.at(-1));
+  }
+});
+
+test('neighboring reduced fractions have tangent Ford circles', () => {
+  const a = fordCircle(2, 5);
+  const b = fordCircle(3, 7);
+  assert(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - a.radius - b.radius) < 1e-12);
+});
 
 test('Newton colors the three roots separately and leaves zero unclassified', async () => {
   const sample = async (x, y) => {

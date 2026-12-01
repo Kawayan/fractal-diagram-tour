@@ -122,6 +122,13 @@
         <div class="diagram-bar">
           <details class="diagram-picker" id="diagram-picker" open>
             <summary>図形を選ぶ</summary>
+            <label class="group-label">系統で絞り込む
+              <select id="diagram-filter">
+                <option value="all">すべて</option><option value="patterns">画面模様</option>
+                <option value="complex">複素平面</option><option value="geometry">線・円・平面図形</option>
+                <option value="growth">成長・数理</option><option value="solid">立体</option>
+              </select>
+            </label>
             <div class="diagram-list" role="group" aria-label="図形"></div>
           </details>
           <div class="diagram-info" aria-live="polite">
@@ -153,6 +160,11 @@
             <output id="path-generation-value" aria-hidden="true"></output>
             <button type="button" data-action="path-play" disabled>線を描き始める</button>
           </div>
+          <form id="ford-options" class="group" hidden>
+            <label>分子 <input id="ford-numerator" type="number" min="0" max="64" step="1" value="2" required disabled></label>
+            <label>分母 <input id="ford-denominator" type="number" min="1" max="64" step="1" value="5" required disabled></label>
+            <button type="submit" disabled>分数の接点へ移動</button>
+          </form>
           <div id="tree-options" class="group" hidden>
             <label>枝の角度 <input id="tree-angle" type="range" min="25" max="65" step="1" value="45" disabled></label>
             <output id="tree-angle-value" aria-hidden="true"></output>
