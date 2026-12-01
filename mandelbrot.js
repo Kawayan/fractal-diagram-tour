@@ -1,5 +1,6 @@
 import { viewUnit } from './classic-view.js';
 import { createDensityOrbit, exhibitRandom, growDla, renderPointExhibit } from './point-exhibits.js';
+import { harperBands, renderButterfly } from './hofstadter.js';
 
 const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
@@ -312,6 +313,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   if (name === 'fern' || name === 'dla' || name === 'flame') {
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
+  if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   const julia = name === 'julia' ? options : undefined;
   if (name === 'mandelbrot' && !deep && kernel) {
     try {
@@ -477,10 +479,13 @@ export function createMandelbrotRenderer(present, onError) {
     const perturbationLimit = ${perturbationLimit}n;
     let mandelbrotWasm;
     let cachedDla;
+    const butterflyCache = new Map();
     ${exhibitRandom}
     ${createDensityOrbit}
     ${growDla}
     ${renderPointExhibit}
+    ${harperBands}
+    ${renderButterfly}
     ${smoothEscape}
     ${fixedParameter}
     ${createDeepSampler}

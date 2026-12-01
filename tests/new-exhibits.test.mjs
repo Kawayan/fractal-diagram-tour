@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagrams } from '../classic-renderer.js';
+import { harperBands } from '../hofstadter.js';
 import { toViewFixed } from '../classic-view.js';
 import { renderMandelbrot } from '../mandelbrot.js';
 import { palettes } from '../palettes.js';
@@ -16,6 +17,18 @@ test('Newton colors the three roots separately and leaves zero unclassified', as
   };
   const roots = await Promise.all([sample(1, 0), sample(-0.5, Math.sqrt(3) / 2), sample(-0.5, -Math.sqrt(3) / 2)]);
   assert.equal(new Set([...roots, await sample(0, 0)]).size, 4);
+});
+
+test('Harper bands match zero and half magnetic flux', () => {
+  assert.deepEqual(harperBands(0, 1), [[-4, 4]]);
+  const half = harperBands(1, 2);
+  const expected = [[-2 * Math.SQRT2, 0], [0, 2 * Math.SQRT2]];
+  for (let i = 0; i < expected.length; i++) {
+    for (let j = 0; j < 2; j++) assert(Math.abs(half[i][j] - expected[i][j]) < 1e-5);
+  }
+  const third = harperBands(1, 3);
+  assert(third[0][1] < third[1][0] && third[1][1] < third[2][0]);
+  assert(Math.abs(third[1][0] + third[1][1]) < 1e-5);
 });
 
 test('a DLA seed recreates exactly the same cluster prefix and shared state', async () => {

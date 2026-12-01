@@ -25,6 +25,7 @@ const exhibitOptionRanges = {
   pythagoras: { angle: [25, 65, true] },
   dla: { seed: [0, 4294967295, true], particles: [1, 3000, true] },
   flame: { preset: [0, 1, true] },
+  menger: { yaw: [-Math.PI, Math.PI], pitch: [-1.5, 1.5], depth: [0, 4, true], inside: [0, 1, true] },
 };
 
 export function decodeSharedView(hash, diagrams, paletteCount) {

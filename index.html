@@ -167,6 +167,11 @@
               <option value="1">花弁</option>
             </select>
           </div>
+          <div id="sponge-options" class="group" hidden>
+            <label>くり抜きの段階 <input id="sponge-depth" type="range" min="0" max="4" step="1" value="2" disabled></label>
+            <output id="sponge-depth-value" aria-hidden="true"></output>
+            <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
+          </div>
         </div>
         <div class="controls">
           <div class="group" role="group" aria-label="配色">

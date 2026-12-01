@@ -2,6 +2,7 @@ import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawExhibitPath, drawPythagorasTree } from './geometric-exhibits.js';
+import { createSpongeRenderer } from './menger.js';
 
 export const diagrams = {
   bloom: { pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
@@ -22,6 +23,8 @@ export const diagrams = {
   fern: { raster: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)] },
   dla: { raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。', span: 3.25, yScale: 1, focus: [0n, 0n] },
   flame: { raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)] },
+  butterfly: { raster: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n] },
+  menger: { maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n] },
 };
 
 export function initialExhibitOptions(name) {
@@ -30,6 +33,7 @@ export function initialExhibitOptions(name) {
   if (name === 'pythagoras') return { angle: 45 };
   if (name === 'dla') return { seed: 103, particles: 850 };
   if (name === 'flame') return { preset: 0 };
+  if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
 }
 
 export function worldSpan(name, aspect) {
@@ -115,10 +119,21 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
   let mandelbrot;
   let buffer;
   let bufferContext;
+  let sponge;
+
+  function drawButterflyAxes() {
+    const { width, height } = canvas;
+    const fontSize = Math.round(Math.max(13, height / 43));
+    context.font = `${fontSize}px system-ui, sans-serif`;
+    context.fillStyle = '#f0f2fc';
+    context.fillText('↑ エネルギー', fontSize, height - 3 * fontSize);
+    context.fillText('磁束 →', fontSize, height - fontSize);
+  }
 
   function present(job, image) {
     if (job.width === canvas.width && job.height === canvas.height) {
       context.putImageData(image, 0, 0);
+      if (job.name === 'butterfly') drawButterflyAxes();
       onMandelbrotFrame?.();
       return;
     }
@@ -129,6 +144,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     bufferContext.putImageData(image, 0, 0);
     context.imageSmoothingQuality = 'high';
     context.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+    if (job.name === 'butterfly') drawButterflyAxes();
     onMandelbrotFrame?.();
   }
 
@@ -148,10 +164,18 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     },
     dispose() {
       mandelbrot?.dispose();
+      sponge?.dispose();
     },
     draw(name, view, paletteIndex, preview = false, dragging = false, options = initialExhibitOptions(name)) {
       const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
+      if (name === 'menger') {
+        sponge ??= createSpongeRenderer();
+        const zoom = 2 ** (Number(view.level) + view.phase);
+        const image = sponge.draw(canvas.width, canvas.height, zoom, options, palettes[paletteIndex].geometry, preview);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return;
+      }
       if (diagrams[name].raster) {
         if (!mandelbrot) {
           buffer = document.createElement('canvas');
