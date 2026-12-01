@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createClassicRenderer, diagrams } from '../classic-renderer.js';
 import { createMandelbrotRenderer } from '../mandelbrot.js';
 import { toViewFixed } from '../classic-view.js';
+import { palettes } from '../palettes.js';
 
 // 2^1100 exceeds the finite range of a double. The landmarks must still
 // project to finite screen coordinates and produce visible geometry.
@@ -78,6 +79,33 @@ test('Mandelbrot draws distinct colors at 2^1100', async () => {
       renderer.draw({ view, scale: 3.45, palette: [260, 40], width: 19, height: 19, preview: false });
     });
     assert(new Set(pixels).size > 8);
+  } finally {
+    delete globalThis.ImageData;
+  }
+});
+
+test('finished Mandelbrot frames blend boundary pixels and support both gradient palettes', async () => {
+  globalThis.ImageData = class {
+    constructor(data) {
+      this.data = data;
+    }
+  };
+  const render = (palette, preview) => new Promise((resolve, reject) => {
+    const renderer = createMandelbrotRenderer((_, image) => {
+      renderer.dispose();
+      resolve(new Uint32Array(image.data.buffer));
+    }, reject);
+    const view = { x: toViewFixed(-0.58), y: 0n, level: 0n, phase: 0 };
+    renderer.draw({ view, scale: 3.45, palette, width: 96, height: 64, preview });
+  });
+  try {
+    const blue = palettes[6].escape;
+    const gold = palettes[7].escape;
+    const [preview, final, alternate] = await Promise.all([render(blue, true), render(blue, false), render(gold, false)]);
+    assert(preview.some((pixel, index) => pixel !== final[index]), 'the final image refines edge pixels');
+    assert.notDeepEqual(final, alternate);
+    assert.equal(final[32 * 96 + 48], alternate[32 * 96 + 48], 'the interior stays dark in both palettes');
+    assert(new Set(final).size > 64 && new Set(alternate).size > 64, 'both ramps show tonal detail');
   } finally {
     delete globalThis.ImageData;
   }

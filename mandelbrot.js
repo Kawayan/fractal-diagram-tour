@@ -4,10 +4,9 @@ const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
 
 export function mandelbrotPixelBudget(level, preview) {
-  if (level < deepMandelbrotLevel) return preview ? 60000 : 440000;
-  if (level < perturbationLimit) return preview ? 16000 : 100000;
-  const budget = Math.max(256, Math.floor(1800000 / Number(level)));
-  return preview ? Math.max(96, Math.floor(budget / 4)) : budget;
+  if (level < deepMandelbrotLevel) return preview ? 95000 : 1400000;
+  if (level < perturbationLimit) return preview ? 26000 : 360000;
+  return Math.max(preview ? 96 : 256, Math.floor((preview ? 450000 : 2400000) / Number(level)));
 }
 
 function smoothEscape(iteration, magnitude) {
@@ -23,8 +22,10 @@ function createDeepSampler(view, scale, width, height, iterations) {
   const centerX = (view.x << guardBits) / viewUnit;
   const centerY = (view.y << guardBits) / viewUnit;
   const step = BigInt(Math.round(scale * 2 ** Number(guardBits) / height));
+  const quarterStep = step >> 2n;
   const left = centerX - BigInt(width - 1) * step / 2n;
   const top = centerY + BigInt(height - 1) * step / 2n;
+  const pixelOffset = (index, quarter) => BigInt(index) * step + (quarter ? BigInt(quarter) * quarterStep : 0n);
 
   function isKnownInterior(cx, cy) {
     // Test the main cardioid and period-two bulb without rounding to doubles.
@@ -54,7 +55,7 @@ function createDeepSampler(view, scale, width, height, iterations) {
   }
 
   if (view.level >= perturbationLimit || isKnownInterior(centerX, centerY)) {
-    return (column, row) => exactEscape(left + BigInt(column) * step, top - BigInt(row) * step);
+    return (column, row, dx = 0, dy = 0) => exactEscape(left + pixelOffset(column, dx), top - pixelOffset(row, dy));
   }
 
   // Nearby pixels follow the high-precision reference orbit in doubles.
@@ -76,9 +77,9 @@ function createDeepSampler(view, scale, width, height, iterations) {
     x = ((xx - yy) >> precision) + refX;
   }
 
-  return (column, row) => {
-    const cx = left + BigInt(column) * step;
-    const cy = top - BigInt(row) * step;
+  return (column, row, sampleX = 0, sampleY = 0) => {
+    const cx = left + pixelOffset(column, sampleX);
+    const cy = top - pixelOffset(row, sampleY);
     const dcX = Number(cx - refX) / floatScale;
     const dcY = Number(cy - refY) / floatScale;
     let dx = 0;
@@ -99,65 +100,107 @@ function createDeepSampler(view, scale, width, height, iterations) {
   };
 }
 
-async function renderMandelbrot({ view, scale, palette, width, height }, isCurrent) {
-  const [hue, hueRange, saturation = 0.72] = palette;
-  const pixels = new Uint32Array(width * height);
-  const colors = new Uint32Array(768);
+function makeMandelbrotColors(palette) {
+  const bands = 4096;
+  const colors = new Uint32Array(bands + 1);
   // ImageData expects RGBA bytes, irrespective of the platform's byte order.
   const bytes = new Uint8Array(colors.buffer);
-  for (let index = 0; index < colors.length; index++) {
-    const angle = hue + hueRange * index / colors.length;
-    const light = 0.19 + 0.68 * (0.5 - 0.5 * Math.cos(2 * Math.PI * index / colors.length));
-    const amplitude = saturation * Math.min(light, 1 - light);
-    for (let channel = 0; channel < 3; channel++) {
-      bytes[4 * index + channel] = Math.round(255 * (light + amplitude * Math.cos((angle + 120 * channel) * Math.PI / 180)));
+  if (Array.isArray(palette)) {
+    const [hue, hueRange, saturation = 0.72] = palette;
+    for (let index = 0; index < bands; index++) {
+      const wave = 0.5 - 0.5 * Math.cos(2 * Math.PI * index / bands);
+      const angle = hue + hueRange * wave;
+      const light = 0.19 + 0.68 * wave;
+      const amplitude = saturation * Math.min(light, 1 - light);
+      for (let channel = 0; channel < 3; channel++) {
+        bytes[4 * index + channel] = Math.round(255 * (light + amplitude * Math.cos((angle + 120 * channel) * Math.PI / 180)));
+      }
+      bytes[4 * index + 3] = 255;
     }
-    bytes[4 * index + 3] = 255;
+    bytes.set(saturation === 0 ? [10, 10, 10, 255] : [8, 10, 23, 255], bands * 4);
+  } else {
+    const stops = palette.stops;
+    let upper = 1;
+    for (let index = 0; index < bands; index++) {
+      const position = index / bands;
+      while (position > stops[upper][0]) upper++;
+      const [left, from] = stops[upper - 1];
+      const [right, to] = stops[upper];
+      const span = (position - left) / (right - left);
+      const mix = span * span * (3 - 2 * span);
+      for (let channel = 0; channel < 3; channel++) {
+        const shift = 16 - 8 * channel;
+        const start = (from >> shift) & 255;
+        const end = (to >> shift) & 255;
+        bytes[4 * index + channel] = Math.round(start + (end - start) * mix);
+      }
+      bytes[4 * index + 3] = 255;
+    }
+    bytes.set([2, 3, 10, 255], bands * 4);
   }
-  const interiorColor = saturation === 0 ? [10, 10, 10, 255] : [8, 10, 23, 255];
-  const interior = new Uint32Array(new Uint8Array(interiorColor).buffer)[0];
+  return colors;
+}
+
+function createShallowSampler(view, scale, width, height, iterations) {
   const level = Number(view.level);
-  const deep = view.level >= deepMandelbrotLevel;
-  const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
-  const sampleDeep = deep ? createDeepSampler(view, scale, width, height, iterations) : null;
-  const zoomScale = deep ? 0 : 2 ** -level;
+  const zoomScale = 2 ** -level;
   const step = scale * zoomScale / height;
   const left = Number(view.x) / Number(viewUnit) * zoomScale - (width - 1) * step / 2;
   const top = Number(view.y) / Number(viewUnit) * zoomScale + (height - 1) * step / 2;
+
+  return (column, row, dx = 0, dy = 0) => {
+    const cx = left + (column + dx / 4) * step;
+    const cy = top - (row + dy / 4) * step;
+    const cy2 = cy * cy;
+    const offset = cx - 0.25;
+    const q = offset * offset + cy2;
+    if (q * (q + offset) <= cy2 * 0.25 || (cx + 1) ** 2 + cy2 <= 0.0625) return null;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < iterations; i++) {
+      const xx = x * x;
+      const yy = y * y;
+      if (xx + yy > 16) return smoothEscape(i, xx + yy);
+      y = 2 * x * y + cy;
+      x = xx - yy + cx;
+    }
+    return null;
+  };
+}
+
+async function renderMandelbrot({ view, scale, palette, width, height, preview }, isCurrent) {
+  const pixels = new Uint32Array(width * height);
+  const deep = view.level >= deepMandelbrotLevel;
+  const level = Number(view.level);
+  const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
+  const sample = deep ? createDeepSampler(view, scale, width, height, iterations) : createShallowSampler(view, scale, width, height, iterations);
+  const colors = makeMandelbrotColors(palette);
+  const bands = colors.length - 1;
+  const frequency = palette.frequency ?? 0.28;
+  const offset = palette.offset ?? 0;
+  const tones = !preview && view.level < perturbationLimit ? new Float32Array(pixels.length) : null;
+  // The logarithmic ramp softens broad early bands. Blend in a linear
+  // component over several zoom levels so very deep filaments keep contrast.
+  const detail = Math.max(0, Math.min(1, (level - Number(deepMandelbrotLevel)) / 24)) * 0.047;
+  const tone = (value) => {
+    if (value === null) return -1;
+    const escape = Math.max(0, value);
+    return Math.log1p(escape) + detail * escape;
+  };
+  const colorIndex = (value) => {
+    if (value === -1) return bands;
+    const phase = value * frequency + offset;
+    return Math.min(bands - 1, Math.floor((phase - Math.floor(phase)) * bands));
+  };
   let sliceStart = performance.now();
 
   for (let row = 0; row < height; row++) {
-    const cy = top - row * step;
-    const cy2 = cy * cy;
     for (let column = 0; column < width; column++) {
-      const cx = left + column * step;
-      const offset = cx - 0.25;
-      const q = offset * offset + cy2;
-      let smooth = null;
-      if (sampleDeep) {
-        smooth = sampleDeep(column, row);
-      } else if (q * (q + offset) > cy2 * 0.25 && (cx + 1) ** 2 + cy2 > 0.0625) {
-        let x = 0;
-        let y = 0;
-        for (let i = 0; i < iterations; i++) {
-          const xx = x * x;
-          const yy = y * y;
-          if (xx + yy > 16) {
-            smooth = smoothEscape(i, xx + yy);
-            break;
-          }
-          y = 2 * x * y + cy;
-          x = xx - yy + cx;
-        }
-      }
-      let color = interior;
-      if (smooth !== null) {
-        const escapeTime = Math.max(0, smooth);
-        const band = deep ? 10 * escapeTime : 215 * Math.log1p(escapeTime);
-        color = colors[Math.floor(band) % colors.length];
-      }
-      pixels[row * width + column] = color;
-      if (sampleDeep && column % 8 === 0 && performance.now() - sliceStart >= 8) {
+      const index = row * width + column;
+      const value = tone(sample(column, row));
+      pixels[index] = colors[colorIndex(value)];
+      if (tones) tones[index] = value;
+      if (deep && column % 8 === 0 && performance.now() - sliceStart >= 8) {
         await new Promise((resolve) => setTimeout(resolve, 0));
         if (!isCurrent()) return;
         sliceStart = performance.now();
@@ -167,6 +210,44 @@ async function renderMandelbrot({ view, scale, palette, width, height }, isCurre
       await new Promise((resolve) => setTimeout(resolve, 0));
       if (!isCurrent()) return;
       sliceStart = performance.now();
+    }
+  }
+
+  if (tones) {
+    const output = new Uint8Array(pixels.buffer);
+    const ramp = new Uint8Array(colors.buffer);
+    // Take extra samples across silhouettes and sharply changing bands.
+    const differs = (a, b) => Math.abs(a - b) > 0.14;
+    for (let row = 0; row < height; row++) {
+      for (let column = 0; column < width; column++) {
+        const index = row * width + column;
+        const value = tones[index];
+        const acrossX = (column > 0 && differs(value, tones[index - 1])) ||
+          (column + 1 < width && differs(value, tones[index + 1]));
+        const acrossY = (row > 0 && differs(value, tones[index - width])) ||
+          (row + 1 < height && differs(value, tones[index + width]));
+        if (acrossX || acrossY) {
+          const dx = acrossX ? 1 : 0;
+          const diagonal = (column + row) % 2 === 0 ? 1 : -1;
+          const dy = acrossY ? diagonal : 0;
+          const a = 4 * colorIndex(tone(sample(column, row, -dx, -dy)));
+          const b = 4 * colorIndex(tone(sample(column, row, dx, dy)));
+          for (let channel = 0; channel < 3; channel++) {
+            const address = index * 4 + channel;
+            output[address] = (2 * output[address] + ramp[a + channel] + ramp[b + channel] + 2) >> 2;
+          }
+        }
+        if (deep && column % 8 === 0 && performance.now() - sliceStart >= 8) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (!isCurrent()) return;
+          sliceStart = performance.now();
+        }
+      }
+      if (performance.now() - sliceStart >= 8) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!isCurrent()) return;
+        sliceStart = performance.now();
+      }
     }
   }
   return pixels.buffer;
@@ -226,6 +307,8 @@ export function createMandelbrotRenderer(present, onError) {
     const perturbationLimit = ${perturbationLimit}n;
     ${smoothEscape}
     ${createDeepSampler}
+    ${makeMandelbrotColors}
+    ${createShallowSampler}
     ${renderMandelbrot}
     (${runMandelbrotWorker})();
   `;
