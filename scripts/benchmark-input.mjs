@@ -15,6 +15,8 @@ const { values: options } = parseArgs({
     diagram: { type: 'string', multiple: true },
     seconds: { type: 'string' },
     settle: { type: 'boolean', default: false },
+    preview: { type: 'boolean', default: false },
+    restart: { type: 'boolean', default: false },
     runs: { type: 'string', default: '10' },
     record: { type: 'boolean', default: false },
     dpr: { type: 'string', default: '1' },
@@ -25,19 +27,21 @@ const root = new URL('../', import.meta.url);
 const names = ['bloom', 'rosette', 'labyrinth', 'ripples', 'koch', 'triangle', 'carpet', 'mandelbrot'];
 const diagrams = options.diagram ?? names;
 assert(diagrams.every((name) => names.includes(name)), 'Unknown diagram');
-const duration = Number(options.seconds ?? (options.settle ? '0.5' : '5')) * 1000;
+const duration = Number(options.seconds ?? (options.settle ? '0.5' : options.preview ? '1' : '5')) * 1000;
 assert(Number.isFinite(duration) && duration > 0, 'Expected a positive number of seconds per gesture');
 const runs = Number(options.runs);
 assert(Number.isInteger(runs) && runs > 0, 'Expected a positive repeat count');
 const inputDpr = Number(options.dpr);
 assert(Number.isFinite(inputDpr) && inputDpr > 0, 'Expected a positive device pixel ratio');
 assert(!(options.settle && options.record), 'Use --record with the input benchmark');
+assert(!(options.settle && options.preview), 'Choose either --settle or --preview');
+assert(!options.restart || options.preview, 'Use --restart with --preview');
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
   'classic-renderer.js': [['onMandelbrotFrame?.();', 'globalThis.benchImage?.(job);']],
 };
-if (options.settle) {
+if (options.settle || options.preview) {
   hooks['explorer.js'].push(['      previewTimer = 0;\n      requestDraw();', '      globalThis.benchIdle?.();']);
   hooks['mandelbrot.js'] = [
     ['      const result = await renderMandelbrot(job, () => current === job);',
@@ -95,7 +99,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-function installInputRecorder(measureRecording) {
+function installInputRecorder(measureRecording, measurePreview) {
   const pending = [];
   let lastInput = 0;
   let measuring = false;
@@ -107,6 +111,14 @@ function installInputRecorder(measureRecording) {
   let samples;
   let pointerId;
   let recordCopies = 0;
+  let copyTimes;
+  let previews;
+  let matchingInput;
+  let drawnInput;
+  let lastPreview;
+  let firstInput;
+  let previewGaps;
+  let finalViewMatches;
   if (measureRecording) {
     const outputs = new WeakSet();
     const staging = new WeakSet();
@@ -120,9 +132,14 @@ function installInputRecorder(measureRecording) {
       if (outputs.has(this.canvas) && source instanceof HTMLCanvasElement && !source.isConnected && source !== this.canvas) {
         staging.add(source);
       }
-      if (measuring && (outputs.has(this.canvas) || staging.has(this.canvas))) {
-        // A one-pixel idle update does not copy a full view.
-        if (args.length !== 8 || args[6] !== 1 || args[7] !== 1) recordCopies++;
+      const fullCopy = measuring && (outputs.has(this.canvas) || staging.has(this.canvas)) &&
+        (args.length !== 8 || args[6] !== 1 || args[7] !== 1);
+      if (fullCopy) {
+        recordCopies++;
+        const before = performance.now();
+        const result = drawImage.call(this, source, ...args);
+        if (measurePreview) copyTimes.push(performance.now() - before);
+        return result;
       }
       return drawImage.call(this, source, ...args);
     };
@@ -134,18 +151,40 @@ function installInputRecorder(measureRecording) {
     for (const { kind, time } of pending.splice(0)) samples[kind].push(now - time);
   };
   window.benchIdle = () => { idle = performance.now(); };
-  window.benchSubmit = (job) => { timing.set(job, { submitted: performance.now() }); };
+  window.benchSubmit = (job) => {
+    if (job.preview && matchingInput) matchingInput.view = job.view;
+    timing.set(job, { submitted: performance.now(), input: matchingInput });
+  };
   window.benchDispatch = (job) => { timing.get(job).dispatched = performance.now(); };
   window.benchReady = (job, data) => {
     if (job?.id === data.id) Object.assign(timing.get(job), { ready: performance.now(), compute: data.benchmarkMs });
   };
   window.benchImage = (job) => {
-    if (job.preview) return;
+    const times = timing.get(job);
+    if (job.preview) {
+      if (!measurePreview || !measuring || !times?.input || times.input === drawnInput) return;
+      const drawn = performance.now();
+      previews.push({
+        total: drawn - times.input.time,
+        toSubmit: times.submitted - times.input.time,
+        queue: times.dispatched - times.submitted,
+        compute: times.compute,
+        handoff: times.ready - times.dispatched - times.compute,
+        paint: drawn - times.ready,
+      });
+      previewGaps.push(drawn - (lastPreview ?? firstInput));
+      lastPreview = drawn;
+      drawnInput = times.input;
+      return;
+    }
     frames++;
     if (!measuring || !lastInput) return;
     const drawn = performance.now();
-    const times = timing.get(job);
     if (times && times.submitted < lastInput) return;
+    if (measurePreview) {
+      const view = matchingInput?.view;
+      finalViewMatches = Boolean(view && ['x', 'y', 'level', 'phase'].every((key) => job.view[key] === view[key]));
+    }
     fullImage = drawn - lastInput;
     if (times) detail = {
       total: fullImage,
@@ -164,11 +203,16 @@ function installInputRecorder(measureRecording) {
     fullImage = undefined;
     idle = detail = undefined;
     recordCopies = 0;
+    copyTimes = [];
+    previews = [];
+    matchingInput = drawnInput = firstInput = lastPreview = finalViewMatches = undefined;
+    previewGaps = [];
     samples = { drag: [], zoom: [] };
   };
   window.endBench = () => {
     measuring = false;
-    return { ...samples, fullImage, recordCopies };
+    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches,
+      lastInputPreviewed: Boolean(matchingInput && matchingInput === drawnInput) };
   };
   window.sendBench = async (kind, duration) => {
     const surface = document.querySelector('#view');
@@ -185,6 +229,10 @@ function installInputRecorder(measureRecording) {
       idle = detail = undefined;
       pending.push({ kind, time: due });
       if (kind === 'drag') {
+        if (measurePreview) {
+          matchingInput = { time: performance.now() };
+          firstInput ??= matchingInput.time;
+        }
         surface.dispatchEvent(new PointerEvent('pointermove', {
           pointerId, buttons: 1, clientX: x + Math.sin(index / 10) * 52,
           clientY: y + Math.cos(index / 12) * 24, bubbles: true,
@@ -225,7 +273,17 @@ function connect(socket, exceptions) {
   });
 }
 
-const p95 = (samples) => +samples.toSorted((a, b) => a - b)[Math.ceil(samples.length * 0.95) - 1].toFixed(1);
+const roundMs = (value) => +value.toFixed(1);
+const p95 = (samples) => samples.length
+  ? roundMs(samples.toSorted((a, b) => a - b)[Math.ceil(samples.length * 0.95) - 1]) : null;
+
+function mandelbrotHash(location) {
+  const unit = 3n << 48n;
+  const camera = location === 'spiral'
+    ? { x: BigInt(Math.round(-0.74331 * Number(unit))) << 10n, y: BigInt(Math.round(0.13118 * Number(unit))) << 10n, level: 10, phase: 0.5 }
+    : { x: 0n, y: unit << 40n, level: 40, phase: 0 };
+  return `#view=1&diagram=mandelbrot&palette=0&x=${camera.x}&y=${camera.y}&level=${camera.level}&phase=${camera.phase}`;
+}
 const profilePrefix = 'fractal-benchmark-';
 const tempDirectory = await realpath(tmpdir());
 const profile = await mkdtemp(join(tempDirectory, profilePrefix));
@@ -258,7 +316,9 @@ try {
   const cdp = connect(socket, exceptions);
   await cdp('Page.enable');
   await cdp('Runtime.enable');
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${installInputRecorder.toString()})(${options.record})` });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview})`,
+  });
   const chromeInfo = await (await fetch(`${debugging}/json/version`)).json();
   console.log(chromeInfo.Browser);
 
@@ -290,6 +350,25 @@ try {
     }
   }
 
+  async function resetMandelbrot(location) {
+    const before = await evaluate('benchFrames()');
+    await evaluate(`history.replaceState(null, '', '/'); window.location.hash = ${JSON.stringify(mandelbrotHash(location))};`);
+    await waitFor(`benchFrames() > ${before}`);
+  }
+
+  async function startRecording() {
+    await waitFor('Boolean(document.querySelector("[data-action=record]:enabled"))');
+    const oldDownload = await evaluate('document.querySelector("#recording-download").href');
+    await evaluate('document.querySelector("[data-action=record]").click()');
+    await waitFor('document.querySelector("[data-action=record]").classList.contains("recording")');
+    return oldDownload;
+  }
+
+  async function stopRecording(oldDownload) {
+    await evaluate('document.querySelector("[data-action=record]").click()');
+    await waitFor(`document.querySelector("#recording-download").href !== ${JSON.stringify(oldDownload)}`);
+  }
+
   const viewports = [['desktop', 1280, 900, inputDpr], ['mobile', 390, 844, inputDpr]];
   if (options.settle) viewports.push(['mobile', 390, 844, 3]);
   for (const [viewport, width, height, deviceScaleFactor] of viewports) {
@@ -297,20 +376,50 @@ try {
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url });
     await waitFor('Boolean(document.querySelector("[data-action=in]:enabled"))');
+    if (options.preview) {
+      for (const location of ['spiral', 'deep']) {
+        const samples = [];
+        for (let run = 0; run < runs; run++) {
+          await resetMandelbrot(location);
+          const oldDownload = options.record ? await startRecording() : null;
+          await evaluate('startBench()');
+          await drive('drag');
+          if (options.restart) {
+            await sleep(85);
+            await drive('drag');
+          }
+          await waitFor('Boolean(benchSettled())');
+          const sample = await evaluate('endBench()');
+          if (options.record) await stopRecording(oldDownload);
+          assert(sample.finalViewMatches, 'Final full frame does not match the last drag view');
+          assert.equal(sample.drag.length, Math.ceil(duration / 33) * (options.restart ? 2 : 1), 'Unexpected drag sample count');
+          assert(sample.previews.every((frame) => Object.values(frame).every(Number.isFinite)), 'Incomplete preview timing');
+          samples.push(sample);
+        }
+        const previews = samples.flatMap((sample) => sample.previews);
+        const gaps = samples.flatMap((sample) => sample.previewGaps);
+        const copies = samples.flatMap((sample) => sample.copyTimes);
+        assert(previews.length, 'No matched preview frames');
+        console.log(JSON.stringify({
+          viewport, dpr: deviceScaleFactor, recording: options.record, location, runs, restart: options.restart,
+          inputP95: p95(samples.flatMap((sample) => sample.drag)),
+          previewP95: Object.fromEntries(Object.keys(previews[0]).map((key) => [key, p95(previews.map((frame) => frame[key]))])),
+          gapP95: p95(gaps), gapMax: roundMs(Math.max(...gaps)),
+          inputs: samples.reduce((count, sample) => count + sample.drag.length, 0),
+          matchedPreviews: previews.length,
+          lastInputPreviewed: samples.filter((sample) => sample.lastInputPreviewed).length,
+          fullImageP95: p95(samples.map((sample) => sample.fullImage)),
+          ...(options.record && { recordCopies: copies.length, copyP95: p95(copies) }),
+        }));
+      }
+      continue;
+    }
     if (options.settle) {
       for (const location of ['spiral', 'deep']) {
-        // Fixed-point centers for the spiral and the boundary landmark c = i.
-        const unit = 3n << 48n;
-        const camera = location === 'spiral'
-          ? { x: BigInt(Math.round(-0.74331 * Number(unit))) << 10n, y: BigInt(Math.round(0.13118 * Number(unit))) << 10n, level: 10, phase: 0.5 }
-          : { x: 0n, y: unit << 40n, level: 40, phase: 0 };
-        const hash = `#view=1&diagram=mandelbrot&palette=0&x=${camera.x}&y=${camera.y}&level=${camera.level}&phase=${camera.phase}`;
         for (const kind of ['drag', 'zoom']) {
           const samples = [];
           for (let run = 0; run < runs; run++) {
-            const before = await evaluate('benchFrames()');
-            await evaluate(`history.replaceState(null, '', '/'); window.location.hash = ${JSON.stringify(hash)};`);
-            await waitFor(`benchFrames() > ${before}`);
+            await resetMandelbrot(location);
             await evaluate('startBench()');
             await drive(kind);
             await waitFor('Boolean(benchSettled())');
@@ -343,22 +452,13 @@ try {
       await evaluate('document.querySelector("[data-highlight]").click()');
       await sleep(diagram === 'mandelbrot' ? 900 : 160);
 
-      let oldDownload;
-      if (options.record) {
-        await waitFor('Boolean(document.querySelector("[data-action=record]:enabled"))');
-        oldDownload = await evaluate('document.querySelector("#recording-download").href');
-        await evaluate('document.querySelector("[data-action=record]").click()');
-        await waitFor('document.querySelector("[data-action=record]").classList.contains("recording")');
-      }
+      const oldDownload = options.record ? await startRecording() : null;
       await evaluate('startBench()');
       await drive('drag');
       await drive('zoom');
       await sleep(diagram === 'mandelbrot' ? 1800 : 80);
       const { drag, zoom, fullImage, recordCopies } = await evaluate('endBench()');
-      if (options.record) {
-        await evaluate('document.querySelector("[data-action=record]").click()');
-        await waitFor(`document.querySelector("#recording-download").href !== ${JSON.stringify(oldDownload)}`);
-      }
+      if (options.record) await stopRecording(oldDownload);
       assert.equal(drag.length, Math.ceil(duration / 33), `${diagram} drag sample count`);
       assert.equal(zoom.length, Math.ceil(duration / 33), `${diagram} zoom sample count`);
       console.log(JSON.stringify({
