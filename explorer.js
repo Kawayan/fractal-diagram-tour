@@ -2,11 +2,14 @@ import { createCanvasRenderer } from './canvas-renderer.js';
 import { createClassicRenderer, diagrams, worldSpan } from './classic-renderer.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes, patternHighlight } from './palettes.js';
+import { createMandelbrotRenderer } from './mandelbrot.js';
+import { decodeSharedView, encodeSharedView } from './shared-view.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
 let classicCanvas = document.querySelector('#classic-view');
-const diagramPicker = document.querySelector('#diagram');
+const diagramPicker = document.querySelector('#diagram-picker');
+const panelToggle = document.querySelector('.panel-toggle');
 const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
@@ -15,7 +18,7 @@ const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
 const tourButton = document.querySelector('[data-action="tour"]');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
-const buttons = [...document.querySelectorAll('button')].filter((button) => button !== retryButton && button !== fullscreenButton);
+const buttons = [...document.querySelectorAll('button[disabled]')];
 
 const fragmentShader = /* glsl */ `
   varying vec2 vUv;
@@ -215,10 +218,12 @@ function planTour(from, target, shortSpan, coordinateUnit) {
     return { x: x >> (work - level), y: y >> (work - level), level, phase: zoom - whole };
   }
 
+  const duration = durations[0] + durations[1] + durations[2];
   return {
-    duration: durations[0] + durations[1] + durations[2],
+    duration,
     viewAt(elapsed) {
-      if (elapsed === 0 && durations.some(Boolean)) return { ...from };
+      if (elapsed >= duration) return viewAt(startX + deltaX, startY + deltaY, target.zoom);
+      if (elapsed <= 0) return { ...from };
       let time = Math.max(0, elapsed);
       if (time < durations[0]) {
         return viewAt(startX, startY, startZoom + (middleZoom - startZoom) * smooth(time / durations[0]));
@@ -309,13 +314,31 @@ async function start() {
   const isPattern = () => diagrams[diagram].pattern !== undefined;
   let classicRenderer;
   let classicView;
+  let mandelbrotFrameReady = false;
   let previewTimer = 0;
   let autoFocus;
   let tour;
+  let zoomAnimation;
   const pointers = new Map();
   const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
 
   const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
+  function updateOffsets(centerX, centerY) {
+    for (let index = 0; index < offsets.length; index++) {
+      const period = unit << BigInt(5 - index);
+      offsets[index].x = offset(centerX, period);
+      offsets[index].y = offset(centerY, period);
+    }
+  }
+
+  function initialClassicView(name) {
+    return { x: name === 'mandelbrot' ? toViewFixed(-0.58) : 0n, y: 0n, level: 0n, phase: 0 };
+  }
+
+  function drawPattern() {
+    updateOffsets(x, y);
+    renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
+  }
 
   function draw(now) {
     frame = 0;
@@ -330,7 +353,7 @@ async function start() {
   function drawView(now) {
     if (tour && !tour.paused) {
       tour.start ??= now - tour.elapsed;
-      tour.elapsed = Math.min(tour.plan.duration, now - tour.start);
+      tour.elapsed = Math.max(tour.elapsed, Math.min(tour.plan.duration, now - tour.start));
       const view = tour.plan.viewAt(tour.elapsed);
       if (isPattern()) ({ x, y, level, phase } = view);
       else classicView = view;
@@ -340,15 +363,19 @@ async function start() {
         updateTourControls();
       }
     }
+    if (zoomAnimation) {
+      zoomAnimation.start ??= now;
+      const progress = Math.min(1, (now - zoomAnimation.start) / 180);
+      const applied = smooth(progress) * zoomAnimation.delta;
+      const step = applied - zoomAnimation.applied;
+      zoomAnimation.applied = applied;
+      if (progress === 1) zoomAnimation = undefined;
+      if (step) zoomAt(step, 0, 0);
+    }
     if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
     lastTime = automatic ? now : 0;
     if (isPattern()) {
-      for (let index = 0; index < offsets.length; index++) {
-        const period = unit << BigInt(5 - index);
-        offsets[index].x = offset(x, period);
-        offsets[index].y = offset(y, period);
-      }
-      renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
+      drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer));
     }
@@ -358,7 +385,7 @@ async function start() {
     zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
       : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
-    if (automatic || (tour && !tour.paused)) requestDraw();
+    if (automatic || zoomAnimation || (tour && !tour.paused)) requestDraw();
   }
 
   function requestDraw() {
@@ -370,7 +397,10 @@ async function start() {
     const nextWidth = Math.max(1, stage.clientWidth);
     const nextHeight = Math.max(1, stage.clientHeight);
     if (!force && width === nextWidth && height === nextHeight) return;
-    if (width !== nextWidth || height !== nextHeight) clearPointers();
+    if (width !== nextWidth || height !== nextHeight) {
+      clearPointers();
+      mandelbrotFrameReady = false;
+    }
     width = nextWidth;
     height = nextHeight;
     try {
@@ -457,7 +487,7 @@ async function start() {
   const autoButton = document.querySelector('[data-action="auto"]');
   function setAuto(value) {
     // Only one of the tour, automatic zoom, and manual input moves the camera.
-    if (value) stopTour();
+    if (value) takeControl();
     automatic = value;
     lastTime = 0;
     autoFocus = undefined;
@@ -474,13 +504,14 @@ async function start() {
   }
 
   function reset() {
+    zoomAnimation = undefined;
     stopPreview();
     classicRenderer?.cancel();
     x = initialX;
     y = initialY;
     level = 0n;
     phase = 0;
-    classicView = { x: diagram === 'mandelbrot' ? toViewFixed(-0.58) : 0n, y: 0n, level: 0n, phase: 0 };
+    classicView = initialClassicView(diagram);
     stopTour();
     setAuto(false);
   }
@@ -506,7 +537,7 @@ async function start() {
 
   function startTour(index) {
     if (unavailable) return;
-    setAuto(false);
+    takeControl();
     stopPreview();
     clearPointers();
     const aspect = width / height;
@@ -523,6 +554,7 @@ async function start() {
   }
 
   function takeControl() {
+    zoomAnimation = undefined;
     if (automatic) setAuto(false);
     stopTour();
   }
@@ -530,6 +562,16 @@ async function start() {
   function manualZoom(delta, [anchorX, anchorY] = [0, 0]) {
     takeControl();
     zoomAt(delta, anchorX, anchorY);
+  }
+
+  function animateZoom(delta) {
+    const remaining = zoomAnimation ? zoomAnimation.delta - zoomAnimation.applied : 0;
+    takeControl();
+    if (reducedMotion?.matches) zoomAt(delta + remaining, 0, 0);
+    else {
+      zoomAnimation = { delta: delta + remaining, applied: 0 };
+      requestDraw();
+    }
   }
 
   stage.addEventListener('wheel', (event) => {
@@ -597,8 +639,8 @@ async function start() {
     event.preventDefault();
   });
 
-  document.querySelector('[data-action="in"]').onclick = () => manualZoom(0.5);
-  document.querySelector('[data-action="out"]').onclick = () => manualZoom(-0.5);
+  document.querySelector('[data-action="in"]').onclick = () => animateZoom(0.5);
+  document.querySelector('[data-action="out"]').onclick = () => animateZoom(-0.5);
   document.querySelector('[data-action="reset"]').onclick = reset;
   autoButton.onclick = () => setAuto(!automatic);
   for (const [index, button] of highlightButtons.entries()) button.onclick = () => startTour(index);
@@ -610,30 +652,157 @@ async function start() {
     updateTourControls();
     requestDraw();
   };
-  diagramPicker.onchange = () => {
-    diagram = diagramPicker.value;
+  async function selectDiagram(name, shared) {
+    setControlsEnabled(false);
+    diagram = name;
     classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;
     document.querySelector('#diagram-detail').textContent = detail;
+    for (const button of diagramButtons) button.setAttribute('aria-pressed', String(button.dataset.diagram === diagram));
     reset();
+    mandelbrotFrameReady = false;
+    if (shared) {
+      setPalette(shared.palette);
+      if (isPattern()) ({ x, y, level, phase } = shared.camera);
+      else classicView = shared.camera;
+    }
     updateTourControls();
-    prepareView();
-  };
-
-  const paletteButtons = buttons.filter((button) => button.dataset.palette !== undefined);
-  for (const selected of paletteButtons) {
-    selected.onclick = () => {
-      palette = Number(selected.dataset.palette);
-      for (const button of paletteButtons) button.setAttribute('aria-pressed', String(button === selected));
-      requestDraw();
-    };
+    await prepareView();
+    if (!unavailable && !reducedMotion?.matches) {
+      const surface = isPattern() ? canvas : classicCanvas;
+      surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
+    }
   }
 
+  const diagramList = diagramPicker.querySelector('.diagram-list');
+  let thumbnailsDrawn = false;
+  const diagramButtons = Object.entries(diagrams).map(([name, { label }]) => {
+    const button = document.createElement('button');
+    const thumbnail = document.createElement('canvas');
+    const title = document.createElement('span');
+    title.textContent = label;
+    thumbnail.setAttribute('aria-hidden', 'true');
+    button.type = 'button';
+    button.dataset.diagram = name;
+    button.disabled = true;
+    button.setAttribute('aria-pressed', String(name === diagram));
+    button.append(thumbnail, title);
+    button.onclick = () => {
+      diagramPicker.open = false;
+      diagramPicker.querySelector('summary').focus();
+      if (name !== diagram) selectDiagram(name);
+    };
+    diagramList.append(button);
+    return button;
+  });
+
+  function drawThumbnails() {
+    if (thumbnailsDrawn || !diagramPicker.open) return;
+    thumbnailsDrawn = true;
+    diagramPicker.removeEventListener('toggle', drawThumbnails);
+    const width = 128;
+    const height = 72;
+    for (const button of diagramButtons) {
+      const thumbnail = button.querySelector('canvas');
+      const name = button.dataset.diagram;
+      const view = initialClassicView(name);
+      const pattern = diagrams[name].pattern;
+      if (pattern !== undefined) {
+        const thumbnailRenderer = createCanvasRenderer(thumbnail);
+        thumbnailRenderer.resize(width, height);
+        updateOffsets(initialX, initialY);
+        thumbnailRenderer.draw(width / height, 0, offsets, 0, pattern);
+      } else if (name === 'mandelbrot') {
+        thumbnail.width = width;
+        thumbnail.height = height;
+        const thumbnailRenderer = createMandelbrotRenderer((_, image) => {
+          thumbnail.getContext('2d').putImageData(image, 0, 0);
+          thumbnailRenderer.dispose();
+        }, (error) => {
+          thumbnailRenderer.dispose();
+          console.warn('Mandelbrot thumbnail could not be drawn.', error);
+        });
+        thumbnailRenderer.draw({ view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+      } else {
+        const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
+        thumbnailRenderer.resize(width, height);
+        thumbnailRenderer.draw(name, view, 0);
+      }
+    }
+  }
+
+  diagramPicker.addEventListener('toggle', drawThumbnails);
+  requestAnimationFrame(drawThumbnails);
+
+  const paletteButtons = buttons.filter((button) => button.dataset.palette !== undefined);
+  function setPalette(next) {
+    palette = next;
+    for (const button of paletteButtons) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.palette) === palette));
+    }
+    requestDraw();
+  }
+
+  for (const selected of paletteButtons) {
+    selected.onclick = () => setPalette(Number(selected.dataset.palette));
+  }
+
+  const shareButton = document.querySelector('[data-action="share"]');
+  const shareLink = document.querySelector('#share-link');
+  const shareInput = shareLink.querySelector('input');
+  const shareStatus = document.querySelector('#share-status');
+  shareButton.onclick = () => {
+    const url = location.protocol === 'file:'
+      ? new URL('https://kawayan.github.io/fractal-diagram-tour/')
+      : new URL(location.href);
+    url.hash = encodeSharedView(diagram, palette, isPattern() ? { x, y, level, phase } : classicView);
+    if (!decodeSharedView(url.hash, diagrams, palettes.length)) {
+      shareStatus.textContent = 'この倍率の構図は共有リンクにできません。';
+      return;
+    }
+    shareInput.value = url.href;
+    shareLink.hidden = false;
+    shareButton.setAttribute('aria-expanded', 'true');
+    shareStatus.textContent = '';
+    shareInput.focus();
+    shareInput.select();
+  };
+  document.querySelector('[data-action="copy"]').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(shareInput.value);
+      shareStatus.textContent = 'リンクをコピーしました。';
+    } catch {
+      shareInput.focus();
+      shareInput.select();
+      shareStatus.textContent = '選択したURLを手動でコピーできます。';
+    }
+  };
+  document.querySelector('[data-action="png"]').onclick = () => {
+    if (diagram === 'mandelbrot' && !mandelbrotFrameReady) {
+      shareStatus.textContent = '描画が表示されたらPNGを保存できます。';
+      return;
+    }
+    if (isPattern()) drawPattern();
+    const surface = isPattern() ? canvas : classicCanvas;
+    surface.toBlob((blob) => {
+      if (!blob) {
+        shareStatus.textContent = 'PNGを作成できませんでした。';
+        return;
+      }
+      const download = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      download.href = url;
+      download.download = 'fractal.png';
+      download.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      shareStatus.textContent = 'PNGのダウンロードを開始しました。';
+    }, 'image/png');
+  };
+
   function setControlsEnabled(enabled) {
-    for (const button of buttons) button.disabled = !enabled;
-    diagramPicker.disabled = !enabled;
+    for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
   }
 
   function discardClassicRenderer() {
@@ -647,8 +816,7 @@ async function start() {
   function showFailure(error) {
     console.error(error);
     unavailable = true;
-    setAuto(false);
-    stopTour();
+    takeControl();
     stopPreview();
     clearPointers();
     if (isPattern()) {
@@ -694,7 +862,9 @@ async function start() {
         canvas = nextCanvas;
       }
       if (!isPattern() && !classicRenderer) {
-        classicRenderer = createClassicRenderer(classicCanvas, showFailure);
+        classicRenderer = createClassicRenderer(classicCanvas, showFailure, () => {
+          mandelbrotFrameReady = true;
+        });
         classicCanvas.addEventListener('contextlost', (event) => {
           if (classicCanvas !== event.currentTarget) return;
           if (isPattern()) discardClassicRenderer();
@@ -715,13 +885,21 @@ async function start() {
   }
 
   retryButton.onclick = prepareView;
-  reset();
-  updateTourControls();
   new ResizeObserver(() => resize()).observe(stage);
-  await prepareView();
+  function restoreSharedView() {
+    const shared = decodeSharedView(location.hash, diagrams, palettes.length);
+    if (shared) return selectDiagram(shared.diagram, shared);
+  }
+  window.addEventListener('hashchange', restoreSharedView);
+  await (restoreSharedView() ?? selectDiagram(diagram));
 }
 
 setupFullscreen();
+panelToggle.onclick = () => {
+  const collapsed = document.querySelector('#workspace').classList.toggle('panel-collapsed');
+  panelToggle.setAttribute('aria-expanded', String(!collapsed));
+  panelToggle.textContent = collapsed ? '操作パネルを開く' : '操作パネルを閉じる';
+};
 start().catch((error) => {
   messageText.textContent = 'フラクタルの描画を開始できませんでした。';
   message.hidden = false;
