@@ -1,7 +1,7 @@
 import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes } from './palettes.js';
-import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPythagorasTree, initialCurveOptions } from './geometric-exhibits.js';
+import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPlant, drawPythagorasTree, initialCurveOptions } from './geometric-exhibits.js';
 import { createSpongeRenderer } from './menger.js';
 
 export const diagrams = {
@@ -35,14 +35,20 @@ export const diagrams = {
   tricorn: { raster: true, maxLevel: 35n, label: 'トライコーン', english: 'Tricorn', detail: '複素共役を取ってから二乗すると、3本の角を持つ形が現れます。', span: 3.9, yScale: 1, focus: [-viewUnit, 0n] },
   phoenix: { raster: true, maxLevel: 35n, label: 'フェニックス', english: 'Phoenix Fractal', detail: '二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。', span: 3.45, yScale: 1, focus: [0n, 0n] },
   buddha: { raster: true, maxLevel: 4n, label: 'ブッダブロ', english: 'Buddhabrot', detail: '発散する軌道が通った位置を数え、光の密度で表示します。', span: 3.8, yScale: 1, focus: [0n, 0n] },
+  dejong: { raster: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n] },
+  clifford: { raster: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n] },
+  plant: { maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n] },
+  automaton: { raster: true, maxLevel: 7n, label: 'セル・オートマトン', english: 'Cellular Automaton', detail: '一つの点から始め、隣り合う3マスの状態で次の行を決めます。', span: 4.9, yScale: 1, focus: [0n, 0n] },
 };
 
 export function initialExhibitOptions(name) {
   if (name === 'newton') return { degree: 3 };
   if (name === 'multibrot') return { power: 3 };
   if (name === 'buddha') return { samples: 36000 };
+  if (name === 'plant') return { preset: 0 };
+  if (name === 'automaton') return { rule: 90 };
   if (name === 'pythagoras') return { angle: 45 };
-  if (name === 'dla') return { seed: 103, particles: 850 };
+  if (name === 'dla') return { seed: 103, particles: 850, shape: 0 };
   if (name === 'flame') return { preset: 0 };
   if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
   return initialCurveOptions(name);
@@ -222,7 +228,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
-      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford'].includes(name)) {
+      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant'].includes(name)) {
         const zoom = 2 ** Number(view.level);
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
@@ -230,6 +236,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible, preview);
         else if (name === 'cantor') drawCantorDust(context, projectExhibit, factor * zoom, appearance, visible);
         else if (name === 'ford') drawFordCircles(context, projectExhibit, factor * zoom, appearance, visible);
+        else if (name === 'plant') drawPlant(context, options.preset, projectExhibit, appearance, visible);
         else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }

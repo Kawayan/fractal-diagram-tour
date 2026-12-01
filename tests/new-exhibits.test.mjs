@@ -6,7 +6,7 @@ import { drawApollonian, fordCircle, getExhibitPath } from '../geometric-exhibit
 import { toViewFixed } from '../classic-view.js';
 import { renderMandelbrot } from '../mandelbrot.js';
 import { palettes } from '../palettes.js';
-import { growDla } from '../point-exhibits.js';
+import { automatonRows, growDla } from '../point-exhibits.js';
 import { decodeSharedView, encodeSharedView } from '../shared-view.js';
 
 test('space-filling curve generations visit every grid point and Moore closes with one unit step', () => {
@@ -101,9 +101,25 @@ test('a DLA seed recreates exactly the same cluster prefix and shared state', as
     occupied.add(`${x},${y}`);
   }
   const camera = { x: 100n, y: -40n, level: 2n, phase: 0.2 };
-  for (const [diagram, options] of [['dla', { seed: 103, particles: 80 }], ['pythagoras', { angle: 32 }],
+  for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2 }], ['pythagoras', { angle: 32 }],
     ['dragon', { generation: 8, progress: 0.25 }], ['flame', { preset: 1 }]]) {
     const hash = encodeSharedView(diagram, 1, camera, options);
     assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram, palette: 1, camera, options });
   }
+});
+
+test('DLA seeds are distinct, and the circular seed and stopped cluster are reproduced', async () => {
+  const line = await growDla(7, 1, () => true, 1);
+  const ring = await growDla(7, 1, () => true, 2);
+  const stopped = await growDla(7, 35, () => true, 2);
+  await growDla(7, 35, () => true, 1);
+  assert(line.every(([, y]) => y === 0));
+  assert(ring.every(([x, y]) => x * x + y * y >= 43));
+  assert.deepEqual(stopped.slice(0, ring.length), ring);
+  assert.deepEqual(await growDla(7, 35, () => true, 2), stopped);
+});
+
+test('automaton rules 90 and 150 produce different first rows', () => {
+  assert.deepEqual([...automatonRows(90)[1].slice(254, 257)], [1, 0, 1]);
+  assert.deepEqual([...automatonRows(150)[1].slice(254, 257)], [1, 1, 1]);
 });

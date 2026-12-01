@@ -1,5 +1,5 @@
 import { viewUnit } from './classic-view.js';
-import { createDensityOrbit, exhibitRandom, growDla, renderBuddhabrot, renderPointExhibit } from './point-exhibits.js';
+import { automatonRows, createDensityOrbit, dlaSeedPoints, exhibitRandom, growDla, renderAutomaton, renderBuddhabrot, renderPointExhibit } from './point-exhibits.js';
 import { harperBands, renderButterfly } from './hofstadter.js';
 
 const deepMandelbrotLevel = 36n;
@@ -341,11 +341,12 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
   const newtonDegree = options?.degree ?? 3;
   const colors = makeMandelbrotColors(palette);
-  if (name === 'fern' || name === 'dla' || name === 'flame') {
+  if (['fern', 'dla', 'flame', 'dejong', 'clifford'].includes(name)) {
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   if (name === 'buddha') return renderBuddhabrot(options, shallowViewport(view, scale, width, height), width, height, colors, isCurrent);
+  if (name === 'automaton') return renderAutomaton(options.rule, shallowViewport(view, scale, width, height), width, height, colors);
   const julia = name === 'julia' ? options : undefined;
   if (name === 'mandelbrot' && !deep && kernel) {
     try {
@@ -514,9 +515,11 @@ export function createMandelbrotRenderer(present, onError) {
     let mandelbrotWasm;
     let cachedDla;
     const butterflyCache = new Map();
+    const automatonCache = new Map();
     ${exhibitRandom}
     ${createDensityOrbit}
     ${growDla}
+    ${dlaSeedPoints}
     ${renderPointExhibit}
     ${harperBands}
     ${renderButterfly}
@@ -531,6 +534,8 @@ export function createMandelbrotRenderer(present, onError) {
     ${createComplexVariant}
     ${createNewtonSampler}
     ${renderBuddhabrot}
+    ${automatonRows}
+    ${renderAutomaton}
     ${renderMandelbrotWasm}
     ${renderMandelbrot}
     (${runMandelbrotWorker})(${JSON.stringify(mandelbrotWasmUrl)});

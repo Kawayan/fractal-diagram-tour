@@ -181,9 +181,19 @@
           </div>
           <div id="dla-options" class="group" hidden>
             <label>乱数シード <input id="dla-seed" type="number" min="0" max="4294967295" step="1" value="103" disabled></label>
+            <label for="dla-shape">種の形</label>
+            <select id="dla-shape" disabled><option value="0">点</option><option value="1">直線</option><option value="2">円周</option></select>
             <output id="dla-particles" aria-label="付着した粒子数"></output>
             <button type="button" data-action="dla-play" disabled>成長を再生</button>
             <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
+          </div>
+          <div id="plant-options" class="group" hidden>
+            <label for="plant-preset">植物</label>
+            <select id="plant-preset" disabled><option value="0">低木</option><option value="1">草</option><option value="2">海藻</option></select>
+          </div>
+          <div id="automaton-options" class="group" hidden>
+            <label for="automaton-rule">更新ルール</label>
+            <select id="automaton-rule" disabled><option value="90">ルール90</option><option value="150">ルール150</option></select>
           </div>
           <div id="flame-options" class="group" hidden>
             <label for="flame-preset">形</label>
@@ -548,6 +558,40 @@ async function renderBuddhabrot(options, { left, top, step }, width, height, col
   return pixels.buffer;
 }
 
+const automatonCache = new Map();
+
+function automatonRows(rule) {
+  if (automatonCache.has(rule)) return automatonCache.get(rule);
+  const height = 256, width = 2 * height - 1;
+  const cells = Array.from({ length: height }, () => new Uint8Array(width));
+  cells[0][height - 1] = 1;
+  for (let y = 1; y < height; y++) {
+    const previous = cells[y - 1];
+    for (let x = height - 1 - y; x <= height - 1 + y; x++) {
+      const neighborhood = (previous[x - 1] << 2) | (previous[x] << 1) | previous[x + 1];
+      cells[y][x] = (rule >> neighborhood) & 1;
+    }
+  }
+  automatonCache.set(rule, cells);
+  return cells;
+}
+
+function renderAutomaton(rule, { left, top, step }, width, height, colors) {
+  const cells = automatonRows(rule);
+  const gridWidth = cells[0].length;
+  const pixels = new Uint32Array(width * height).fill(colors.at(-1));
+  for (let row = 0; row < height; row++) {
+    const source = cells[Math.floor((1 - top + row * step) * 128)];
+    if (!source) continue;
+    const color = colors[Math.floor(colors.length * (0.19 + row / height * 0.26))];
+    for (let column = 0; column < width; column++) {
+      const cell = Math.floor(gridWidth / 2 + (left + column * step) * 128);
+      if (source[cell]) pixels[row * width + column] = color;
+    }
+  }
+  return pixels.buffer;
+}
+
 function createDensityOrbit(name, preset) {
   const random = exhibitRandom(21);
   let x = 0.01;
@@ -560,6 +604,12 @@ function createDensityOrbit(name, preset) {
   });
   return () => {
     const choice = random();
+    if (name === 'dejong' || name === 'clifford') {
+      const next = name === 'dejong' ? Math.sin(1.4 * y) - Math.cos(-2.3 * x) : Math.sin(-1.4 * y) + Math.cos(-1.4 * x);
+      y = name === 'dejong' ? Math.sin(2.4 * x) - Math.cos(-2.1 * y) : Math.sin(1.6 * x) + 0.7 * Math.cos(1.6 * y);
+      x = next;
+      return [0.56 * x, 0.56 * y, choice];
+    }
     if (name === 'fern') {
       if (choice < 0.01) [x, y] = [0, 0.16 * y];
       else if (choice < 0.86) [x, y] = [0.85 * x + 0.04 * y, -0.04 * x + 0.85 * y + 1.6];
@@ -587,15 +637,29 @@ function createDensityOrbit(name, preset) {
 
 let cachedDla;
 
-async function growDla(seed, count, isCurrent) {
-  if (cachedDla?.seed !== seed) {
+function dlaSeedPoints(shape) {
+  if (shape === 0) return [[0, 0]];
+  if (shape === 1) return Array.from({ length: 17 }, (_, i) => [i - 8, 0]);
+  const points = [];
+  for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
+    const r = x * x + y * y;
+    if (r >= 43 && r <= 70) points.push([x, y]);
+  }
+  return points;
+}
+
+async function growDla(seed, count, isCurrent, shape = 0) {
+  if (cachedDla?.seed !== seed || cachedDla.shape !== shape) {
     const row = 16384;
-    cachedDla = { seed, row, points: [[0, 0]], occupied: new Set([0]), random: exhibitRandom(seed), reach: 1 };
+    const points = dlaSeedPoints(shape);
+    cachedDla = { seed, shape, row, points, initialCount: points.length,
+      occupied: new Set(points.map(([x, y]) => x + y * row)), random: exhibitRandom(seed), reach: shape ? 8.4 : 1 };
   }
   const state = cachedDla;
   const { occupied, random, points, row } = state;
+  const total = count + state.initialCount - 1;
   let slice = performance.now();
-  while (points.length < count) {
+  while (points.length < total) {
     const launch = state.reach + 6;
     const kill = (launch * 2 + 8) ** 2;
     const angle = random() * 2 * Math.PI;
@@ -620,14 +684,14 @@ async function growDla(seed, count, isCurrent) {
       slice = performance.now();
     }
   }
-  return points.slice(0, count);
+  return points.slice(0, total);
 }
 
 async function renderPointExhibit(name, options, viewport, width, height, preview, colors, isCurrent) {
   const { left, top, step } = viewport;
   const pixels = new Uint32Array(width * height).fill(colors.at(-1));
   if (name === 'dla') {
-    const points = await growDla(options.seed, options.particles, isCurrent);
+    const points = await growDla(options.seed, options.particles, isCurrent, options.shape);
     if (!points || !isCurrent()) return;
     const size = 1 / 74;
     const radius = Math.max(1, 0.64 * size / step);
@@ -1105,11 +1169,12 @@ async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, pal
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
   const newtonDegree = options?.degree ?? 3;
   const colors = makeMandelbrotColors(palette);
-  if (name === 'fern' || name === 'dla' || name === 'flame') {
+  if (['fern', 'dla', 'flame', 'dejong', 'clifford'].includes(name)) {
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   if (name === 'buddha') return renderBuddhabrot(options, shallowViewport(view, scale, width, height), width, height, colors, isCurrent);
+  if (name === 'automaton') return renderAutomaton(options.rule, shallowViewport(view, scale, width, height), width, height, colors);
   const julia = name === 'julia' ? options : undefined;
   if (name === 'mandelbrot' && !deep && kernel) {
     try {
@@ -1278,9 +1343,11 @@ function createMandelbrotRenderer(present, onError) {
     let mandelbrotWasm;
     let cachedDla;
     const butterflyCache = new Map();
+    const automatonCache = new Map();
     ${exhibitRandom}
     ${createDensityOrbit}
     ${growDla}
+    ${dlaSeedPoints}
     ${renderPointExhibit}
     ${harperBands}
     ${renderButterfly}
@@ -1295,6 +1362,8 @@ function createMandelbrotRenderer(present, onError) {
     ${createComplexVariant}
     ${createNewtonSampler}
     ${renderBuddhabrot}
+    ${automatonRows}
+    ${renderAutomaton}
     ${renderMandelbrotWasm}
     ${renderMandelbrot}
     (${runMandelbrotWorker})(${JSON.stringify(mandelbrotWasmUrl)});
@@ -1438,6 +1507,59 @@ function drawCantorDust(context, project, factor, palette, visible) {
     }
   }
   context.fill();
+}
+
+const plantPaths = new Map();
+
+function plantBranches(preset) {
+  if (plantPaths.has(preset)) return plantPaths.get(preset);
+  const { rules, angle, generation } = [
+    { rules: { X: 'F+[[X]-X]-F[-FX]+X', F: 'FF' }, angle: 25, generation: 5 },
+    { rules: { X: 'F[+X]F[-X]+X', F: 'FF' }, angle: 17, generation: 5 },
+    { rules: { X: 'F[-X]F[+FX]+X', F: 'F+F-' }, angle: 29, generation: 5 },
+  ][preset];
+  const stack = [];
+  const segments = [];
+  let x = 0, y = 0, direction = Math.PI / 2;
+  let minX = 0, maxX = 0, minY = 0, maxY = 0;
+  const turn = angle * Math.PI / 180;
+  const walk = (symbol, remaining) => {
+    if (remaining && rules[symbol]) {
+      for (const next of rules[symbol]) walk(next, remaining - 1);
+    } else if (symbol === '+') direction += turn;
+    else if (symbol === '-') direction -= turn;
+    else if (symbol === '[') stack.push([x, y, direction]);
+    else if (symbol === ']') [x, y, direction] = stack.pop();
+    else if (symbol === 'F') {
+      const nextX = x + Math.cos(direction), nextY = y + Math.sin(direction);
+      segments.push([x, y, nextX, nextY]);
+      [x, y] = [nextX, nextY];
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  };
+  walk('X', generation);
+  const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
+  const scale = 2 / Math.max(maxX - minX, maxY - minY);
+  const branches = segments.map(([x1, y1, x2, y2]) =>
+    [(x1 - centerX) * scale, (y1 - centerY) * scale, (x2 - centerX) * scale, (y2 - centerY) * scale]);
+  plantPaths.set(preset, branches);
+  return branches;
+}
+
+function drawPlant(context, preset, project, palette, visible) {
+  context.strokeStyle = palette[2];
+  context.lineWidth = 1.5;
+  context.beginPath();
+  for (const [x1, y1, x2, y2] of plantBranches(preset)) {
+    const a = project(x1, y1), b = project(x2, y2);
+    if (!visible(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))) continue;
+    context.moveTo(...a);
+    context.lineTo(...b);
+  }
+  context.stroke();
 }
 
 function fordCircle(numerator, denominator) {
@@ -1690,14 +1812,20 @@ const diagrams = {
   tricorn: { raster: true, maxLevel: 35n, label: 'トライコーン', english: 'Tricorn', detail: '複素共役を取ってから二乗すると、3本の角を持つ形が現れます。', span: 3.9, yScale: 1, focus: [-viewUnit, 0n] },
   phoenix: { raster: true, maxLevel: 35n, label: 'フェニックス', english: 'Phoenix Fractal', detail: '二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。', span: 3.45, yScale: 1, focus: [0n, 0n] },
   buddha: { raster: true, maxLevel: 4n, label: 'ブッダブロ', english: 'Buddhabrot', detail: '発散する軌道が通った位置を数え、光の密度で表示します。', span: 3.8, yScale: 1, focus: [0n, 0n] },
+  dejong: { raster: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n] },
+  clifford: { raster: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n] },
+  plant: { maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n] },
+  automaton: { raster: true, maxLevel: 7n, label: 'セル・オートマトン', english: 'Cellular Automaton', detail: '一つの点から始め、隣り合う3マスの状態で次の行を決めます。', span: 4.9, yScale: 1, focus: [0n, 0n] },
 };
 
 function initialExhibitOptions(name) {
   if (name === 'newton') return { degree: 3 };
   if (name === 'multibrot') return { power: 3 };
   if (name === 'buddha') return { samples: 36000 };
+  if (name === 'plant') return { preset: 0 };
+  if (name === 'automaton') return { rule: 90 };
   if (name === 'pythagoras') return { angle: 45 };
-  if (name === 'dla') return { seed: 103, particles: 850 };
+  if (name === 'dla') return { seed: 103, particles: 850, shape: 0 };
   if (name === 'flame') return { preset: 0 };
   if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
   return initialCurveOptions(name);
@@ -1877,7 +2005,7 @@ function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
-      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford'].includes(name)) {
+      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant'].includes(name)) {
         const zoom = 2 ** Number(view.level);
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
@@ -1885,6 +2013,7 @@ function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible, preview);
         else if (name === 'cantor') drawCantorDust(context, projectExhibit, factor * zoom, appearance, visible);
         else if (name === 'ford') drawFordCircles(context, projectExhibit, factor * zoom, appearance, visible);
+        else if (name === 'plant') drawPlant(context, options.preset, projectExhibit, appearance, visible);
         else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }
@@ -1984,8 +2113,8 @@ function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
     params.set('cy', String(options.y));
     params.set('cl', String(options.level));
   }
-  for (const key of Object.keys(exhibitOptionRanges[diagram] ?? {})) {
-    params.set(key, String(options?.[key]));
+  for (const [key, [, , , legacy]] of Object.entries(exhibitOptionRanges[diagram] ?? {})) {
+    params.set(key, String(options?.[key] ?? legacy));
   }
   return `#${params}`;
 }
@@ -1998,7 +2127,9 @@ const exhibitOptionRanges = {
     [name, { generation: [min, max, true], progress: [0, 1] }])),
   gosper: { progress: [0, 1] },
   pythagoras: { angle: [25, 65, true] },
-  dla: { seed: [0, 4294967295, true], particles: [1, 3000, true] },
+  dla: { seed: [0, 4294967295, true], particles: [1, 3000, true], shape: [0, 2, true, 0] },
+  plant: { preset: [0, 2, true] },
+  automaton: { rule: [90, 150, true] },
   flame: { preset: [0, 1, true] },
   menger: { yaw: [-Math.PI, Math.PI], pitch: [-1.5, 1.5], depth: [0, 4, true], inside: [0, 1, true] },
 };
@@ -2040,6 +2171,7 @@ function decodeSharedView(hash, diagrams, paletteCount) {
       shared.options[key] = value;
     }
     if (diagram === 'menger' && shared.options.inside && shared.options.depth === 0) return;
+    if (diagram === 'automaton' && ![90, 150].includes(shared.options.rule)) return;
   }
   return shared;
 }
@@ -2389,6 +2521,10 @@ const highlights = {
   tricorn: [['三つの角', -0.25, 0, 0], ['左の角の先端', -1.7, 0, 2]],
   phoenix: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
   buddha: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
+  dejong: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
+  clifford: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
+  plant: [['株の全体', 0, 0, 0], ['枝の分かれ目', 0, 0.1, 1.6]],
+  automaton: [['256世代の変化', 0, 0, 0], ['三角形の細部', 0, -0.53, 2.15]],
   fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
   flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
@@ -2711,10 +2847,13 @@ async function start() {
   const treeAngleValue = document.querySelector('#tree-angle-value');
   const dlaOptions = document.querySelector('#dla-options');
   const dlaSeed = document.querySelector('#dla-seed');
+  const dlaShape = document.querySelector('#dla-shape');
   const dlaParticles = document.querySelector('#dla-particles');
   const dlaPlay = dlaOptions.querySelector('[data-action="dla-play"]');
   const flameOptions = document.querySelector('#flame-options');
   const flamePreset = document.querySelector('#flame-preset');
+  const plantPreset = document.querySelector('#plant-preset');
+  const automatonRule = document.querySelector('#automaton-rule');
   const spongeOptions = document.querySelector('#sponge-options');
   const spongeDepth = document.querySelector('#sponge-depth');
   const spongeDepthValue = document.querySelector('#sponge-depth-value');
@@ -2753,17 +2892,21 @@ async function start() {
     clearTimeout(dlaTimer);
     dlaTimer = value ? setTimeout(() => {
       diagramOptions.particles = Math.min(3000, diagramOptions.particles + 12);
-      dlaParticles.textContent = `${diagramOptions.particles} 粒子`;
+      updateDlaCount();
       setDlaPlaying(diagramOptions.particles < 3000);
     }, 100) : 0;
     dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
     requestDraw();
   }
 
+  function updateDlaCount() {
+    dlaParticles.textContent = diagramOptions.shape ? `追加 ${diagramOptions.particles - 1} 粒子` : `${diagramOptions.particles} 粒子`;
+  }
+
   function resetDla() {
     setDlaPlaying(false);
     diagramOptions.particles = 1;
-    dlaParticles.textContent = '1 粒子';
+    updateDlaCount();
     classicRenderer.cancel();
     rasterFrameReady = false;
     requestDraw();
@@ -2775,6 +2918,10 @@ async function start() {
       return;
     }
     diagramOptions.seed = dlaSeed.valueAsNumber;
+    resetDla();
+  };
+  dlaShape.onchange = () => {
+    diagramOptions.shape = Number(dlaShape.value);
     resetDla();
   };
   dlaPlay.onclick = () => {
@@ -2789,15 +2936,30 @@ async function start() {
     previewMotion();
     requestDraw();
   };
+  plantPreset.onchange = () => {
+    diagramOptions.preset = Number(plantPreset.value);
+    requestDraw();
+  };
+  automatonRule.onchange = () => {
+    diagramOptions.rule = Number(automatonRule.value);
+    classicRenderer.cancel();
+    rasterFrameReady = false;
+    requestDraw();
+  };
 
   function updatePointControls() {
     dlaOptions.hidden = diagram !== 'dla';
     flameOptions.hidden = diagram !== 'flame';
     if (diagram === 'dla') {
       dlaSeed.value = diagramOptions.seed;
-      dlaParticles.textContent = `${diagramOptions.particles} 粒子`;
+      dlaShape.value = diagramOptions.shape;
+      updateDlaCount();
     }
     if (diagram === 'flame') flamePreset.selectedIndex = diagramOptions.preset;
+    plantPreset.parentElement.hidden = diagram !== 'plant';
+    if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
+    automatonRule.parentElement.hidden = diagram !== 'automaton';
+    if (diagram === 'automaton') automatonRule.value = diagramOptions.rule;
   }
 
   function setPathPlaying(value) {
@@ -3235,7 +3397,7 @@ async function start() {
     updateSpongeControls();
     updateTourControls();
     await prepareView();
-    if (diagram === 'fern' || diagram === 'flame' || diagram === 'butterfly') previewMotion();
+    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford'].includes(diagram)) previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
@@ -3248,7 +3410,7 @@ async function start() {
     patterns: ['bloom', 'rosette', 'labyrinth', 'ripples'],
     complex: ['mandelbrot', 'julia', 'ship', 'newton', 'multibrot', 'tricorn', 'phoenix', 'buddha'],
     geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford'],
-    growth: ['fern', 'dla', 'flame', 'butterfly'],
+    growth: ['fern', 'dla', 'flame', 'butterfly', 'dejong', 'clifford', 'plant', 'automaton'],
     solid: ['menger'],
   };
   diagramFilter.onchange = () => {
@@ -3401,6 +3563,7 @@ async function start() {
     fordNumerator.disabled = fordDenominator.disabled = !enabled;
     treeAngle.disabled = !enabled;
     dlaSeed.disabled = !enabled;
+    dlaShape.disabled = plantPreset.disabled = automatonRule.disabled = !enabled;
     flamePreset.disabled = !enabled;
     spongeDepth.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;

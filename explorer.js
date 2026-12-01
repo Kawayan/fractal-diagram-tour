@@ -197,6 +197,10 @@ const highlights = {
   tricorn: [['三つの角', -0.25, 0, 0], ['左の角の先端', -1.7, 0, 2]],
   phoenix: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
   buddha: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
+  dejong: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
+  clifford: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
+  plant: [['株の全体', 0, 0, 0], ['枝の分かれ目', 0, 0.1, 1.6]],
+  automaton: [['256世代の変化', 0, 0, 0], ['三角形の細部', 0, -0.53, 2.15]],
   fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
   flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
@@ -519,10 +523,13 @@ async function start() {
   const treeAngleValue = document.querySelector('#tree-angle-value');
   const dlaOptions = document.querySelector('#dla-options');
   const dlaSeed = document.querySelector('#dla-seed');
+  const dlaShape = document.querySelector('#dla-shape');
   const dlaParticles = document.querySelector('#dla-particles');
   const dlaPlay = dlaOptions.querySelector('[data-action="dla-play"]');
   const flameOptions = document.querySelector('#flame-options');
   const flamePreset = document.querySelector('#flame-preset');
+  const plantPreset = document.querySelector('#plant-preset');
+  const automatonRule = document.querySelector('#automaton-rule');
   const spongeOptions = document.querySelector('#sponge-options');
   const spongeDepth = document.querySelector('#sponge-depth');
   const spongeDepthValue = document.querySelector('#sponge-depth-value');
@@ -561,17 +568,21 @@ async function start() {
     clearTimeout(dlaTimer);
     dlaTimer = value ? setTimeout(() => {
       diagramOptions.particles = Math.min(3000, diagramOptions.particles + 12);
-      dlaParticles.textContent = `${diagramOptions.particles} 粒子`;
+      updateDlaCount();
       setDlaPlaying(diagramOptions.particles < 3000);
     }, 100) : 0;
     dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
     requestDraw();
   }
 
+  function updateDlaCount() {
+    dlaParticles.textContent = diagramOptions.shape ? `追加 ${diagramOptions.particles - 1} 粒子` : `${diagramOptions.particles} 粒子`;
+  }
+
   function resetDla() {
     setDlaPlaying(false);
     diagramOptions.particles = 1;
-    dlaParticles.textContent = '1 粒子';
+    updateDlaCount();
     classicRenderer.cancel();
     rasterFrameReady = false;
     requestDraw();
@@ -583,6 +594,10 @@ async function start() {
       return;
     }
     diagramOptions.seed = dlaSeed.valueAsNumber;
+    resetDla();
+  };
+  dlaShape.onchange = () => {
+    diagramOptions.shape = Number(dlaShape.value);
     resetDla();
   };
   dlaPlay.onclick = () => {
@@ -597,15 +612,30 @@ async function start() {
     previewMotion();
     requestDraw();
   };
+  plantPreset.onchange = () => {
+    diagramOptions.preset = Number(plantPreset.value);
+    requestDraw();
+  };
+  automatonRule.onchange = () => {
+    diagramOptions.rule = Number(automatonRule.value);
+    classicRenderer.cancel();
+    rasterFrameReady = false;
+    requestDraw();
+  };
 
   function updatePointControls() {
     dlaOptions.hidden = diagram !== 'dla';
     flameOptions.hidden = diagram !== 'flame';
     if (diagram === 'dla') {
       dlaSeed.value = diagramOptions.seed;
-      dlaParticles.textContent = `${diagramOptions.particles} 粒子`;
+      dlaShape.value = diagramOptions.shape;
+      updateDlaCount();
     }
     if (diagram === 'flame') flamePreset.selectedIndex = diagramOptions.preset;
+    plantPreset.parentElement.hidden = diagram !== 'plant';
+    if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
+    automatonRule.parentElement.hidden = diagram !== 'automaton';
+    if (diagram === 'automaton') automatonRule.value = diagramOptions.rule;
   }
 
   function setPathPlaying(value) {
@@ -1043,7 +1073,7 @@ async function start() {
     updateSpongeControls();
     updateTourControls();
     await prepareView();
-    if (diagram === 'fern' || diagram === 'flame' || diagram === 'butterfly') previewMotion();
+    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford'].includes(diagram)) previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
@@ -1056,7 +1086,7 @@ async function start() {
     patterns: ['bloom', 'rosette', 'labyrinth', 'ripples'],
     complex: ['mandelbrot', 'julia', 'ship', 'newton', 'multibrot', 'tricorn', 'phoenix', 'buddha'],
     geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford'],
-    growth: ['fern', 'dla', 'flame', 'butterfly'],
+    growth: ['fern', 'dla', 'flame', 'butterfly', 'dejong', 'clifford', 'plant', 'automaton'],
     solid: ['menger'],
   };
   diagramFilter.onchange = () => {
@@ -1209,6 +1239,7 @@ async function start() {
     fordNumerator.disabled = fordDenominator.disabled = !enabled;
     treeAngle.disabled = !enabled;
     dlaSeed.disabled = !enabled;
+    dlaShape.disabled = plantPreset.disabled = automatonRule.disabled = !enabled;
     flamePreset.disabled = !enabled;
     spongeDepth.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;

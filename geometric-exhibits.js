@@ -104,6 +104,59 @@ export function drawCantorDust(context, project, factor, palette, visible) {
   context.fill();
 }
 
+const plantPaths = new Map();
+
+function plantBranches(preset) {
+  if (plantPaths.has(preset)) return plantPaths.get(preset);
+  const { rules, angle, generation } = [
+    { rules: { X: 'F+[[X]-X]-F[-FX]+X', F: 'FF' }, angle: 25, generation: 5 },
+    { rules: { X: 'F[+X]F[-X]+X', F: 'FF' }, angle: 17, generation: 5 },
+    { rules: { X: 'F[-X]F[+FX]+X', F: 'F+F-' }, angle: 29, generation: 5 },
+  ][preset];
+  const stack = [];
+  const segments = [];
+  let x = 0, y = 0, direction = Math.PI / 2;
+  let minX = 0, maxX = 0, minY = 0, maxY = 0;
+  const turn = angle * Math.PI / 180;
+  const walk = (symbol, remaining) => {
+    if (remaining && rules[symbol]) {
+      for (const next of rules[symbol]) walk(next, remaining - 1);
+    } else if (symbol === '+') direction += turn;
+    else if (symbol === '-') direction -= turn;
+    else if (symbol === '[') stack.push([x, y, direction]);
+    else if (symbol === ']') [x, y, direction] = stack.pop();
+    else if (symbol === 'F') {
+      const nextX = x + Math.cos(direction), nextY = y + Math.sin(direction);
+      segments.push([x, y, nextX, nextY]);
+      [x, y] = [nextX, nextY];
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  };
+  walk('X', generation);
+  const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
+  const scale = 2 / Math.max(maxX - minX, maxY - minY);
+  const branches = segments.map(([x1, y1, x2, y2]) =>
+    [(x1 - centerX) * scale, (y1 - centerY) * scale, (x2 - centerX) * scale, (y2 - centerY) * scale]);
+  plantPaths.set(preset, branches);
+  return branches;
+}
+
+export function drawPlant(context, preset, project, palette, visible) {
+  context.strokeStyle = palette[2];
+  context.lineWidth = 1.5;
+  context.beginPath();
+  for (const [x1, y1, x2, y2] of plantBranches(preset)) {
+    const a = project(x1, y1), b = project(x2, y2);
+    if (!visible(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))) continue;
+    context.moveTo(...a);
+    context.lineTo(...b);
+  }
+  context.stroke();
+}
+
 export function fordCircle(numerator, denominator) {
   const radius = 1 / denominator ** 2;
   return { x: 2 * numerator / denominator - 1, y: radius - 0.75, radius };

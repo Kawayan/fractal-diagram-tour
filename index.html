@@ -181,9 +181,19 @@
           </div>
           <div id="dla-options" class="group" hidden>
             <label>乱数シード <input id="dla-seed" type="number" min="0" max="4294967295" step="1" value="103" disabled></label>
+            <label for="dla-shape">種の形</label>
+            <select id="dla-shape" disabled><option value="0">点</option><option value="1">直線</option><option value="2">円周</option></select>
             <output id="dla-particles" aria-label="付着した粒子数"></output>
             <button type="button" data-action="dla-play" disabled>成長を再生</button>
             <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
+          </div>
+          <div id="plant-options" class="group" hidden>
+            <label for="plant-preset">植物</label>
+            <select id="plant-preset" disabled><option value="0">低木</option><option value="1">草</option><option value="2">海藻</option></select>
+          </div>
+          <div id="automaton-options" class="group" hidden>
+            <label for="automaton-rule">更新ルール</label>
+            <select id="automaton-rule" disabled><option value="90">ルール90</option><option value="150">ルール150</option></select>
           </div>
           <div id="flame-options" class="group" hidden>
             <label for="flame-preset">形</label>

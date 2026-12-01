@@ -15,8 +15,8 @@ export function encodeSharedView(diagram, palette, { x, y, level, phase }, optio
     params.set('cy', String(options.y));
     params.set('cl', String(options.level));
   }
-  for (const key of Object.keys(exhibitOptionRanges[diagram] ?? {})) {
-    params.set(key, String(options?.[key]));
+  for (const [key, [, , , legacy]] of Object.entries(exhibitOptionRanges[diagram] ?? {})) {
+    params.set(key, String(options?.[key] ?? legacy));
   }
   return `#${params}`;
 }
@@ -29,7 +29,9 @@ const exhibitOptionRanges = {
     [name, { generation: [min, max, true], progress: [0, 1] }])),
   gosper: { progress: [0, 1] },
   pythagoras: { angle: [25, 65, true] },
-  dla: { seed: [0, 4294967295, true], particles: [1, 3000, true] },
+  dla: { seed: [0, 4294967295, true], particles: [1, 3000, true], shape: [0, 2, true, 0] },
+  plant: { preset: [0, 2, true] },
+  automaton: { rule: [90, 150, true] },
   flame: { preset: [0, 1, true] },
   menger: { yaw: [-Math.PI, Math.PI], pitch: [-1.5, 1.5], depth: [0, 4, true], inside: [0, 1, true] },
 };
@@ -71,6 +73,7 @@ export function decodeSharedView(hash, diagrams, paletteCount) {
       shared.options[key] = value;
     }
     if (diagram === 'menger' && shared.options.inside && shared.options.depth === 0) return;
+    if (diagram === 'automaton' && ![90, 150].includes(shared.options.rule)) return;
   }
   return shared;
 }

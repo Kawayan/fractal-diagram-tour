@@ -45,6 +45,40 @@ export async function renderBuddhabrot(options, { left, top, step }, width, heig
   return pixels.buffer;
 }
 
+const automatonCache = new Map();
+
+export function automatonRows(rule) {
+  if (automatonCache.has(rule)) return automatonCache.get(rule);
+  const height = 256, width = 2 * height - 1;
+  const cells = Array.from({ length: height }, () => new Uint8Array(width));
+  cells[0][height - 1] = 1;
+  for (let y = 1; y < height; y++) {
+    const previous = cells[y - 1];
+    for (let x = height - 1 - y; x <= height - 1 + y; x++) {
+      const neighborhood = (previous[x - 1] << 2) | (previous[x] << 1) | previous[x + 1];
+      cells[y][x] = (rule >> neighborhood) & 1;
+    }
+  }
+  automatonCache.set(rule, cells);
+  return cells;
+}
+
+export function renderAutomaton(rule, { left, top, step }, width, height, colors) {
+  const cells = automatonRows(rule);
+  const gridWidth = cells[0].length;
+  const pixels = new Uint32Array(width * height).fill(colors.at(-1));
+  for (let row = 0; row < height; row++) {
+    const source = cells[Math.floor((1 - top + row * step) * 128)];
+    if (!source) continue;
+    const color = colors[Math.floor(colors.length * (0.19 + row / height * 0.26))];
+    for (let column = 0; column < width; column++) {
+      const cell = Math.floor(gridWidth / 2 + (left + column * step) * 128);
+      if (source[cell]) pixels[row * width + column] = color;
+    }
+  }
+  return pixels.buffer;
+}
+
 export function createDensityOrbit(name, preset) {
   const random = exhibitRandom(21);
   let x = 0.01;
@@ -57,6 +91,12 @@ export function createDensityOrbit(name, preset) {
   });
   return () => {
     const choice = random();
+    if (name === 'dejong' || name === 'clifford') {
+      const next = name === 'dejong' ? Math.sin(1.4 * y) - Math.cos(-2.3 * x) : Math.sin(-1.4 * y) + Math.cos(-1.4 * x);
+      y = name === 'dejong' ? Math.sin(2.4 * x) - Math.cos(-2.1 * y) : Math.sin(1.6 * x) + 0.7 * Math.cos(1.6 * y);
+      x = next;
+      return [0.56 * x, 0.56 * y, choice];
+    }
     if (name === 'fern') {
       if (choice < 0.01) [x, y] = [0, 0.16 * y];
       else if (choice < 0.86) [x, y] = [0.85 * x + 0.04 * y, -0.04 * x + 0.85 * y + 1.6];
@@ -84,15 +124,29 @@ export function createDensityOrbit(name, preset) {
 
 let cachedDla;
 
-export async function growDla(seed, count, isCurrent) {
-  if (cachedDla?.seed !== seed) {
+export function dlaSeedPoints(shape) {
+  if (shape === 0) return [[0, 0]];
+  if (shape === 1) return Array.from({ length: 17 }, (_, i) => [i - 8, 0]);
+  const points = [];
+  for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
+    const r = x * x + y * y;
+    if (r >= 43 && r <= 70) points.push([x, y]);
+  }
+  return points;
+}
+
+export async function growDla(seed, count, isCurrent, shape = 0) {
+  if (cachedDla?.seed !== seed || cachedDla.shape !== shape) {
     const row = 16384;
-    cachedDla = { seed, row, points: [[0, 0]], occupied: new Set([0]), random: exhibitRandom(seed), reach: 1 };
+    const points = dlaSeedPoints(shape);
+    cachedDla = { seed, shape, row, points, initialCount: points.length,
+      occupied: new Set(points.map(([x, y]) => x + y * row)), random: exhibitRandom(seed), reach: shape ? 8.4 : 1 };
   }
   const state = cachedDla;
   const { occupied, random, points, row } = state;
+  const total = count + state.initialCount - 1;
   let slice = performance.now();
-  while (points.length < count) {
+  while (points.length < total) {
     const launch = state.reach + 6;
     const kill = (launch * 2 + 8) ** 2;
     const angle = random() * 2 * Math.PI;
@@ -117,14 +171,14 @@ export async function growDla(seed, count, isCurrent) {
       slice = performance.now();
     }
   }
-  return points.slice(0, count);
+  return points.slice(0, total);
 }
 
 export async function renderPointExhibit(name, options, viewport, width, height, preview, colors, isCurrent) {
   const { left, top, step } = viewport;
   const pixels = new Uint32Array(width * height).fill(colors.at(-1));
   if (name === 'dla') {
-    const points = await growDla(options.seed, options.particles, isCurrent);
+    const points = await growDla(options.seed, options.particles, isCurrent, options.shape);
     if (!points || !isCurrent()) return;
     const size = 1 / 74;
     const radius = Math.max(1, 0.64 * size / step);

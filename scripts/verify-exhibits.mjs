@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 export const exhibitNames = ['julia', 'ship', 'newton', 'apollonian', 'dragon', 'pythagoras', 'gosper',
   'fern', 'dla', 'flame', 'butterfly', 'menger', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford',
-  'multibrot', 'tricorn', 'phoenix', 'buddha'];
+  'multibrot', 'tricorn', 'phoenix', 'buddha', 'dejong', 'clifford', 'plant', 'automaton'];
 
 function installExhibitObservers() {
   window.exhibitFrames = {};
@@ -141,6 +141,14 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await afterPaint(diagram, () => click('[data-action=buddha-play]'));
       assert(Number(new URLSearchParams((await share()).slice(1)).get('samples')) > previous);
     }
+    if (diagram === 'plant') {
+      for (const preset of ['1', '2']) await afterPaint(diagram, () => change('#plant-preset', preset));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('preset'), '2');
+    }
+    if (diagram === 'automaton') {
+      await afterPaint(diagram, () => change('#automaton-rule', '150'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('rule'), '150');
+    }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
     if (['hilbert', 'moore', 'peano', 'levy'].includes(diagram)) {
       await afterPaint(diagram, () => change('#path-generation', '2'));
@@ -168,6 +176,13 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await click('[data-action=dla-play]');
       await waitFor('parseInt(document.querySelector("#dla-particles").value) > 30');
       await afterPaint(diagram, () => click('[data-action=dla-play]'));
+      for (const shape of ['1', '2']) {
+        await afterPaint(diagram, () => change('#dla-shape', shape));
+        assert.equal(new URLSearchParams((await share()).slice(1)).get('shape'), shape);
+      }
+      await click('[data-action=dla-play]');
+      await waitFor('Number(document.querySelector("#dla-particles").value.match(/[0-9]+/)?.[0]) > 30');
+      await afterPaint(diagram, () => click('[data-action=dla-play]'));
     }
 
     const oldDownload = recording ? await startRecording() : null;
@@ -186,7 +201,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await drive('zoom');
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
-    const raster = ['julia', 'ship', 'newton', 'fern', 'dla', 'flame', 'butterfly', 'multibrot', 'tricorn', 'phoenix', 'buddha'].includes(diagram);
+    const raster = ['julia', 'ship', 'newton', 'fern', 'dla', 'flame', 'butterfly', 'multibrot', 'tricorn', 'phoenix', 'buddha', 'dejong', 'clifford', 'automaton'].includes(diagram);
     await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
     const { drag, zoom, recordCopies } = await evaluate('endBench()');
     const settle = await evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
