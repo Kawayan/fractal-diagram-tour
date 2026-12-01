@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+export const exhibitNames = ['julia', 'ship', 'newton', 'apollonian', 'dragon', 'pythagoras', 'gosper',
+  'fern', 'dla', 'flame', 'butterfly', 'menger'];
+
+function installExhibitObservers() {
+  window.exhibitFrames = {};
+  window.exhibitPaint = (name, preview) => {
+    if (!preview) {
+      const frame = window.exhibitFrames[name];
+      window.exhibitFrames[name] = { count: (frame?.count ?? 0) + 1, time: performance.now() };
+    }
+  };
+  window.sampleExhibitCanvas = (selector) => {
+    const canvas = document.querySelector(selector);
+    const context = canvas.getContext('2d');
+    if (!context) return 0;
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const colors = new Set();
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3]) colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+      if (colors.size >= 16) break;
+    }
+    return colors.size;
+  };
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download !== 'fractal.png') return click.call(this);
+    window.pngResult = null;
+    fetch(this.href).then((response) => response.blob()).then(async (blob) => {
+      const image = await createImageBitmap(blob);
+      window.pngResult = [blob.type, image.width, image.height];
+      image.close();
+    });
+  };
+}
+
+export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startRecording, stopRecording,
+  verifyPlayback, diagrams, viewport, recording, standalone, duration }) {
+  await evaluate(`(${installExhibitObservers})()`);
+  const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const select = (name) => click(`[data-diagram=${name}]`);
+  const count = (name) => `window.exhibitFrames.${name}?.count ?? 0`;
+  const afterPaint = async (name, action) => {
+    const before = await evaluate(count(name));
+    await action();
+    await waitFor(`(${count(name)}) > ${before}`);
+  };
+  const share = async () => {
+    await click('[data-action=share]');
+    return await evaluate('new URL(document.querySelector("#share-link input").value).hash');
+  };
+  const displayStage = () => evaluate('document.querySelector("#stage").scrollIntoView({ block: "center" })');
+  const change = (selector, value) => evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(selector)});
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new Event(input.type === 'range' ? 'input' : 'change', { bubbles: true }));
+  })()`);
+
+  if (diagrams.includes('julia')) {
+    await afterPaint('mandelbrot', () => select('mandelbrot'));
+    await afterPaint('mandelbrot', () => click('[data-highlight]'));
+    const original = await share();
+    await afterPaint('julia', async () => {
+      await click('[data-action=julia-pick]');
+      await displayStage();
+      const point = await evaluate(`(() => {
+        const { left, top, width, height } = document.querySelector('#view').getBoundingClientRect();
+        return { x: left + width * 0.53, y: top + height * 0.45 };
+      })()`);
+      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
+    });
+    const options = new URLSearchParams((await share()).slice(1));
+    const originalOptions = new URLSearchParams(original.slice(1));
+    assert.equal(options.get('diagram'), 'julia');
+    assert.equal(options.get('cl'), originalOptions.get('level'));
+    assert.notEqual(options.get('cx'), originalOptions.get('x'));
+    await afterPaint('mandelbrot', () => click('[data-action=julia-back]'));
+    assert.equal(await share(), original, 'Returning changes the Mandelbrot camera');
+    if (viewport === 'mobile') {
+      await displayStage();
+      const center = await evaluate(`(() => {
+        const { left, top, width, height } = document.querySelector('#view').getBoundingClientRect();
+        return { x: left + width / 2, y: top + height / 2 };
+      })()`);
+      const fingers = (distance) => [center.x - distance, center.x + distance].map((x, id) => ({ x, y: center.y, id }));
+      await afterPaint('mandelbrot', async () => {
+        await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(24) });
+        await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(54) });
+        await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      });
+      const zoom = (hash) => {
+        const params = new URLSearchParams(hash.slice(1));
+        return Number(params.get('level')) + Number(params.get('phase'));
+      };
+      assert(zoom(await share()) > zoom(original), 'Pinching did not change the magnification');
+    }
+  }
+
+  for (const diagram of diagrams) {
+    await afterPaint(diagram, () => select(diagram));
+    await waitFor(`sampleExhibitCanvas('[data-diagram=${diagram}] canvas') > 1`);
+    assert(await evaluate(`sampleExhibitCanvas('#classic-view') > 1`), `${diagram} drew a blank initial image`);
+    for (let index = 0; index < 2; index++) {
+      await afterPaint(diagram, () => click(`[data-highlight]:nth-of-type(${index + 1})`));
+      assert(await evaluate('document.querySelector("#message").hidden'), `${diagram} failed at highlight ${index + 1}`);
+    }
+    if (diagram === diagrams[0]) {
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      await click('[data-highlight]');
+      await waitFor('!document.querySelector("[data-action=tour]").hidden');
+      await displayStage();
+      await drive('drag');
+      assert(await evaluate('document.querySelector("[data-action=tour]").hidden'), 'Dragging did not interrupt the tour');
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    }
+    await afterPaint(diagram, () => click('[data-palette="7"]'));
+    if (diagram === 'julia') await afterPaint(diagram, () => change('#julia-preset', '1'));
+    if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
+    if (diagram === 'pythagoras') await afterPaint(diagram, () => change('#tree-angle', '37'));
+    if (diagram === 'flame') await afterPaint(diagram, () => change('#flame-preset', '1'));
+    if (diagram === 'menger') {
+      if (await evaluate('document.querySelector("[data-action=sponge-inside]").ariaPressed === "false"')) {
+        await click('[data-action=sponge-inside]');
+      }
+      await afterPaint(diagram, () => change('#sponge-depth', '3'));
+      assert(await evaluate(`sampleExhibitCanvas('#classic-view') > 1`), 'The sponge interior is blank');
+    }
+    if (diagram === 'dla') {
+      await change('#dla-seed', '207');
+      await click('[data-action=dla-reset]');
+      await waitFor('document.querySelector("#dla-particles").value === "1 粒子"');
+      await click('[data-action=dla-play]');
+      await waitFor('parseInt(document.querySelector("#dla-particles").value) > 30');
+      await afterPaint(diagram, () => click('[data-action=dla-play]'));
+    }
+
+    const oldDownload = recording ? await startRecording() : null;
+    if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
+    if (diagram === 'dragon' || diagram === 'gosper') {
+      await click('[data-action=path-play]');
+      await sleep(500);
+      await click('[data-action=path-play]');
+      const progress = Number(new URLSearchParams((await share()).slice(1)).get('progress'));
+      assert(progress > 0 && progress < 1, `${diagram} did not pause midway`);
+    }
+    await displayStage();
+    const before = await evaluate(count(diagram));
+    await evaluate('startBench()');
+    await drive('drag');
+    await drive('zoom');
+    if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
+    await waitFor(`(${count(diagram)}) > ${before}`);
+    const raster = ['julia', 'ship', 'newton', 'fern', 'dla', 'flame', 'butterfly'].includes(diagram);
+    await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+    const { drag, zoom, recordCopies } = await evaluate('endBench()');
+    const settle = await evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
+    if (recording) {
+      await sleep(400);
+      try {
+        await stopRecording(oldDownload);
+      } catch (error) {
+        throw new Error(`${diagram} failed to save recording (${recordCopies} Canvas copies)`, { cause: error });
+      }
+      const playback = await evaluate(`(${verifyPlayback})()`);
+      assert(playback.seconds > 0.3, `${diagram} saved an empty recording`);
+      if (diagram === 'dla') assert(playback.motion > 0.02, 'The DLA recording did not capture changing frames');
+    }
+    const samples = Math.ceil(duration / 33);
+    assert.equal(drag.length, samples, `${diagram} drag input count`);
+    assert.equal(zoom.length, samples, `${diagram} zoom input count`);
+
+    await evaluate('window.pngResult = null');
+    await click('[data-action=png]');
+    await waitFor('window.pngResult?.[0] === "image/png"');
+    const [,, h] = await evaluate('window.pngResult');
+    assert(h >= 200, `${diagram} saved a thumbnail instead of the main canvas`);
+    const hash = await share();
+    await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
+    assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
+    const p95 = (data) => +data.toSorted((a, b) => a - b)[Math.ceil(data.length * 0.95) - 1].toFixed(1);
+    console.log(JSON.stringify({ viewport, standalone, diagram, recording, dragP95: p95(drag), zoomP95: p95(zoom),
+      settleMs: raster ? +settle.toFixed(1) : null, samples }));
+  }
+}
+
+export async function verifySpongeFallback({ cdp, evaluate, waitFor, url }) {
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `{
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      return type === 'webgl2' ? null : getContext.call(this, type, ...options);
+    };
+  }` });
+  await cdp('Page.navigate', { url });
+  await waitFor('Boolean(document.querySelector("[data-diagram=menger]:enabled"))');
+  await evaluate('document.querySelector("[data-diagram=menger]").click()');
+  await waitFor('!document.querySelector("#message").hidden && document.querySelector("#message-text").textContent.includes("WebGL 2")');
+  await evaluate('document.querySelector("[data-diagram=koch]").click()');
+  await waitFor('document.querySelector("#message").hidden && document.querySelector("[data-diagram=koch]").ariaPressed === "true"');
+  console.log('WebGL-disabled selection and recovery passed.');
+}

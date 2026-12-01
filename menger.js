@@ -23,8 +23,14 @@ float scene(vec3 point) {
 void main() {
   vec2 xy = (2.0 * gl_FragCoord.xy - resolution) / resolution.y;
   vec3 ray = normalize(forward + lens * (xy.x * right + xy.y * up));
-  float distance = 0.0;
+  vec3 t1 = (-1.0 - eye) / ray;
+  vec3 t2 = (1.0 - eye) / ray;
+  vec3 nearBox = min(t1, t2);
+  vec3 farBox = max(t1, t2);
+  float distance = max(0.0, max(nearBox.x, max(nearBox.y, nearBox.z)));
+  float end = min(farBox.x, min(farBox.y, farBox.z));
   for (int i = 0; i < 144; i++) {
+    if (distance > end) break;
     vec3 point = eye + ray * distance;
     float stepSize = scene(point);
     if (stepSize < 0.00075) {
@@ -39,7 +45,6 @@ void main() {
       return;
     }
     distance += stepSize;
-    if (distance > 14.0) break;
   }
   pixel = vec4(background * (1.0 - 0.24 * min(dot(xy, xy), 1.0)), 1.0);
 }`;

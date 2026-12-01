@@ -64,6 +64,7 @@ export function decodeSharedView(hash, diagrams, paletteCount) {
       if (value < min || value > max || (integer && !Number.isInteger(value))) return;
       shared.options[key] = value;
     }
+    if (diagram === 'menger' && shared.options.inside && shared.options.depth === 0) return;
   }
   return shared;
 }

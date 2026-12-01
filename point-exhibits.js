@@ -13,6 +13,11 @@ export function createDensityOrbit(name, preset) {
   let x = 0.01;
   let y = 0;
   let tint = 0;
+  const branchCount = preset ? 5 : 3;
+  const rotation = Array.from({ length: branchCount }, (_, branch) => {
+    const angle = branch * 2 * Math.PI / branchCount;
+    return [Math.cos(angle), Math.sin(angle)];
+  });
   return () => {
     const choice = random();
     if (name === 'fern') {
@@ -22,10 +27,8 @@ export function createDensityOrbit(name, preset) {
       else [x, y] = [-0.15 * x + 0.28 * y, 0.26 * x + 0.24 * y + 0.44];
       return [x * 0.26, (y - 5) * 0.23, Math.min(1, y / 10)];
     }
-    const branch = Math.floor(choice * (preset ? 5 : 3));
-    const angle = branch * (preset ? 2 * Math.PI / 5 : 2 * Math.PI / 3);
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
+    const branch = Math.floor(choice * branchCount);
+    const [cos, sin] = rotation[branch];
     const u = (x * cos - y * sin) * 0.54 + 0.61 * cos;
     const v = (x * sin + y * cos) * 0.54 + 0.61 * sin;
     const radius = u * u + v * v;
@@ -37,7 +40,7 @@ export function createDensityOrbit(name, preset) {
       x = u * Math.sin(radius) - v * Math.cos(radius);
       y = u * Math.cos(radius) + v * Math.sin(radius);
     }
-    tint = (tint + (branch + 0.5) / (preset ? 5 : 3)) / 2;
+    tint = (tint + (branch + 0.5) / branchCount) / 2;
     return [x, y, tint];
   };
 }
@@ -46,7 +49,7 @@ let cachedDla;
 
 export async function growDla(seed, count, isCurrent) {
   if (cachedDla?.seed !== seed) {
-    const row = 1024;
+    const row = 16384;
     cachedDla = { seed, row, points: [[0, 0]], occupied: new Set([0]), random: exhibitRandom(seed), reach: 1 };
   }
   const state = cachedDla;

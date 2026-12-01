@@ -59,47 +59,51 @@ export function drawExhibitPath(context, name, options, project, palette, visibl
   context.stroke();
 }
 
-export function drawPythagorasTree(context, angle, project, factor, palette, visible) {
+export function drawPythagorasTree(context, angle, project, factor, palette, visible, preview) {
   const theta = angle * Math.PI / 180;
   const cos = Math.cos(theta);
   const sin = Math.sin(theta);
   const shrink = Math.max(cos, sin);
   const stack = [[-0.23, -1.05, 0.46, 0, 0]];
+  const extraDepth = Math.max(0, Math.floor(Math.log2(factor / 600) / 2));
+  const maxDepth = (preview ? 8 : 12) + Math.min(4, extraDepth);
+  context.save();
   while (stack.length) {
     const [x, y, dx, dy, depth] = stack.pop();
     const size = Math.hypot(dx, dy) * factor;
-    if (size < 0.7) continue;
+    if (size < (preview ? 3 : 1.2)) continue;
     const [px, py] = project(x, y);
     const reach = 2 * size / (1 - shrink);
     if (!visible(px - reach, py - reach, px + reach, py + reach)) continue;
     const topX = x - dy;
     const topY = y + dx;
-    context.fillStyle = palette[1 + Math.min(2, Math.floor(depth / 3))];
-    context.beginPath();
-    context.moveTo(px, py);
-    context.lineTo(...project(x + dx, y + dy));
-    context.lineTo(...project(topX + dx, topY + dy));
-    context.lineTo(...project(topX, topY));
-    context.fill();
-    if (depth === 17) continue;
+    if (visible(px - size * 1.42, py - size * 1.42, px + size * 1.42, py + size * 1.42)) {
+      const a = dx * factor;
+      const b = -dy * factor;
+      context.fillStyle = palette[1 + Math.min(2, Math.floor(depth / 3))];
+      context.setTransform(a, b, b, -a, px, py);
+      context.fillRect(0, 0, 1, 1);
+    }
+    if (depth === maxDepth) continue;
     const leftX = (dx * cos - dy * sin) * cos;
     const leftY = (dy * cos + dx * sin) * cos;
     stack.push([topX, topY, leftX, leftY, depth + 1],
       [topX + leftX, topY + leftY, dx - leftX, dy - leftY, depth + 1]);
   }
+  context.restore();
 }
 
-export function drawApollonian(context, project, factor, palette, visible) {
+export function drawApollonian(context, project, factor, palette, visible, preview) {
   // Store each circle as curvature and curvature times its center.
   const initial = [[-1, 0, 0], [2, -1, 0], [2, 1, 0], [3, 0, 2]];
+  const layers = Array.from({ length: 3 }, () => new Path2D());
   const paint = ([k, kx, ky], depth) => {
     const radius = factor / Math.abs(k);
     const [x, y] = project(kx / k, ky / k);
     if (!visible(x - radius, y - radius, x + radius, y + radius)) return;
-    context.strokeStyle = palette[1 + (depth % 3)];
-    context.beginPath();
-    context.arc(x, y, radius, 0, 2 * Math.PI);
-    context.stroke();
+    const layer = layers[depth % 3];
+    layer.moveTo(x + radius, y);
+    layer.arc(x, y, radius, 0, 2 * Math.PI);
   };
   for (const circle of initial) paint(circle, 0);
   const stack = [[initial, -1, 0]];
@@ -111,7 +115,7 @@ export function drawApollonian(context, project, factor, palette, visible) {
       if (i === last) continue;
       const next = sum.map((value, j) => 2 * value - 3 * quad[i][j]);
       const k = next[0];
-      if (k <= 0 || factor / k < 0.85) continue;
+      if (k <= 0 || factor / k < (preview ? 2.1 : 0.85)) continue;
       const others = quad.filter((_, j) => j !== i);
       if (others.every(([bend]) => bend > 0)) {
         // The descendants of an inner gap stay within its three circle centers.
@@ -126,5 +130,9 @@ export function drawApollonian(context, project, factor, palette, visible) {
       following[i] = next;
       stack.push([following, i, depth + 1]);
     }
+  }
+  for (const [index, layer] of layers.entries()) {
+    context.strokeStyle = palette[index + 1];
+    context.stroke(layer);
   }
 }

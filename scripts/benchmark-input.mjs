@@ -8,6 +8,7 @@ import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { exhibitNames, runExhibitSmoke, verifySpongeFallback } from './verify-exhibits.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -17,6 +18,7 @@ const { values: options } = parseArgs({
     seconds: { type: 'string' },
     settle: { type: 'boolean', default: false },
     preview: { type: 'boolean', default: false },
+    exhibits: { type: 'boolean', default: false },
     restart: { type: 'boolean', default: false },
     standalone: { type: 'boolean', default: false },
     playback: { type: 'boolean', default: false },
@@ -28,9 +30,9 @@ const { values: options } = parseArgs({
 });
 const root = new URL('../', import.meta.url);
 const names = ['bloom', 'rosette', 'labyrinth', 'ripples', 'koch', 'triangle', 'carpet', 'mandelbrot'];
-const diagrams = options.diagram ?? names;
-assert(diagrams.every((name) => names.includes(name)), 'Unknown diagram');
-const duration = Number(options.seconds ?? (options.settle ? '0.5' : options.preview ? '1' : '5')) * 1000;
+const diagrams = options.diagram ?? (options.exhibits ? exhibitNames : names);
+assert(diagrams.every((name) => [...names, ...exhibitNames].includes(name)), 'Unknown diagram');
+const duration = Number(options.seconds ?? (options.settle ? '0.5' : options.preview || options.exhibits ? '1' : '5')) * 1000;
 assert(Number.isFinite(duration) && duration > 0, 'Expected a positive number of seconds per gesture');
 const runs = Number(options.runs);
 assert(Number.isInteger(runs) && runs > 0, 'Expected a positive repeat count');
@@ -39,13 +41,18 @@ assert(Number.isFinite(inputDpr) && inputDpr > 0, 'Expected a positive device pi
 assert(!(options.settle && options.record), 'Use --record with the input benchmark');
 assert(!(options.settle && options.preview), 'Choose either --settle or --preview');
 assert(!options.restart || options.preview, 'Use --restart with --preview');
-assert(!options.standalone || (options.preview && !options.ref && !options['js-only']), 'Build the working standalone HTML before using --preview --standalone');
+assert(!options.standalone || ((options.preview || options.exhibits) && !options.ref && !options['js-only']), 'Build the working standalone HTML before using --standalone');
+assert(!options.exhibits || (!options.preview && !options.settle && !options.ref && diagrams.every((name) => exhibitNames.includes(name))), 'Use --exhibits with the working expansion figures');
 assert(!options.playback || (options.preview && options.record), 'Use --playback with --preview --record');
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
   'classic-renderer.js': [['onMandelbrotFrame?.();', 'globalThis.benchImage?.(job);']],
 };
+if (options.exhibits) {
+  hooks['explorer.js'].push(['    const zoomLevel = isPattern()', '    if (!isRaster()) globalThis.exhibitPaint?.(diagram, false);']);
+  hooks['classic-renderer.js'].push(['onMandelbrotFrame?.();', 'globalThis.exhibitPaint?.(job.name, job.preview);']);
+}
 if (options.settle || options.preview) {
   hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
     '    previewTimer = setTimeout(() => {\n      globalThis.benchIdle?.();', true]);
@@ -210,9 +217,12 @@ function installInputRecorder(measureRecording, measurePreview) {
     };
   };
   window.benchFrames = () => frames;
+  window.benchLastInput = () => lastInput;
   window.benchSettled = () => detail ?? null;
   window.startBench = () => {
     measuring = true;
+    pending.length = 0;
+    lastInput = 0;
     fullImage = undefined;
     idle = detail = undefined;
     recordCopies = 0;
@@ -409,7 +419,7 @@ try {
       if (await evaluate(expression)) return;
       await sleep(75);
     }
-    throw Error(`Page did not become ready: ${exceptions.join('\n')}`);
+    throw Error(`Page did not become ready (${expression}): ${exceptions.join('\n')}`);
   }
 
   async function drive(kind) {
@@ -442,7 +452,10 @@ try {
 
   async function stopRecording(oldDownload) {
     await evaluate('document.querySelector("[data-action=record]").click()');
-    await waitFor(`document.querySelector("#recording-download").href !== ${JSON.stringify(oldDownload)}`);
+    await waitFor(`document.querySelector("#recording-download").href !== ${JSON.stringify(oldDownload)} ||
+      /ありません|できません/.test(document.querySelector('#recording-status').textContent)`);
+    const status = await evaluate('document.querySelector("#recording-status").textContent');
+    assert.equal(status, '', status);
   }
 
   const viewports = [['desktop', 1280, 900, inputDpr], ['mobile', 390, 844, inputDpr]];
@@ -452,6 +465,11 @@ try {
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url });
     await waitFor('Boolean(document.querySelector("[data-action=in]:enabled"))');
+    if (options.exhibits) {
+      await runExhibitSmoke({ cdp, evaluate, waitFor, drive, startRecording, stopRecording, verifyPlayback,
+        diagrams, viewport, duration, recording: options.record, standalone: options.standalone });
+      continue;
+    }
     if (options.preview) {
       for (const location of ['spiral', 'deep']) {
         const samples = [];
@@ -557,6 +575,7 @@ try {
       }));
     }
   }
+  if (options.exhibits && diagrams.includes('menger')) await verifySpongeFallback({ cdp, evaluate, waitFor, url });
   assert.deepEqual(exceptions, []);
 } finally {
   socket?.close();
