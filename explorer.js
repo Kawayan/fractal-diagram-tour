@@ -497,7 +497,7 @@ async function start() {
     if (!highlight || isPattern() || unavailable) return;
     setAuto(false);
     stopPreview();
-    // A drag that is still held would otherwise move the camera with the tour.
+    // End a drag that is still held. The tour would overwrite its moves.
     clearPointers();
     const aspect = width / height;
     const span = worldSpan(diagram, aspect);
