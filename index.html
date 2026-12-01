@@ -203,9 +203,13 @@
             </select>
           </div>
           <div id="sponge-options" class="group" hidden>
-            <label>くり抜きの段階 <input id="sponge-depth" type="range" min="0" max="4" step="1" value="2" disabled></label>
+            <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" min="0" max="4" step="1" value="2" disabled></label>
             <output id="sponge-depth-value" aria-hidden="true"></output>
             <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
+          </div>
+          <div id="penrose-options" class="group" hidden>
+            <label for="penrose-mode">タイルの種類</label>
+            <select id="penrose-mode" disabled><option value="0">ひし形</option><option value="1">凧と矢</option></select>
           </div>
         </div>
         <div class="controls">

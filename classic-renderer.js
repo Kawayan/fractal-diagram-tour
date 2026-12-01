@@ -1,8 +1,8 @@
 import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes } from './palettes.js';
-import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPlant, drawPythagorasTree, initialCurveOptions } from './geometric-exhibits.js';
-import { createSpongeRenderer } from './menger.js';
+import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree, initialCurveOptions } from './geometric-exhibits.js';
+import { createSolidRenderer } from './menger.js';
 
 export const diagrams = {
   bloom: { pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
@@ -24,7 +24,7 @@ export const diagrams = {
   dla: { raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。', span: 3.25, yScale: 1, focus: [0n, 0n] },
   flame: { raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)] },
   butterfly: { raster: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n] },
-  menger: { maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n] },
+  menger: { solid: true, maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n] },
   hilbert: { maxLevel: 7n, label: 'ヒルベルト曲線', english: 'Hilbert Curve', detail: '正方形を4区画に分け、向きを変えた曲線を一本につなぎます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
   moore: { maxLevel: 7n, label: 'ムーア曲線', english: 'Moore Curve', detail: '4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
   peano: { maxLevel: 6n, label: 'ペアノ曲線', english: 'Peano Curve', detail: '正方形を3×3に分け、折り返しながら各区画をたどります。', span: 2.55, yScale: 1, focus: [0n, 0n] },
@@ -39,6 +39,9 @@ export const diagrams = {
   clifford: { raster: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n] },
   plant: { maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n] },
   automaton: { raster: true, maxLevel: 7n, label: 'セル・オートマトン', english: 'Cellular Automaton', detail: '一つの点から始め、隣り合う3マスの状態で次の行を決めます。', span: 4.9, yScale: 1, focus: [0n, 0n] },
+  penrose: { maxLevel: 7n, label: 'ペンローズ・タイル', english: 'Penrose Tiling', detail: 'ひし形、または凧と矢の組で、同じ並びが平行移動では繰り返さない模様を作ります。', span: 5.4, yScale: 1, focus: [0n, 0n] },
+  tetra: { solid: true, maxLevel: 4n, label: 'シェルピンスキーの四面体', english: 'Sierpiński Tetrahedron', detail: '四面体を分割し、4つの頂点に接する小さな四面体を残します。', span: 3, yScale: 1, focus: [0n, 0n] },
+  bulb: { solid: true, maxLevel: 4n, label: 'マンデルバルブ', english: 'Mandelbulb', detail: '球座標の半径と角度に8次の反復を使い、立体の細かい隆起を描きます。', span: 3, yScale: 1, focus: [0n, 0n] },
 };
 
 export function initialExhibitOptions(name) {
@@ -47,10 +50,12 @@ export function initialExhibitOptions(name) {
   if (name === 'buddha') return { samples: 36000 };
   if (name === 'plant') return { preset: 0 };
   if (name === 'automaton') return { rule: 90 };
+  if (name === 'penrose') return { mode: 0 };
   if (name === 'pythagoras') return { angle: 45 };
   if (name === 'dla') return { seed: 103, particles: 850, shape: 0 };
   if (name === 'flame') return { preset: 0 };
   if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
+  if (diagrams[name].solid) return { yaw: 0.62, pitch: 0.34, depth: 2 };
   return initialCurveOptions(name);
 }
 
@@ -137,7 +142,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
   let mandelbrot;
   let buffer;
   let bufferContext;
-  let sponge;
+  const solids = new Map();
 
   function drawButterflyAxes() {
     const { width, height } = canvas;
@@ -182,15 +187,16 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     },
     dispose() {
       mandelbrot?.dispose();
-      sponge?.dispose();
+      for (const solid of solids.values()) solid.dispose();
+      solids.clear();
     },
     draw(name, view, paletteIndex, preview = false, dragging = false, options = initialExhibitOptions(name)) {
       const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
-      if (name === 'menger') {
-        sponge ??= createSpongeRenderer();
+      if (diagrams[name].solid) {
+        if (!solids.has(name)) solids.set(name, createSolidRenderer(name));
         const zoom = 2 ** (Number(view.level) + view.phase);
-        const image = sponge.draw(canvas.width, canvas.height, zoom, options, palettes[paletteIndex].geometry, preview);
+        const image = solids.get(name).draw(canvas.width, canvas.height, zoom, options, palettes[paletteIndex].geometry, preview);
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         return;
       }
@@ -228,7 +234,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
-      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant'].includes(name)) {
+      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant', 'penrose'].includes(name)) {
         const zoom = 2 ** Number(view.level);
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
@@ -237,6 +243,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         else if (name === 'cantor') drawCantorDust(context, projectExhibit, factor * zoom, appearance, visible);
         else if (name === 'ford') drawFordCircles(context, projectExhibit, factor * zoom, appearance, visible);
         else if (name === 'plant') drawPlant(context, options.preset, projectExhibit, appearance, visible);
+        else if (name === 'penrose') drawPenrose(context, options.mode, projectExhibit, visible, appearance, preview);
         else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }

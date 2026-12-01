@@ -8,7 +8,7 @@ import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { exhibitNames, runExhibitSmoke, verifySpongeFallback } from './verify-exhibits.mjs';
+import { exhibitNames, runExhibitSmoke, verifySolidFallback } from './verify-exhibits.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -309,7 +309,7 @@ function mandelbrotHash(location) {
   return `#view=1&diagram=mandelbrot&palette=0&x=${camera.x}&y=${camera.y}&level=${camera.level}&phase=${camera.phase}`;
 }
 
-async function verifyPlayback() {
+async function verifyPlayback(pattern = false) {
   const video = document.createElement('video');
   video.muted = true;
   video.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none';
@@ -325,7 +325,7 @@ async function verifyPlayback() {
   };
   const difference = (first, second) => first.reduce((sum, value, index) =>
     sum + Math.abs(value - second[index]), 0) / first.length;
-  const expected = snapshot(document.querySelector('#classic-view'));
+  const expected = snapshot(document.querySelector(pattern ? '#view' : '#classic-view'));
   const on = (event) => new Promise((resolve) => video.addEventListener(event, resolve, { once: true }));
   const load = on('loadeddata');
   video.src = document.querySelector('#recording-download').href;
@@ -575,7 +575,9 @@ try {
       }));
     }
   }
-  if (options.exhibits && diagrams.includes('menger')) await verifySpongeFallback({ cdp, evaluate, waitFor, url });
+  if (options.exhibits && diagrams.some((name) => ['menger', 'tetra', 'bulb'].includes(name))) {
+    await verifySolidFallback({ cdp, evaluate, waitFor, url, diagrams });
+  }
   assert.deepEqual(exceptions, []);
 } finally {
   socket?.close();
