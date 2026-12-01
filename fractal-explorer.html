@@ -21,6 +21,9 @@
     .zoom-readout span { display: block; color: #aeb4cb; font-size: .75rem; margin-bottom: 4px; }
     output { color: #a7f0e8; font: 600 clamp(.9rem, 2vw, 1.2rem) ui-monospace, Consolas, monospace; }
     .stage { position: relative; min-height: 310px; height: clamp(310px, 62svh, 900px); overflow: hidden; border: 1px solid #383b53; border-radius: 20px; background: #151424; isolation: isolate; box-shadow: 0 18px 50px #0006; }
+    .stage:is(:fullscreen, .explorer-fullscreen .stage) { position: fixed; z-index: 10; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
+    .explorer-fullscreen { overflow: hidden; }
+    .explorer-fullscreen .shell > :not(.stage) { visibility: hidden; }
     canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
     canvas.dragging { cursor: grabbing; }
     canvas:focus-visible { outline-offset: -4px; }
@@ -29,8 +32,9 @@
     .message { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 2rem; text-align: center; color: #dedff1; background: #151424e8; }
     .message p { margin: 0; }
     [hidden] { display: none !important; }
-    .zoom-buttons { position: absolute; z-index: 1; right: 14px; bottom: 14px; display: flex; gap: 6px; }
+    .zoom-buttons { position: absolute; z-index: 1; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; }
     .zoom-buttons button { width: 46px; height: 46px; padding: 0; font-size: 1.4rem; }
+    .fullscreen-button { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); font-size: .85rem; }
     button { border: 1px solid #3a3d57; border-radius: 10px; background: #151827; padding: 9px 13px; min-height: 42px; color: #e8eaf8; }
     button:hover { background: #23283c; border-color: #848bac; }
     button[aria-pressed="true"] { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
@@ -96,6 +100,7 @@
         <p id="message-text" role="status">フラクタルを読み込み中…</p>
         <button type="button" data-action="retry" hidden>描画を再試行</button>
       </div>
+      <button type="button" class="fullscreen-button" data-action="fullscreen">全画面</button>
       <div class="zoom-buttons" role="group" aria-label="ズーム操作">
         <button type="button" data-action="out" aria-label="縮小" disabled>−</button>
         <button type="button" data-action="in" aria-label="拡大" disabled>+</button>
@@ -872,7 +877,8 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
-const buttons = [...document.querySelectorAll('button:not([data-action="retry"])')];
+const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
+const buttons = [...document.querySelectorAll('button')].filter((button) => button !== retryButton && button !== fullscreenButton);
 
 const fragmentShader = /* glsl */ `
   varying vec2 vUv;
@@ -1017,6 +1023,55 @@ async function createWebGLRenderer(canvas) {
       renderer.dispose();
     },
   };
+}
+
+function setupFullscreen() {
+  const root = document.documentElement;
+  const expanded = () => root.classList.contains('explorer-fullscreen');
+  const native = () => document.fullscreenElement === stage;
+  let pending = false;
+  let previousScrollY = 0;
+
+  function updateButton() {
+    fullscreenButton.textContent = native() || expanded() ? '全画面を終了' : '全画面';
+  }
+
+  function setExpanded(value) {
+    if (value) previousScrollY = window.scrollY;
+    root.classList.toggle('explorer-fullscreen', value);
+    if (!value) window.scrollTo(0, previousScrollY);
+    updateButton();
+    fullscreenButton.focus({ preventScroll: true });
+  }
+
+  fullscreenButton.onclick = async () => {
+    if (pending) return;
+    pending = true;
+    try {
+      if (native()) {
+        await document.exitFullscreen();
+      } else if (expanded()) {
+        setExpanded(false);
+      } else if (stage.requestFullscreen) {
+        try {
+          await stage.requestFullscreen();
+        } catch {
+          setExpanded(true);
+        }
+      } else {
+        setExpanded(true);
+      }
+    } finally {
+      pending = false;
+    }
+  };
+
+  document.addEventListener('fullscreenchange', updateButton);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !expanded()) return;
+    event.preventDefault();
+    setExpanded(false);
+  });
 }
 
 async function start() {
@@ -1386,6 +1441,7 @@ async function start() {
   await prepareView();
 }
 
+setupFullscreen();
 start().catch((error) => {
   messageText.textContent = 'フラクタルの描画を開始できませんでした。';
   message.hidden = false;
