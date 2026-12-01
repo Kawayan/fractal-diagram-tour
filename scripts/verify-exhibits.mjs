@@ -180,6 +180,24 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       }
       await afterPaint(diagram, () => change('#sponge-depth', '3'));
       assert(await evaluate(`sampleExhibitCanvas('#classic-view') > 1`), 'The sponge interior is blank');
+      const camera = async () => new URLSearchParams((await share()).slice(1));
+      const initial = await camera();
+      await displayStage();
+      const point = await evaluate(`(() => {
+        const { x, y, width, height } = document.querySelector('#view').getBoundingClientRect();
+        return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+      })()`);
+      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
+      try {
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point, y: point.y + 40, buttons: 1 });
+      } finally {
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, y: point.y + 40, button: 'left', clickCount: 1 });
+      }
+      const dragged = await camera();
+      assert(Number(dragged.get('pitch')) > Number(initial.get('pitch')), 'Dragging down should increase the sponge pitch');
+      assert(Math.abs(Number(dragged.get('yaw')) - Number(initial.get('yaw'))) < 1e-12);
+      await evaluate(`document.querySelector('#view').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`);
+      assert(Number((await camera()).get('pitch')) < Number(dragged.get('pitch')), 'ArrowUp should retain its pitch direction');
     }
     if (diagram === 'dla') {
       await change('#dla-seed', '207');
