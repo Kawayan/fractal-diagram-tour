@@ -320,6 +320,7 @@ async function start() {
   let classicView;
   let mandelbrotFrameReady = false;
   let previewTimer = 0;
+  let dragPreview = false;
   let autoFocus;
   let tour;
   let zoomAnimation;
@@ -394,7 +395,8 @@ async function start() {
     if (isPattern()) {
       drawPattern();
     } else {
-      classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer));
+      classicRenderer.draw(diagram, { ...classicView }, palette,
+        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview);
       if (diagram !== 'mandelbrot') recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
@@ -434,14 +436,17 @@ async function start() {
   function stopPreview() {
     clearTimeout(previewTimer);
     previewTimer = 0;
+    dragPreview = false;
   }
 
-  function previewMotion() {
+  function previewMotion(dragging = false) {
     if (diagram !== 'mandelbrot' || automatic) return;
     stopPreview();
+    dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
     previewTimer = setTimeout(() => {
       previewTimer = 0;
+      dragPreview = false;
       requestDraw();
     }, 64);
   }
@@ -451,13 +456,19 @@ async function start() {
     return [(clientX - rect.left - width / 2) / height, (rect.top + height / 2 - clientY) / height];
   }
 
-  function moveBy(screenX, screenY) {
+  function moveBy(screenX, screenY, dragging = false) {
     if (!isPattern()) {
-      previewMotion();
+      previewMotion(dragging);
       const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
       classicView.x += toViewFixed(screenX * scale);
       classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
-      requestDraw();
+      if (dragPreview) {
+        // Start the worker while handling the drag. Its queue already coalesces busy frames.
+        cancelAnimationFrame(frame);
+        draw(performance.now());
+      } else {
+        requestDraw();
+      }
       return;
     }
     const scale = 2 ** -phase;
@@ -632,7 +643,7 @@ async function start() {
     const before = gesture();
     pointers.set(event.pointerId, event);
     const after = gesture();
-    moveBy((before.x - after.x) / height, (after.y - before.y) / height);
+    moveBy((before.x - after.x) / height, (after.y - before.y) / height, !after.distance);
     if (after.distance) {
       const delta = Math.max(-4, Math.min(4, Math.log2(after.distance / before.distance)));
       zoomAt(delta, ...screenPoint(after.x, after.y));

@@ -5,7 +5,12 @@ const perturbationLimit = 900n;
 const mandelbrotWasmUrl = new URL('./native/mandelbrot.wasm', import.meta.url).href;
 let mandelbrotWasm;
 
-export function mandelbrotPixelBudget(level, preview) {
+export function mandelbrotPixelBudget(level, preview, dragging = false) {
+  // Shorter drag jobs let the worker finish a newer view before the next move.
+  if (preview && dragging) {
+    if (level < deepMandelbrotLevel) return 60000;
+    if (level < perturbationLimit) return 16000;
+  }
   if (level < deepMandelbrotLevel) return preview ? 95000 : 1400000;
   if (level < perturbationLimit) return preview ? 26000 : 360000;
   return Math.max(preview ? 96 : 256, Math.floor((preview ? 450000 : 2400000) / Number(level)));
