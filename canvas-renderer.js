@@ -1,9 +1,5 @@
-const palettes = [
-  [[0.065, 0.045, 0.18], [0.39, 0.20, 0.93], [0.97, 0.30, 0.66], [0.30, 0.93, 0.94]],
-  [[0.15, 0.045, 0.14], [0.65, 0.17, 0.52], [1.00, 0.31, 0.30], [1.00, 0.79, 0.37]],
-  [[0.025, 0.085, 0.20], [0.17, 0.34, 0.94], [0.12, 0.82, 0.77], [0.76, 1.00, 0.60]],
-];
-const highlight = [0.92, 0.95, 1.0];
+import { palettes, patternHighlight } from './palettes.js';
+
 const tileSamples = 256;
 const octaveCount = 11;
 
@@ -120,7 +116,7 @@ export function createCanvasRenderer(canvas) {
         active.push(layer);
       }
 
-      const [dark, a, b, c] = palettes[palette];
+      const { pattern: [dark, a, b, c], highlight = patternHighlight } = palettes[palette];
       let pixel = 0;
       for (let y = 0; y < image.height; y++) {
         for (let x = 0; x < image.width; x++, pixel++) {

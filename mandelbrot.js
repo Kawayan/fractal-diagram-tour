@@ -100,20 +100,22 @@ function createDeepSampler(view, scale, width, height, iterations) {
 }
 
 async function renderMandelbrot({ view, scale, palette, width, height }, isCurrent) {
+  const [hue, hueRange, saturation = 0.72] = palette;
   const pixels = new Uint32Array(width * height);
   const colors = new Uint32Array(768);
   // ImageData expects RGBA bytes, irrespective of the platform's byte order.
   const bytes = new Uint8Array(colors.buffer);
   for (let index = 0; index < colors.length; index++) {
-    const angle = palette[0] + palette[1] * index / colors.length;
+    const angle = hue + hueRange * index / colors.length;
     const light = 0.19 + 0.68 * (0.5 - 0.5 * Math.cos(2 * Math.PI * index / colors.length));
-    const amplitude = 0.72 * Math.min(light, 1 - light);
+    const amplitude = saturation * Math.min(light, 1 - light);
     for (let channel = 0; channel < 3; channel++) {
       bytes[4 * index + channel] = Math.round(255 * (light + amplitude * Math.cos((angle + 120 * channel) * Math.PI / 180)));
     }
     bytes[4 * index + 3] = 255;
   }
-  const interior = new Uint32Array(new Uint8Array([8, 10, 23, 255]).buffer)[0];
+  const interiorColor = saturation === 0 ? [10, 10, 10, 255] : [8, 10, 23, 255];
+  const interior = new Uint32Array(new Uint8Array(interiorColor).buffer)[0];
   const level = Number(view.level);
   const deep = view.level >= deepMandelbrotLevel;
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
