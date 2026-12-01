@@ -89,7 +89,7 @@ function visitKochEdges(view, width, height, factor, yScale, visit) {
   }
 }
 
-export function createClassicRenderer(canvas, onError) {
+export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) throw new Error('Canvas 2D unavailable');
   let aspect;
@@ -100,6 +100,7 @@ export function createClassicRenderer(canvas, onError) {
   function present(job, image) {
     if (job.width === canvas.width && job.height === canvas.height) {
       context.putImageData(image, 0, 0);
+      onMandelbrotFrame?.();
       return;
     }
     if (buffer.width !== job.width || buffer.height !== job.height) {
@@ -108,6 +109,7 @@ export function createClassicRenderer(canvas, onError) {
     }
     bufferContext.putImageData(image, 0, 0);
     context.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+    onMandelbrotFrame?.();
   }
 
   return {

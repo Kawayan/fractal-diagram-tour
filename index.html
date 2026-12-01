@@ -10,7 +10,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; min-width: 280px; }
     button { font: inherit; cursor: pointer; }
-    button:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
+    button:focus-visible, summary:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
     .shell { max-width: 1500px; margin: auto; padding: clamp(15px, 3.2vw, 48px); }
     header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 22px; }
     h1 { font-size: clamp(1.65rem, 4.4vw, 3rem); margin: 0; letter-spacing: -.055em; line-height: 1.1; }
@@ -23,7 +23,7 @@
     .stage { position: relative; min-height: 310px; height: clamp(310px, 62svh, 900px); overflow: hidden; border: 1px solid #383b53; border-radius: 20px; background: #151424; isolation: isolate; box-shadow: 0 18px 50px #0006; }
     .stage:is(:fullscreen, .explorer-fullscreen .stage) { position: fixed; z-index: 10; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
     .explorer-fullscreen { overflow: hidden; }
-    .explorer-fullscreen .shell > :not(.stage) { visibility: hidden; }
+    .explorer-fullscreen :is(header, .exploration-panel, .panel-toggle) { visibility: hidden; }
     canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
     canvas.dragging { cursor: grabbing; }
     canvas:focus-visible { outline-offset: -4px; }
@@ -39,25 +39,37 @@
     button:hover { background: #23283c; border-color: #848bac; }
     button[aria-pressed="true"], button.moving { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
     button:disabled { opacity: 0.5; cursor: default; }
-    .controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; justify-content: space-between; margin-top: 14px; }
-    .diagram-bar { display: grid; grid-template-columns: minmax(230px, 310px) minmax(0, 1fr); align-items: center; gap: 12px 20px; margin-bottom: 14px; }
-    .diagram-bar label { display: grid; gap: 5px; color: #b6bed4; font-size: .83rem; }
-    select { width: 100%; color: #f0f2fc; background: #171b2a; border: 1px solid #40465e; border-radius: 10px; padding: 9px 12px; min-height: 44px; font: inherit; font-size: 1rem; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 310px); gap: 18px; align-items: start; }
+    .exploration-panel, .controls, .diagram-bar { display: grid; gap: 14px; }
+    .panel-toggle { display: none; }
+    .diagram-picker summary { cursor: pointer; border: 1px solid #40465e; background: #171b2a; border-radius: 10px; padding: 11px 12px; }
+    .diagram-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; }
+    .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
+    .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
+    .diagram-list button[aria-pressed="true"] span::before { content: '✓ '; }
     .diagram-info h2 { margin: 0; font-size: 1rem; }
     .diagram-info small { color: #a7f0e8; font: .73rem ui-monospace, monospace; }
     .diagram-info p { margin: 4px 0 0; color: #b6bed4; font-size: .83rem; line-height: 1.5; }
-    .highlight { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .highlight { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .highlight button { font-weight: 600; }
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
+    [data-palette][aria-pressed="true"]::after { content: ' ✓'; }
+    .sharing { display: grid; gap: 7px; }
+    .sharing input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid #40465e; border-radius: 10px; background: #171b2a; color: inherit; font: inherit; }
+    .sharing p { margin: 0; color: #b6bed4; font-size: .83rem; }
+    @media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .panel-toggle { display: block; justify-self: end; }
+      .workspace.panel-collapsed .stage:not(:fullscreen, .explorer-fullscreen .stage) { height: min(76svh, 900px); }
+      .workspace.panel-collapsed .exploration-panel { display: none; }
+    }
     @media (max-width: 580px) {
       header { flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
       .zoom-readout { text-align: left; }
       .zoom-readout span { display: inline; margin-right: 6px; }
       header p { line-height: 1.55; }
-      .diagram-bar { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-      .highlight { grid-column: auto; }
       .stage { height: 49svh; border-radius: 14px; }
     }
   </style>
@@ -73,62 +85,66 @@
         <span id="zoom-label">倍率</span><output id="zoom" aria-labelledby="zoom-label" aria-live="off">1.00×</output>
       </div>
     </header>
-    <div class="diagram-bar">
-      <label for="diagram">図形
-        <select id="diagram" disabled>
-          <optgroup label="画面全体に広がる模様">
-            <option value="bloom">オーロラ模様</option>
-            <option value="rosette">星紋</option>
-            <option value="labyrinth">格子回廊</option>
-            <option value="ripples">波紋</option>
-          </optgroup>
-          <optgroup label="古典フラクタル">
-            <option value="koch">コッホ雪片</option>
-            <option value="triangle">シェルピンスキーのギャスケット</option>
-            <option value="carpet">シェルピンスキーのカーペット</option>
-            <option value="mandelbrot">マンデルブロ集合</option>
-          </optgroup>
-        </select>
-      </label>
-      <div class="diagram-info" aria-live="polite">
-        <h2 id="diagram-name">オーロラ模様</h2>
-        <small id="diagram-english" lang="en">Aurora Pattern</small>
-        <p id="diagram-detail">異なる尺度の模様が重なり、拡大すると細部が現れます。</p>
+    <div class="workspace" id="workspace">
+      <button type="button" class="panel-toggle" aria-expanded="true" aria-controls="exploration-panel">操作パネルを閉じる</button>
+      <div class="stage" id="stage">
+        <canvas id="view" tabindex="0" aria-label="フラクタル。矢印キーで移動、プラス・マイナスキーでズーム" aria-describedby="instructions"></canvas>
+        <canvas id="classic-view" class="classic-view" aria-hidden="true" hidden></canvas>
+        <div class="message" id="message">
+          <p id="message-text" role="status">フラクタルを読み込み中…</p>
+          <button type="button" data-action="retry" hidden>描画を再試行</button>
+        </div>
+        <button type="button" class="fullscreen-button" data-action="fullscreen">全画面</button>
+        <div class="zoom-buttons" role="group" aria-label="ズーム操作">
+          <button type="button" data-action="out" aria-label="縮小" disabled>−</button>
+          <button type="button" data-action="in" aria-label="拡大" disabled>+</button>
+        </div>
       </div>
-      <div class="highlight" role="group" aria-labelledby="highlight-label">
-        <span class="group-label" id="highlight-label">見どころ</span>
-        <button type="button" data-highlight disabled>光の分岐</button>
-        <button type="button" data-highlight disabled>色の波</button>
-        <button type="button" data-action="tour" hidden disabled>一時停止</button>
-      </div>
-    </div>
-    <div class="stage" id="stage">
-      <canvas id="view" tabindex="0" aria-label="フラクタル。矢印キーで移動、プラス・マイナスキーでズーム" aria-describedby="instructions"></canvas>
-      <canvas id="classic-view" class="classic-view" aria-hidden="true" hidden></canvas>
-      <div class="message" id="message">
-        <p id="message-text" role="status">フラクタルを読み込み中…</p>
-        <button type="button" data-action="retry" hidden>描画を再試行</button>
-      </div>
-      <button type="button" class="fullscreen-button" data-action="fullscreen">全画面</button>
-      <div class="zoom-buttons" role="group" aria-label="ズーム操作">
-        <button type="button" data-action="out" aria-label="縮小" disabled>−</button>
-        <button type="button" data-action="in" aria-label="拡大" disabled>+</button>
-      </div>
-    </div>
-    <div class="controls">
-      <div class="group" role="group" aria-label="配色">
-        <span class="group-label" aria-hidden="true">配色</span>
-        <button type="button" data-palette="0" aria-pressed="true" disabled><i class="swatch" style="--swatch:#b597ff" aria-hidden="true"></i>オーロラ</button>
-        <button type="button" data-palette="1" aria-pressed="false" disabled><i class="swatch" style="--swatch:#ff9a71" aria-hidden="true"></i>サンセット</button>
-        <button type="button" data-palette="2" aria-pressed="false" disabled><i class="swatch" style="--swatch:#43dce1" aria-hidden="true"></i>深海</button>
-        <button type="button" data-palette="3" aria-pressed="false" disabled><i class="swatch" style="--swatch:#78b8ff" aria-hidden="true"></i>氷晶</button>
-        <button type="button" data-palette="4" aria-pressed="false" disabled><i class="swatch" style="--swatch:#f8a519" aria-hidden="true"></i>琥珀</button>
-        <button type="button" data-palette="5" aria-pressed="false" disabled><i class="swatch" style="--swatch:#bcbcbc" aria-hidden="true"></i>モノクロ</button>
-      </div>
-      <div class="group" role="group" aria-label="表示操作">
-        <button type="button" data-action="auto" aria-pressed="false" disabled>自動ズーム</button>
-        <button type="button" data-action="reset" disabled>初期位置</button>
-      </div>
+      <aside id="exploration-panel" class="exploration-panel" aria-label="探索操作">
+        <div class="diagram-bar">
+          <details class="diagram-picker" id="diagram-picker" open>
+            <summary>図形を選ぶ</summary>
+            <div class="diagram-list" role="group" aria-label="図形"></div>
+          </details>
+          <div class="diagram-info" aria-live="polite">
+            <h2 id="diagram-name">オーロラ模様</h2>
+            <small id="diagram-english" lang="en">Aurora Pattern</small>
+            <p id="diagram-detail">異なる尺度の模様が重なり、拡大すると細部が現れます。</p>
+          </div>
+          <div class="highlight" role="group" aria-labelledby="highlight-label">
+            <span class="group-label" id="highlight-label">見どころ</span>
+            <button type="button" data-highlight disabled>光の分岐</button>
+            <button type="button" data-highlight disabled>色の波</button>
+            <button type="button" data-action="tour" hidden disabled>一時停止</button>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="group" role="group" aria-label="配色">
+            <span class="group-label" aria-hidden="true">配色</span>
+            <button type="button" data-palette="0" aria-pressed="true" disabled><i class="swatch" style="--swatch:#b597ff" aria-hidden="true"></i>オーロラ</button>
+            <button type="button" data-palette="1" aria-pressed="false" disabled><i class="swatch" style="--swatch:#ff9a71" aria-hidden="true"></i>サンセット</button>
+            <button type="button" data-palette="2" aria-pressed="false" disabled><i class="swatch" style="--swatch:#43dce1" aria-hidden="true"></i>深海</button>
+            <button type="button" data-palette="3" aria-pressed="false" disabled><i class="swatch" style="--swatch:#78b8ff" aria-hidden="true"></i>氷晶</button>
+            <button type="button" data-palette="4" aria-pressed="false" disabled><i class="swatch" style="--swatch:#f8a519" aria-hidden="true"></i>琥珀</button>
+            <button type="button" data-palette="5" aria-pressed="false" disabled><i class="swatch" style="--swatch:#bcbcbc" aria-hidden="true"></i>モノクロ</button>
+          </div>
+          <div class="group" role="group" aria-label="表示操作">
+            <button type="button" data-action="auto" aria-pressed="false" disabled>自動ズーム</button>
+            <button type="button" data-action="reset" disabled>初期位置</button>
+          </div>
+          <div class="sharing">
+            <div class="group" role="group" aria-label="共有と保存">
+              <button type="button" data-action="share" aria-expanded="false" aria-controls="share-link" disabled>共有リンクを作る</button>
+              <button type="button" data-action="png" disabled>PNGを保存</button>
+            </div>
+            <div class="group" id="share-link" hidden>
+              <input type="url" aria-label="現在の構図のURL" readonly>
+              <button type="button" data-action="copy" disabled>コピー</button>
+            </div>
+            <p id="share-status" role="status"></p>
+          </div>
+        </div>
+      </aside>
     </div>
   </main>
   <script type="module" src="./explorer.js"></script>
