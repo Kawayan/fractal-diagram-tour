@@ -13,29 +13,51 @@ const { values: options } = parseArgs({
     chrome: { type: 'string', default: 'C:/Program Files/Google/Chrome/Application/chrome.exe' },
     ref: { type: 'string' },
     diagram: { type: 'string', multiple: true },
-    seconds: { type: 'string', default: '5' },
+    seconds: { type: 'string' },
+    settle: { type: 'boolean', default: false },
+    runs: { type: 'string', default: '10' },
   },
 });
 const root = new URL('../', import.meta.url);
 const names = ['bloom', 'rosette', 'labyrinth', 'ripples', 'koch', 'triangle', 'carpet', 'mandelbrot'];
 const diagrams = options.diagram ?? names;
 assert(diagrams.every((name) => names.includes(name)), 'Unknown diagram');
-const duration = Number(options.seconds) * 1000;
+const duration = Number(options.seconds ?? (options.settle ? '0.5' : '5')) * 1000;
 assert(Number.isFinite(duration) && duration > 0, 'Expected a positive number of seconds per gesture');
+const runs = Number(options.runs);
+assert(Number.isInteger(runs) && runs > 0, 'Expected a positive repeat count');
 
 const hooks = {
-  'explorer.js': ['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();'],
-  'classic-renderer.js': ['    if (job.width === canvas.width', '    globalThis.benchImage?.(job.preview);'],
+  'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
+  'classic-renderer.js': [['onMandelbrotFrame?.();', 'globalThis.benchImage?.(job);']],
 };
+if (options.settle) {
+  hooks['explorer.js'].push(['      previewTimer = 0;\n      requestDraw();', '      globalThis.benchIdle?.();']);
+  hooks['mandelbrot.js'] = [
+    ['      const result = await renderMandelbrot(job, () => current === job);',
+      '      const benchmarkStart = performance.now();'],
+    ['self.postMessage({ id: job.id, result }, [result]);',
+      'self.postMessage({ id: job.id, result, benchmarkMs: performance.now() - benchmarkStart }, [result]);', true],
+    ['worker.onmessage = ({ data }) => finish(data.id, data.result);',
+      'worker.onmessage = ({ data }) => { globalThis.benchReady?.(active, data); finish(data.id, data.result); };', true],
+    ['      job.id = ++nextId;',
+      '      globalThis.benchSubmit?.(job);\n      job.id = ++nextId;', true],
+    ['    active = job;\n    pending = undefined;',
+      '    globalThis.benchDispatch?.(job);'],
+  ];
+}
 const files = new Map();
 async function source(path) {
   if (!files.has(path)) {
-    const text = options.ref
+    const raw = options.ref
       ? execFileSync('git', ['show', `${options.ref}:${path}`], { cwd: root, encoding: 'utf8', maxBuffer: 4000000 })
       : await readFile(new URL(path, root), 'utf8');
-    const hook = hooks[path];
-    if (hook) assert(text.includes(hook[0]), `Benchmark hook missing in ${path}`);
-    files.set(path, hook ? text.replace(hook[0], `${hook[1]}\n${hook[0]}`) : text);
+    let text = raw.replace(/\r\n/g, '\n');
+    for (const [needle, injection, replace] of hooks[path] ?? []) {
+      assert(text.includes(needle), `Benchmark hook missing in ${path}`);
+      text = text.replaceAll(needle, replace ? injection : `${injection}\n${needle}`);
+    }
+    files.set(path, text);
   }
   return files.get(path);
 }
@@ -59,6 +81,10 @@ function installInputRecorder() {
   let lastInput = 0;
   let measuring = false;
   let fullImage;
+  let frames = 0;
+  let idle;
+  let detail;
+  const timing = new WeakMap();
   let samples;
   let pointerId;
   document.addEventListener('pointerdown', (event) => { pointerId = event.pointerId; }, true);
@@ -67,12 +93,36 @@ function installInputRecorder() {
     const now = performance.now();
     for (const { kind, time } of pending.splice(0)) samples[kind].push(now - time);
   };
-  window.benchImage = (preview) => {
-    if (measuring && !preview && lastInput) fullImage = performance.now() - lastInput;
+  window.benchIdle = () => { idle = performance.now(); };
+  window.benchSubmit = (job) => { timing.set(job, { submitted: performance.now() }); };
+  window.benchDispatch = (job) => { timing.get(job).dispatched = performance.now(); };
+  window.benchReady = (job, data) => {
+    if (job?.id === data.id) Object.assign(timing.get(job), { ready: performance.now(), compute: data.benchmarkMs });
   };
+  window.benchImage = (job) => {
+    if (job.preview) return;
+    frames++;
+    if (!measuring || !lastInput) return;
+    const drawn = performance.now();
+    const times = timing.get(job);
+    if (times && times.submitted < lastInput) return;
+    fullImage = drawn - lastInput;
+    if (times) detail = {
+      total: fullImage,
+      idle: idle ? idle - lastInput : 0,
+      toSubmit: times.submitted - (idle ?? lastInput),
+      queue: times.dispatched - times.submitted,
+      compute: times.compute,
+      handoff: times.ready - times.dispatched - times.compute,
+      paint: drawn - times.ready,
+    };
+  };
+  window.benchFrames = () => frames;
+  window.benchSettled = () => detail ?? null;
   window.startBench = () => {
     measuring = true;
     fullImage = undefined;
+    idle = detail = undefined;
     samples = { drag: [], zoom: [] };
   };
   window.endBench = () => {
@@ -91,6 +141,7 @@ function installInputRecorder() {
       await new Promise((done) => setTimeout(done, Math.max(0, due - performance.now())));
       lastInput = due;
       fullImage = undefined;
+      idle = detail = undefined;
       pending.push({ kind, time: due });
       if (kind === 'drag') {
         surface.dispatchEvent(new PointerEvent('pointermove', {
@@ -184,11 +235,64 @@ try {
     throw Error(`Page did not become ready: ${exceptions.join('\n')}`);
   }
 
-  for (const [viewport, width, height] of [['desktop', 1280, 900], ['mobile', 390, 844]]) {
-    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: viewport === 'mobile', deviceScaleFactor: 1 });
+  async function drive(kind) {
+    if (kind === 'zoom') return evaluate(`sendBench("zoom", ${duration})`);
+    const point = await evaluate(`(() => {
+      const { x, y, width, height } = document.querySelector("#view").getBoundingClientRect();
+      return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+    })()`);
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
+    try {
+      await evaluate(`sendBench("drag", ${duration})`);
+    } finally {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', buttons: 0, clickCount: 1 });
+    }
+  }
+
+  const viewports = [['desktop', 1280, 900, 1], ['mobile', 390, 844, 1]];
+  if (options.settle) viewports.push(['mobile', 390, 844, 3]);
+  for (const [viewport, width, height, deviceScaleFactor] of viewports) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: viewport === 'mobile', deviceScaleFactor });
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url });
     await waitFor('Boolean(document.querySelector("[data-action=in]:enabled"))');
+    if (options.settle) {
+      for (const location of ['spiral', 'deep']) {
+        // Fixed-point centers for the spiral and the boundary landmark c = i.
+        const unit = 3n << 48n;
+        const camera = location === 'spiral'
+          ? { x: BigInt(Math.round(-0.74331 * Number(unit))) << 10n, y: BigInt(Math.round(0.13118 * Number(unit))) << 10n, level: 10, phase: 0.5 }
+          : { x: 0n, y: unit << 40n, level: 40, phase: 0 };
+        const hash = `#view=1&diagram=mandelbrot&palette=0&x=${camera.x}&y=${camera.y}&level=${camera.level}&phase=${camera.phase}`;
+        for (const kind of ['drag', 'zoom']) {
+          const samples = [];
+          for (let run = 0; run < runs; run++) {
+            const before = await evaluate('benchFrames()');
+            await evaluate(`history.replaceState(null, '', '/'); window.location.hash = ${JSON.stringify(hash)};`);
+            await waitFor(`benchFrames() > ${before}`);
+            await evaluate('startBench()');
+            await drive(kind);
+            await waitFor('Boolean(benchSettled())');
+            const sample = await evaluate('benchSettled()');
+            assert(Object.values(sample).every(Number.isFinite), 'Incomplete worker timing');
+            samples.push(sample);
+            await evaluate('endBench()');
+          }
+          const median = (key) => {
+            const ordered = samples.map((sample) => sample[key]).sort((a, b) => a - b);
+            const first = ordered[Math.floor((ordered.length - 1) / 2)];
+            const second = ordered[Math.floor(ordered.length / 2)];
+            return +((first + second) / 2).toFixed(1);
+          };
+          console.log(JSON.stringify({
+            viewport, dpr: deviceScaleFactor, location, kind, runs,
+            median: Object.fromEntries(Object.keys(samples[0]).map((key) => [key, median(key)])),
+            range: [Math.min(...samples.map((sample) => sample.total)), Math.max(...samples.map((sample) => sample.total))].map(Math.round),
+          }));
+        }
+      }
+      continue;
+    }
     for (const diagram of diagrams) {
       await evaluate(`(() => {
         document.querySelector("#diagram-picker").open = true;
@@ -198,15 +302,9 @@ try {
       await evaluate('document.querySelector("[data-highlight]").click()');
       await sleep(diagram === 'mandelbrot' ? 900 : 160);
 
-      const point = await evaluate(`(() => {
-        const { x, y, width, height } = document.querySelector("#view").getBoundingClientRect();
-        return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
-      })()`);
       await evaluate('startBench()');
-      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
-      await evaluate(`sendBench("drag", ${duration})`);
-      await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', buttons: 0, clickCount: 1 });
-      await evaluate(`sendBench("zoom", ${duration})`);
+      await drive('drag');
+      await drive('zoom');
       await sleep(diagram === 'mandelbrot' ? 1800 : 80);
       const { drag, zoom, fullImage } = await evaluate('endBench()');
       assert.equal(drag.length, Math.ceil(duration / 33), `${diagram} drag sample count`);
