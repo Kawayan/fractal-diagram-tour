@@ -426,10 +426,11 @@ async function start() {
   function previewMotion() {
     if (diagram !== 'mandelbrot' || automatic) return;
     stopPreview();
+    // Allow time for the next gesture event before requesting the full image.
     previewTimer = setTimeout(() => {
       previewTimer = 0;
       requestDraw();
-    }, 160);
+    }, 64);
   }
 
   function screenPoint(clientX, clientY) {
