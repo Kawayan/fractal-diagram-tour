@@ -1,8 +1,10 @@
 # フラクタル探索室
 
-拡大しながらフラクタルの細部を探索するブラウザーアプリです。オーロラ模様、コッホ雪片、シェルピンスキーのギャスケットとカーペット、マンデルブロ集合を表示できます。
+## [GitHub Pagesでフラクタル探索室を開く](https://kawayan.github.io/fractal-diagram-tour/)
 
-[GitHub Pagesで開く](https://kawayan.github.io/fractal-diagram-tour/)
+[![5図形を切り替え、オーロラ模様とマンデルブロ集合を拡大する操作デモ](docs/fractal-explorer-demo.gif)](https://kawayan.github.io/fractal-diagram-tour/)
+
+拡大しながらフラクタルの細部を探索するブラウザーアプリです。オーロラ模様、コッホ雪片、シェルピンスキーのギャスケットとカーペット、マンデルブロ集合を表示できます。
 
 ## 起動
 
