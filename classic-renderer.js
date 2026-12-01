@@ -108,6 +108,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       buffer.height = job.height;
     }
     bufferContext.putImageData(image, 0, 0);
+    context.imageSmoothingQuality = 'high';
     context.drawImage(buffer, 0, 0, canvas.width, canvas.height);
     onMandelbrotFrame?.();
   }
