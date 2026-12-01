@@ -130,7 +130,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     dispose() {
       mandelbrot?.dispose();
     },
-    draw(name, view, paletteIndex, preview = false) {
+    draw(name, view, paletteIndex, preview = false, dragging = false) {
       const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (name === 'mandelbrot') {
@@ -140,7 +140,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const pixelBudget = mandelbrotPixelBudget(view.level, preview);
+        const pixelBudget = mandelbrotPixelBudget(view.level, preview, dragging);
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
