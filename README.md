@@ -47,5 +47,6 @@
 - `canvas-renderer.js`、`classic-renderer.js`、`mandelbrot.js` が描画を担当します。Three.jsは `vendor/` に同梱しています。
 - `fractal-explorer.html` は同じ実装と依存ファイルを埋め込んだ単体版です。変更後は `node scripts/build-standalone.mjs` で再生成します。
 - Node.js 22以降で `node --test` を実行すると、深いズームと共有リンクの回帰テストを実行できます。
+- Chromeをインストールした環境で `node scripts/benchmark-input.mjs` を実行すると、8図形の入力追従を計測できます。Chromeのパスは `--chrome` で指定できます。
 
 [ロードマップと検証記録](docs/roadmap.md)
