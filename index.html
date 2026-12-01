@@ -69,11 +69,18 @@
     <div class="diagram-bar">
       <label for="diagram">図形
         <select id="diagram" disabled>
-          <option value="bloom">オーロラ模様</option>
-          <option value="koch">コッホ雪片</option>
-          <option value="triangle">シェルピンスキーのギャスケット</option>
-          <option value="carpet">シェルピンスキーのカーペット</option>
-          <option value="mandelbrot">マンデルブロ集合</option>
+          <optgroup label="画面全体に広がる模様">
+            <option value="bloom">オーロラ模様</option>
+            <option value="rosette">星紋</option>
+            <option value="labyrinth">格子回廊</option>
+            <option value="ripples">波紋</option>
+          </optgroup>
+          <optgroup label="古典フラクタル">
+            <option value="koch">コッホ雪片</option>
+            <option value="triangle">シェルピンスキーのギャスケット</option>
+            <option value="carpet">シェルピンスキーのカーペット</option>
+            <option value="mandelbrot">マンデルブロ集合</option>
+          </optgroup>
         </select>
       </label>
       <div class="diagram-info" aria-live="polite">
