@@ -14,6 +14,8 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
+const autoSpeedInput = document.querySelector('#auto-speed');
+const autoSpeedReadout = document.querySelector('#auto-speed-value');
 const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
 const tourButton = document.querySelector('[data-action="tour"]');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -372,7 +374,10 @@ async function start() {
       if (progress === 1) zoomAnimation = undefined;
       if (step) zoomAt(step, 0, 0);
     }
-    if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
+    if (automatic && lastTime) {
+      const elapsedSeconds = Math.min(50, now - lastTime) / 1000;
+      zoomAt(elapsedSeconds * autoSpeedInput.valueAsNumber, 0, 0);
+    }
     lastTime = automatic ? now : 0;
     if (isPattern()) {
       drawPattern();
@@ -643,6 +648,11 @@ async function start() {
   document.querySelector('[data-action="out"]').onclick = () => animateZoom(-0.5);
   document.querySelector('[data-action="reset"]').onclick = reset;
   autoButton.onclick = () => setAuto(!automatic);
+  autoSpeedInput.oninput = () => {
+    const speed = autoSpeedInput.value;
+    autoSpeedReadout.textContent = `${speed}×`;
+    autoSpeedInput.setAttribute('aria-valuetext', `標準速度の${speed}倍`);
+  };
   for (const [index, button] of highlightButtons.entries()) button.onclick = () => startTour(index);
   tourButton.onclick = () => {
     if (!tour) return;
@@ -803,6 +813,7 @@ async function start() {
 
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
+    autoSpeedInput.disabled = !enabled;
   }
 
   function discardClassicRenderer() {
