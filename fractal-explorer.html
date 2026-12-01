@@ -19,7 +19,6 @@
     header p { color: #a5abc1; font-size: .9rem; margin: 10px 0 0; }
     .zoom-readout { flex-shrink: 0; text-align: right; }
     .zoom-readout span { display: block; color: #aeb4cb; font-size: .75rem; margin-bottom: 4px; }
-    .zoom-readout #zoom-limit { color: #f4d69b; margin: 4px 0 0; }
     output { color: #a7f0e8; font: 600 clamp(.9rem, 2vw, 1.2rem) ui-monospace, Consolas, monospace; }
     .stage { position: relative; min-height: 310px; height: clamp(310px, 62svh, 900px); overflow: hidden; border: 1px solid #383b53; border-radius: 20px; background: #151424; isolation: isolate; box-shadow: 0 18px 50px #0006; }
     canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
@@ -50,7 +49,6 @@
       header { flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
       .zoom-readout { text-align: left; }
       .zoom-readout span { display: inline; margin-right: 6px; }
-      .zoom-readout #zoom-limit { margin: 0 0 0 6px; }
       header p { line-height: 1.55; }
       .diagram-bar { grid-template-columns: minmax(0, 1fr); gap: 8px; }
       .stage { height: 49svh; border-radius: 14px; }
@@ -66,7 +64,6 @@
       </div>
       <div class="zoom-readout">
         <span id="zoom-label">倍率</span><output id="zoom" aria-labelledby="zoom-label" aria-live="off">1.00×</output>
-        <span id="zoom-limit" role="status" hidden>ズーム上限</span>
       </div>
     </header>
     <div class="diagram-bar">
@@ -283,6 +280,116 @@ function createCanvasRenderer(canvas) {
   };
 }
 
+// The factor of three represents Koch and carpet landmarks exactly.
+const viewUnit = 3n << 48n;
+
+function toViewFixed(value) {
+  return BigInt(Math.round(value * Number(viewUnit)));
+}
+
+function fromViewFixed(value) {
+  return Number(value) / Number(viewUnit);
+}
+
+const deepMandelbrotLevel = 36n;
+const perturbationLimit = 900n;
+
+function mandelbrotPixelBudget(level, preview) {
+  if (level < deepMandelbrotLevel) return preview ? 60000 : 440000;
+  if (level < perturbationLimit) return preview ? 16000 : 100000;
+  const budget = Math.max(256, Math.floor(1800000 / Number(level)));
+  return preview ? Math.max(96, Math.floor(budget / 4)) : budget;
+}
+
+function smoothEscape(iteration, magnitude) {
+  return iteration + 1 - Math.log2(Math.log2(magnitude) / 2);
+}
+
+function createDeepSampler(view, scale, width, height, iterations) {
+  const guardBits = 64n;
+  const precision = view.level + guardBits;
+  const one = 1n << precision;
+  const bulbRadius = 1n << (2n * precision - 4n);
+  const escapeRadius = 16n << (2n * precision);
+  const centerX = (view.x << guardBits) / viewUnit;
+  const centerY = (view.y << guardBits) / viewUnit;
+  const step = BigInt(Math.round(scale * 2 ** Number(guardBits) / height));
+  const left = centerX - BigInt(width - 1) * step / 2n;
+  const top = centerY + BigInt(height - 1) * step / 2n;
+
+  function isKnownInterior(cx, cy) {
+    // Test the main cardioid and period-two bulb without rounding to doubles.
+    const cy2 = cy * cy;
+    const bulbX = cx + one;
+    if (bulbX * bulbX + cy2 <= bulbRadius) return true;
+    const offset = cx - (one >> 2n);
+    const q = offset * offset + cy2;
+    return q * (q + offset * one) <= (cy2 << (2n * precision - 2n));
+  }
+
+  function exactEscape(cx, cy) {
+    if (isKnownInterior(cx, cy)) return null;
+    let x = 0n;
+    let y = 0n;
+    for (let i = 0; i < iterations; i++) {
+      const xx = x * x;
+      const yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude > escapeRadius) {
+        return smoothEscape(i, Number(magnitude >> (2n * precision - 32n)) / 2 ** 32);
+      }
+      y = (x * y >> (precision - 1n)) + cy;
+      x = ((xx - yy) >> precision) + cx;
+    }
+    return null;
+  }
+
+  if (view.level >= perturbationLimit || isKnownInterior(centerX, centerY)) {
+    return (column, row) => exactEscape(left + BigInt(column) * step, top - BigInt(row) * step);
+  }
+
+  // Nearby pixels follow the high-precision reference orbit in doubles.
+  // Around the exact landmark c = i, the reference stays bounded.
+  const reach = step * BigInt(Math.max(width, height));
+  const nearLandmark = centerX >= -reach && centerX <= reach && centerY >= one - reach && centerY <= one + reach;
+  const refX = nearLandmark ? 0n : centerX;
+  const refY = nearLandmark ? one : centerY;
+  const floatScale = 2 ** Number(precision);
+  const orbit = [];
+  let x = 0n;
+  let y = 0n;
+  for (let i = 0; i < iterations; i++) {
+    orbit.push([Number(x) / floatScale, Number(y) / floatScale]);
+    const xx = x * x;
+    const yy = y * y;
+    if (xx + yy > escapeRadius) break;
+    y = (x * y >> (precision - 1n)) + refY;
+    x = ((xx - yy) >> precision) + refX;
+  }
+
+  return (column, row) => {
+    const cx = left + BigInt(column) * step;
+    const cy = top - BigInt(row) * step;
+    const dcX = Number(cx - refX) / floatScale;
+    const dcY = Number(cy - refY) / floatScale;
+    let dx = 0;
+    let dy = 0;
+    for (let i = 0; i < orbit.length; i++) {
+      const [rx, ry] = orbit[i];
+      const px = rx + dx;
+      const py = ry + dy;
+      const magnitude = px * px + py * py;
+      if (magnitude > 16) return smoothEscape(i, magnitude);
+      // Cancellation near a critical point can invalidate a perturbation.
+      if (magnitude < 1e-8 * (rx * rx + ry * ry)) return exactEscape(cx, cy);
+      const nextX = (2 * rx + dx) * dx - (2 * ry + dy) * dy + dcX;
+      dy = 2 * (rx * dy + ry * dx + dx * dy) + dcY;
+      dx = nextX;
+    }
+    return orbit.length < iterations ? exactEscape(cx, cy) : null;
+  };
+}
+
 async function renderMandelbrot({ view, scale, palette, width, height }, isCurrent) {
   const pixels = new Uint32Array(width * height);
   const colors = new Uint32Array(768);
@@ -298,10 +405,14 @@ async function renderMandelbrot({ view, scale, palette, width, height }, isCurre
     bytes[4 * index + 3] = 255;
   }
   const interior = new Uint32Array(new Uint8Array([8, 10, 23, 255]).buffer)[0];
-  const iterations = Math.min(640, Math.round(135 + 12 * Math.max(0, view.zoom)));
-  const step = scale / height;
-  const left = view.x - (width - 1) * step / 2;
-  const top = view.y + (height - 1) * step / 2;
+  const level = Number(view.level);
+  const deep = view.level >= deepMandelbrotLevel;
+  const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
+  const sampleDeep = deep ? createDeepSampler(view, scale, width, height, iterations) : null;
+  const zoomScale = deep ? 0 : 2 ** -level;
+  const step = scale * zoomScale / height;
+  const left = Number(view.x) / Number(viewUnit) * zoomScale - (width - 1) * step / 2;
+  const top = Number(view.y) / Number(viewUnit) * zoomScale + (height - 1) * step / 2;
   let sliceStart = performance.now();
 
   for (let row = 0; row < height; row++) {
@@ -311,23 +422,35 @@ async function renderMandelbrot({ view, scale, palette, width, height }, isCurre
       const cx = left + column * step;
       const offset = cx - 0.25;
       const q = offset * offset + cy2;
-      let color = interior;
-      if (q * (q + offset) > cy2 * 0.25 && (cx + 1) ** 2 + cy2 > 0.0625) {
+      let smooth = null;
+      if (sampleDeep) {
+        smooth = sampleDeep(column, row);
+      } else if (q * (q + offset) > cy2 * 0.25 && (cx + 1) ** 2 + cy2 > 0.0625) {
         let x = 0;
         let y = 0;
         for (let i = 0; i < iterations; i++) {
           const xx = x * x;
           const yy = y * y;
           if (xx + yy > 16) {
-            const smooth = i + 1 - Math.log2(Math.log2(xx + yy) / 2);
-            color = colors[Math.floor(Math.log1p(Math.max(0, smooth)) * 215) % colors.length];
+            smooth = smoothEscape(i, xx + yy);
             break;
           }
           y = 2 * x * y + cy;
           x = xx - yy + cx;
         }
       }
+      let color = interior;
+      if (smooth !== null) {
+        const escapeTime = Math.max(0, smooth);
+        const band = deep ? 10 * escapeTime : 215 * Math.log1p(escapeTime);
+        color = colors[Math.floor(band) % colors.length];
+      }
       pixels[row * width + column] = color;
+      if (sampleDeep && column % 8 === 0 && performance.now() - sliceStart >= 8) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!isCurrent()) return;
+        sliceStart = performance.now();
+      }
     }
     if (performance.now() - sliceStart >= 8) {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -386,7 +509,15 @@ function createMandelbrotRenderer(present, onError) {
   }
 
   // The same worker source also runs from the standalone HTML opened from disk.
-  const source = `${renderMandelbrot}\n(${runMandelbrotWorker})();`;
+  const source = `
+    const viewUnit = ${viewUnit}n;
+    const deepMandelbrotLevel = ${deepMandelbrotLevel}n;
+    const perturbationLimit = ${perturbationLimit}n;
+    ${smoothEscape}
+    ${createDeepSampler}
+    ${renderMandelbrot}
+    (${runMandelbrotWorker})();
+  `;
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   try {
     worker = new Worker(url);
@@ -424,10 +555,10 @@ function createMandelbrotRenderer(present, onError) {
 
 const diagrams = {
   bloom: { label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
-  koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', x: 0, y: 0, span: 1.5, max: 22, focus: [-1 / 6, -Math.sqrt(3) / 6] },
-  triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', x: 0, y: 0, span: 1.5, max: 22, focus: [0.125, Math.sqrt(3) / 8] },
-  carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', x: 0, y: 0, span: 1.45, max: 22, focus: [1 / 6, 1 / 6] },
-  mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', x: -0.58, y: 0, span: 3.45, max: 36, focus: [-0.743643887037151, 0.13182590420533] },
+  koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n] },
+  triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n] },
+  carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n] },
+  mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
 };
 
 const colors = [
@@ -438,6 +569,78 @@ const colors = [
 
 function worldSpan(name, aspect) {
   return diagrams[name].span * Math.max(1, (name === 'mandelbrot' ? 0.92 : 0.80) / aspect);
+}
+
+function geometryViewport(view, width, height, factor, yScale) {
+  const halfWidth = toViewFixed((width / 2 + 16) / factor);
+  const halfHeight = toViewFixed((height / 2 + 16) / (factor * yScale));
+  const extent = halfWidth > halfHeight ? halfWidth : halfHeight;
+  return {
+    size: viewUnit << view.level,
+    localLimit: 8n * extent,
+    visible: (left, top, right, bottom) =>
+      right >= -halfWidth && left <= halfWidth && bottom <= halfHeight && top >= -halfHeight,
+  };
+}
+
+// Subdivide large nodes in fixed point. Only visible, screen-sized nodes
+// reach the Canvas renderer, where normal pixel coordinates are sufficient.
+function visitTiles(name, view, width, height, factor, yScale, visit) {
+  const viewport = geometryViewport(view, width, height, factor, yScale);
+  const size = viewport.size;
+  const stack = [[-size / 2n - view.x, size / 2n - view.y, size]];
+  while (stack.length) {
+    const [left, top, span] = stack.pop();
+    if (!viewport.visible(left, top, left + span, top - span)) continue;
+    if (span <= viewport.localLimit) {
+      visit(left, top, span);
+    } else if (name === 'triangle') {
+      const half = span / 2n;
+      stack.push([left + half / 2n, top, half], [left, top - half, half], [left + half, top - half, half]);
+    } else {
+      const third = span / 3n;
+      for (let row = 0n; row < 3n; row++) {
+        for (let column = 0n; column < 3n; column++) {
+          if (row !== 1n || column !== 1n) stack.push([left + column * third, top - row * third, third]);
+        }
+      }
+    }
+  }
+}
+
+function visitKochEdges(view, width, height, factor, yScale, visit) {
+  const viewport = geometryViewport(view, width, height, factor, yScale);
+  const size = viewport.size;
+  const top = 2n * size / 3n - view.y;
+  const bottom = -size / 3n - view.y;
+  const left = -size / 2n - view.x;
+  const right = size / 2n - view.x;
+  const center = -view.x;
+  const stack = [[center, top, left, bottom], [left, bottom, right, bottom], [right, bottom, center, top]];
+  while (stack.length) {
+    const [x1, y1, x2, y2] = stack.pop();
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const absX = dx < 0n ? -dx : dx;
+    const absY = dy < 0n ? -dy : dy;
+    const extent = absX > absY ? absX : absY;
+    if (!viewport.visible(
+      (dx < 0n ? x2 : x1) - extent, (dy < 0n ? y1 : y2) + extent,
+      (dx < 0n ? x1 : x2) + extent, (dy < 0n ? y2 : y1) - extent,
+    )) continue;
+    if (extent <= viewport.localLimit) {
+      visit(x1, y1, x2, y2);
+    } else {
+      // Y is measured in units of the triangle altitude.
+      const ax = x1 + dx / 3n;
+      const ay = y1 + dy / 3n;
+      const bx = x2 - dx / 3n;
+      const by = y2 - dy / 3n;
+      const peakX = x1 + dx / 2n + dy / 4n;
+      const peakY = y1 + dy / 2n - dx / 3n;
+      stack.push([x1, y1, ax, ay], [ax, ay, peakX, peakY], [peakX, peakY, bx, by], [bx, by, x2, y2]);
+    }
+  }
 }
 
 function createClassicRenderer(canvas, onError) {
@@ -480,7 +683,7 @@ function createClassicRenderer(canvas, onError) {
     },
     draw(name, view, paletteIndex, preview = false) {
       const palette = colors[paletteIndex];
-      const scale = worldSpan(name, aspect) * 2 ** -view.zoom;
+      const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (name === 'mandelbrot') {
         if (!mandelbrot) {
           buffer = document.createElement('canvas');
@@ -488,7 +691,8 @@ function createClassicRenderer(canvas, onError) {
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const ratio = Math.min(1, Math.sqrt((preview ? 60000 : 440000) / (canvas.width * canvas.height)));
+        const pixelBudget = mandelbrotPixelBudget(view.level, preview);
+        const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
         mandelbrot.draw({ view, scale, palette: palette[4], width, height, preview });
@@ -496,7 +700,9 @@ function createClassicRenderer(canvas, onError) {
       }
       const { width, height } = canvas;
       const factor = height / scale;
-      const project = (x, y) => [width / 2 + (x - view.x) * factor, height / 2 - (y - view.y) * factor];
+      const yScale = diagrams[name].yScale;
+      const project = (x, y) => [width / 2 + x * factor, height / 2 - y * factor * yScale];
+      const projectFixed = (x, y) => project(fromViewFixed(x), fromViewFixed(y));
       const gradient = context.createLinearGradient(0, height, width, 0);
       palette.slice(1, 4).forEach((color, index) => gradient.addColorStop(index / 2, color));
       const backdrop = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.68);
@@ -510,7 +716,6 @@ function createClassicRenderer(canvas, onError) {
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
       if (name === 'carpet') {
-        const [x, y] = project(-0.5, 0.5);
         function square(left, top, size) {
           if (!visible(left, top, left + size, top + size)) return;
           if (size <= 4) {
@@ -524,10 +729,11 @@ function createClassicRenderer(canvas, onError) {
             }
           }
         }
-        square(x, y, factor);
+        visitTiles(name, view, width, height, factor, yScale, (left, top, size) => {
+          square(...projectFixed(left, top), fromViewFixed(size) * factor);
+        });
         context.fill();
       } else if (name === 'triangle') {
-        const [x, y] = project(-0.5, Math.sqrt(3) / 4);
         function triangle(left, top, size) {
           const altitude = size * Math.sqrt(3) / 2;
           if (!visible(left, top, left + size, top + altitude)) return;
@@ -543,13 +749,12 @@ function createClassicRenderer(canvas, onError) {
           triangle(left, top + altitude / 2, half);
           triangle(left + half, top + altitude / 2, half);
         }
-        triangle(x, y, factor);
+        visitTiles(name, view, width, height, factor, yScale, (left, top, size) => {
+          triangle(...projectFixed(left, top), fromViewFixed(size) * factor);
+        });
         context.fill();
       } else {
         const altitude = Math.sqrt(3) / 2;
-        const a = project(0, altitude * 2 / 3);
-        const b = project(-0.5, -altitude / 3);
-        const c = project(0.5, -altitude / 3);
         function edge(x1, y1, x2, y2) {
           const dx = (x2 - x1) / 3;
           const dy = (y2 - y1) / 3;
@@ -567,9 +772,9 @@ function createClassicRenderer(canvas, onError) {
           edge(peakX, peakY, x2 - dx, y2 - dy);
           edge(x2 - dx, y2 - dy, x2, y2);
         }
-        edge(...a, ...b);
-        edge(...b, ...c);
-        edge(...c, ...a);
+        visitKochEdges(view, width, height, factor, yScale, (x1, y1, x2, y2) => {
+          edge(...projectFixed(x1, y1), ...projectFixed(x2, y2));
+        });
         context.lineCap = 'round';
         context.lineWidth = 2.4;
         context.shadowColor = palette[2];
@@ -591,7 +796,6 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
-const zoomLimit = document.querySelector('#zoom-limit');
 const buttons = [...document.querySelectorAll('button:not([data-action="retry"])')];
 
 const fragmentShader = /* glsl */ `
@@ -745,7 +949,7 @@ async function start() {
   let classicRenderer;
   let classicView;
   let previewTimer = 0;
-  let autoAnchor = [0, 0];
+  let autoFocus;
   const pointers = new Map();
   const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
 
@@ -762,7 +966,7 @@ async function start() {
   }
 
   function drawView(now) {
-    if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, ...autoAnchor);
+    if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
     lastTime = automatic ? now : 0;
     if (diagram === 'bloom') {
       for (let index = 0; index < offsets.length; index++) {
@@ -774,14 +978,12 @@ async function start() {
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(previewTimer));
     }
-    const multiplier = 2 ** phase;
-    zoomReadout.textContent = level > -10n && level < 10n
-      ? `${(multiplier * 2 ** Number(level)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
-      : `${phase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${level}`;
-    if (diagram !== 'bloom') {
-      zoomReadout.textContent = `${(2 ** classicView.zoom).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`;
-    }
-    zoomLimit.hidden = diagram === 'bloom' || classicView.zoom !== diagrams[diagram].max;
+    const zoomLevel = diagram === 'bloom' ? level : classicView.level;
+    const zoomPhase = diagram === 'bloom' ? phase : classicView.phase;
+    const multiplier = 2 ** zoomPhase;
+    zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
+      ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
+      : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
     if (automatic) requestDraw();
   }
 
@@ -829,9 +1031,9 @@ async function start() {
   function moveBy(screenX, screenY) {
     if (diagram !== 'bloom') {
       previewMotion();
-      const scale = worldSpan(diagram, width / height) * 2 ** -classicView.zoom;
-      classicView.x += screenX * scale;
-      classicView.y += screenY * scale;
+      const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
+      classicView.x += toViewFixed(screenX * scale);
+      classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
       requestDraw();
       return;
     }
@@ -843,13 +1045,26 @@ async function start() {
 
   function zoomAt(delta, screenX, screenY) {
     if (diagram !== 'bloom') {
-      const zoom = Math.max(-4, Math.min(diagrams[diagram].max, classicView.zoom + delta));
-      const shift = worldSpan(diagram, width / height) * (2 ** -classicView.zoom - 2 ** -zoom);
-      classicView.x += screenX * shift;
-      classicView.y += screenY * shift;
-      classicView.zoom = zoom;
+      const view = classicView;
+      const next = view.level < 0n
+        ? Math.max(Number(-4n - view.level), view.phase + delta)
+        : view.phase + delta;
+      const whole = Math.floor(next);
+      const step = BigInt(whole);
+      const nextLevel = view.level + step;
+      const nextPhase = next - whole;
+      if (autoFocus) {
+        const [focusX, focusY] = diagrams[diagram].focus;
+        view.x = (focusX << nextLevel) - toViewFixed(autoFocus.x * 2 ** -nextPhase);
+        view.y = (focusY << nextLevel) - toViewFixed(autoFocus.y * 2 ** -nextPhase);
+      } else {
+        const shift = worldSpan(diagram, width / height) * (2 ** -view.phase - 2 ** -next);
+        view.x = (view.x + toViewFixed(screenX * shift)) << step;
+        view.y = (view.y + toViewFixed(screenY * shift / diagrams[diagram].yScale)) << step;
+      }
+      view.level = nextLevel;
+      view.phase = nextPhase;
       previewMotion();
-      if (automatic && zoom === diagrams[diagram].max) setAuto(false);
       requestDraw();
       return;
     }
@@ -869,11 +1084,14 @@ async function start() {
   function setAuto(value) {
     automatic = value;
     lastTime = 0;
-    autoAnchor = [0, 0];
-    if (value && diagram !== 'bloom' && classicView.zoom <= 0) {
+    autoFocus = undefined;
+    if (value && diagram !== 'bloom' && (classicView.level < 0n || (classicView.level === 0n && classicView.phase === 0))) {
       const [focusX, focusY] = diagrams[diagram].focus;
-      const scale = worldSpan(diagram, width / height) * 2 ** -classicView.zoom;
-      autoAnchor = [(focusX - classicView.x) / scale, (focusY - classicView.y) / scale];
+      const { x, y, level, phase } = classicView;
+      autoFocus = {
+        x: fromViewFixed((focusX << level) - x) * 2 ** phase,
+        y: fromViewFixed((focusY << level) - y) * 2 ** phase,
+      };
     }
     autoButton.setAttribute('aria-pressed', String(value));
     requestDraw();
@@ -886,8 +1104,7 @@ async function start() {
     y = initialY;
     level = 0n;
     phase = 0;
-    const { x: centerX, y: centerY } = diagrams[diagram];
-    classicView = { x: centerX, y: centerY, zoom: 0 };
+    classicView = { x: diagram === 'mandelbrot' ? toViewFixed(-0.58) : 0n, y: 0n, level: 0n, phase: 0 };
     setAuto(false);
   }
 

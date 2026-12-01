@@ -1,5 +1,6 @@
 import { createCanvasRenderer } from './canvas-renderer.js';
 import { createClassicRenderer, diagrams, worldSpan } from './classic-renderer.js';
+import { fromViewFixed, toViewFixed } from './classic-view.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -9,7 +10,6 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
-const zoomLimit = document.querySelector('#zoom-limit');
 const buttons = [...document.querySelectorAll('button:not([data-action="retry"])')];
 
 const fragmentShader = /* glsl */ `
@@ -163,7 +163,7 @@ async function start() {
   let classicRenderer;
   let classicView;
   let previewTimer = 0;
-  let autoAnchor = [0, 0];
+  let autoFocus;
   const pointers = new Map();
   const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
 
@@ -180,7 +180,7 @@ async function start() {
   }
 
   function drawView(now) {
-    if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, ...autoAnchor);
+    if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
     lastTime = automatic ? now : 0;
     if (diagram === 'bloom') {
       for (let index = 0; index < offsets.length; index++) {
@@ -192,14 +192,12 @@ async function start() {
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(previewTimer));
     }
-    const multiplier = 2 ** phase;
-    zoomReadout.textContent = level > -10n && level < 10n
-      ? `${(multiplier * 2 ** Number(level)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
-      : `${phase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${level}`;
-    if (diagram !== 'bloom') {
-      zoomReadout.textContent = `${(2 ** classicView.zoom).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`;
-    }
-    zoomLimit.hidden = diagram === 'bloom' || classicView.zoom !== diagrams[diagram].max;
+    const zoomLevel = diagram === 'bloom' ? level : classicView.level;
+    const zoomPhase = diagram === 'bloom' ? phase : classicView.phase;
+    const multiplier = 2 ** zoomPhase;
+    zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
+      ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
+      : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
     if (automatic) requestDraw();
   }
 
@@ -247,9 +245,9 @@ async function start() {
   function moveBy(screenX, screenY) {
     if (diagram !== 'bloom') {
       previewMotion();
-      const scale = worldSpan(diagram, width / height) * 2 ** -classicView.zoom;
-      classicView.x += screenX * scale;
-      classicView.y += screenY * scale;
+      const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
+      classicView.x += toViewFixed(screenX * scale);
+      classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
       requestDraw();
       return;
     }
@@ -261,13 +259,26 @@ async function start() {
 
   function zoomAt(delta, screenX, screenY) {
     if (diagram !== 'bloom') {
-      const zoom = Math.max(-4, Math.min(diagrams[diagram].max, classicView.zoom + delta));
-      const shift = worldSpan(diagram, width / height) * (2 ** -classicView.zoom - 2 ** -zoom);
-      classicView.x += screenX * shift;
-      classicView.y += screenY * shift;
-      classicView.zoom = zoom;
+      const view = classicView;
+      const next = view.level < 0n
+        ? Math.max(Number(-4n - view.level), view.phase + delta)
+        : view.phase + delta;
+      const whole = Math.floor(next);
+      const step = BigInt(whole);
+      const nextLevel = view.level + step;
+      const nextPhase = next - whole;
+      if (autoFocus) {
+        const [focusX, focusY] = diagrams[diagram].focus;
+        view.x = (focusX << nextLevel) - toViewFixed(autoFocus.x * 2 ** -nextPhase);
+        view.y = (focusY << nextLevel) - toViewFixed(autoFocus.y * 2 ** -nextPhase);
+      } else {
+        const shift = worldSpan(diagram, width / height) * (2 ** -view.phase - 2 ** -next);
+        view.x = (view.x + toViewFixed(screenX * shift)) << step;
+        view.y = (view.y + toViewFixed(screenY * shift / diagrams[diagram].yScale)) << step;
+      }
+      view.level = nextLevel;
+      view.phase = nextPhase;
       previewMotion();
-      if (automatic && zoom === diagrams[diagram].max) setAuto(false);
       requestDraw();
       return;
     }
@@ -287,11 +298,14 @@ async function start() {
   function setAuto(value) {
     automatic = value;
     lastTime = 0;
-    autoAnchor = [0, 0];
-    if (value && diagram !== 'bloom' && classicView.zoom <= 0) {
+    autoFocus = undefined;
+    if (value && diagram !== 'bloom' && (classicView.level < 0n || (classicView.level === 0n && classicView.phase === 0))) {
       const [focusX, focusY] = diagrams[diagram].focus;
-      const scale = worldSpan(diagram, width / height) * 2 ** -classicView.zoom;
-      autoAnchor = [(focusX - classicView.x) / scale, (focusY - classicView.y) / scale];
+      const { x, y, level, phase } = classicView;
+      autoFocus = {
+        x: fromViewFixed((focusX << level) - x) * 2 ** phase,
+        y: fromViewFixed((focusY << level) - y) * 2 ** phase,
+      };
     }
     autoButton.setAttribute('aria-pressed', String(value));
     requestDraw();
@@ -304,8 +318,7 @@ async function start() {
     y = initialY;
     level = 0n;
     phase = 0;
-    const { x: centerX, y: centerY } = diagrams[diagram];
-    classicView = { x: centerX, y: centerY, zoom: 0 };
+    classicView = { x: diagram === 'mandelbrot' ? toViewFixed(-0.58) : 0n, y: 0n, level: 0n, phase: 0 };
     setAuto(false);
   }
 

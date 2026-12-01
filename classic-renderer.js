@@ -1,11 +1,12 @@
-import { createMandelbrotRenderer } from './mandelbrot.js';
+import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js';
+import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 
 export const diagrams = {
   bloom: { label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
-  koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', x: 0, y: 0, span: 1.5, max: 22, focus: [-1 / 6, -Math.sqrt(3) / 6] },
-  triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', x: 0, y: 0, span: 1.5, max: 22, focus: [0.125, Math.sqrt(3) / 8] },
-  carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', x: 0, y: 0, span: 1.45, max: 22, focus: [1 / 6, 1 / 6] },
-  mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', x: -0.58, y: 0, span: 3.45, max: 36, focus: [-0.743643887037151, 0.13182590420533] },
+  koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n] },
+  triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n] },
+  carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n] },
+  mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
 };
 
 const colors = [
@@ -16,6 +17,78 @@ const colors = [
 
 export function worldSpan(name, aspect) {
   return diagrams[name].span * Math.max(1, (name === 'mandelbrot' ? 0.92 : 0.80) / aspect);
+}
+
+function geometryViewport(view, width, height, factor, yScale) {
+  const halfWidth = toViewFixed((width / 2 + 16) / factor);
+  const halfHeight = toViewFixed((height / 2 + 16) / (factor * yScale));
+  const extent = halfWidth > halfHeight ? halfWidth : halfHeight;
+  return {
+    size: viewUnit << view.level,
+    localLimit: 8n * extent,
+    visible: (left, top, right, bottom) =>
+      right >= -halfWidth && left <= halfWidth && bottom <= halfHeight && top >= -halfHeight,
+  };
+}
+
+// Subdivide large nodes in fixed point. Only visible, screen-sized nodes
+// reach the Canvas renderer, where normal pixel coordinates are sufficient.
+function visitTiles(name, view, width, height, factor, yScale, visit) {
+  const viewport = geometryViewport(view, width, height, factor, yScale);
+  const size = viewport.size;
+  const stack = [[-size / 2n - view.x, size / 2n - view.y, size]];
+  while (stack.length) {
+    const [left, top, span] = stack.pop();
+    if (!viewport.visible(left, top, left + span, top - span)) continue;
+    if (span <= viewport.localLimit) {
+      visit(left, top, span);
+    } else if (name === 'triangle') {
+      const half = span / 2n;
+      stack.push([left + half / 2n, top, half], [left, top - half, half], [left + half, top - half, half]);
+    } else {
+      const third = span / 3n;
+      for (let row = 0n; row < 3n; row++) {
+        for (let column = 0n; column < 3n; column++) {
+          if (row !== 1n || column !== 1n) stack.push([left + column * third, top - row * third, third]);
+        }
+      }
+    }
+  }
+}
+
+function visitKochEdges(view, width, height, factor, yScale, visit) {
+  const viewport = geometryViewport(view, width, height, factor, yScale);
+  const size = viewport.size;
+  const top = 2n * size / 3n - view.y;
+  const bottom = -size / 3n - view.y;
+  const left = -size / 2n - view.x;
+  const right = size / 2n - view.x;
+  const center = -view.x;
+  const stack = [[center, top, left, bottom], [left, bottom, right, bottom], [right, bottom, center, top]];
+  while (stack.length) {
+    const [x1, y1, x2, y2] = stack.pop();
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const absX = dx < 0n ? -dx : dx;
+    const absY = dy < 0n ? -dy : dy;
+    const extent = absX > absY ? absX : absY;
+    if (!viewport.visible(
+      (dx < 0n ? x2 : x1) - extent, (dy < 0n ? y1 : y2) + extent,
+      (dx < 0n ? x1 : x2) + extent, (dy < 0n ? y2 : y1) - extent,
+    )) continue;
+    if (extent <= viewport.localLimit) {
+      visit(x1, y1, x2, y2);
+    } else {
+      // Y is measured in units of the triangle altitude.
+      const ax = x1 + dx / 3n;
+      const ay = y1 + dy / 3n;
+      const bx = x2 - dx / 3n;
+      const by = y2 - dy / 3n;
+      const peakX = x1 + dx / 2n + dy / 4n;
+      const peakY = y1 + dy / 2n - dx / 3n;
+      stack.push([x1, y1, ax, ay], [ax, ay, peakX, peakY], [peakX, peakY, bx, by], [bx, by, x2, y2]);
+    }
+  }
 }
 
 export function createClassicRenderer(canvas, onError) {
@@ -58,7 +131,7 @@ export function createClassicRenderer(canvas, onError) {
     },
     draw(name, view, paletteIndex, preview = false) {
       const palette = colors[paletteIndex];
-      const scale = worldSpan(name, aspect) * 2 ** -view.zoom;
+      const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (name === 'mandelbrot') {
         if (!mandelbrot) {
           buffer = document.createElement('canvas');
@@ -66,7 +139,8 @@ export function createClassicRenderer(canvas, onError) {
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const ratio = Math.min(1, Math.sqrt((preview ? 60000 : 440000) / (canvas.width * canvas.height)));
+        const pixelBudget = mandelbrotPixelBudget(view.level, preview);
+        const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
         mandelbrot.draw({ view, scale, palette: palette[4], width, height, preview });
@@ -74,7 +148,9 @@ export function createClassicRenderer(canvas, onError) {
       }
       const { width, height } = canvas;
       const factor = height / scale;
-      const project = (x, y) => [width / 2 + (x - view.x) * factor, height / 2 - (y - view.y) * factor];
+      const yScale = diagrams[name].yScale;
+      const project = (x, y) => [width / 2 + x * factor, height / 2 - y * factor * yScale];
+      const projectFixed = (x, y) => project(fromViewFixed(x), fromViewFixed(y));
       const gradient = context.createLinearGradient(0, height, width, 0);
       palette.slice(1, 4).forEach((color, index) => gradient.addColorStop(index / 2, color));
       const backdrop = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.68);
@@ -88,7 +164,6 @@ export function createClassicRenderer(canvas, onError) {
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
       if (name === 'carpet') {
-        const [x, y] = project(-0.5, 0.5);
         function square(left, top, size) {
           if (!visible(left, top, left + size, top + size)) return;
           if (size <= 4) {
@@ -102,10 +177,11 @@ export function createClassicRenderer(canvas, onError) {
             }
           }
         }
-        square(x, y, factor);
+        visitTiles(name, view, width, height, factor, yScale, (left, top, size) => {
+          square(...projectFixed(left, top), fromViewFixed(size) * factor);
+        });
         context.fill();
       } else if (name === 'triangle') {
-        const [x, y] = project(-0.5, Math.sqrt(3) / 4);
         function triangle(left, top, size) {
           const altitude = size * Math.sqrt(3) / 2;
           if (!visible(left, top, left + size, top + altitude)) return;
@@ -121,13 +197,12 @@ export function createClassicRenderer(canvas, onError) {
           triangle(left, top + altitude / 2, half);
           triangle(left + half, top + altitude / 2, half);
         }
-        triangle(x, y, factor);
+        visitTiles(name, view, width, height, factor, yScale, (left, top, size) => {
+          triangle(...projectFixed(left, top), fromViewFixed(size) * factor);
+        });
         context.fill();
       } else {
         const altitude = Math.sqrt(3) / 2;
-        const a = project(0, altitude * 2 / 3);
-        const b = project(-0.5, -altitude / 3);
-        const c = project(0.5, -altitude / 3);
         function edge(x1, y1, x2, y2) {
           const dx = (x2 - x1) / 3;
           const dy = (y2 - y1) / 3;
@@ -145,9 +220,9 @@ export function createClassicRenderer(canvas, onError) {
           edge(peakX, peakY, x2 - dx, y2 - dy);
           edge(x2 - dx, y2 - dy, x2, y2);
         }
-        edge(...a, ...b);
-        edge(...b, ...c);
-        edge(...c, ...a);
+        visitKochEdges(view, width, height, factor, yScale, (x1, y1, x2, y2) => {
+          edge(...projectFixed(x1, y1), ...projectFixed(x2, y2));
+        });
         context.lineCap = 'round';
         context.lineWidth = 2.4;
         context.shadowColor = palette[2];
