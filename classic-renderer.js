@@ -184,6 +184,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         });
         context.fill();
       } else if (name === 'triangle') {
+        let pendingTriangles = 0;
         function triangle(left, top, size) {
           const altitude = size * Math.sqrt(3) / 2;
           if (!visible(left, top, left + size, top + altitude)) return;
@@ -192,6 +193,12 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
             context.lineTo(left + size, top + altitude);
             context.lineTo(left, top + altitude);
             context.closePath();
+            // Keep Canvas fills small when many triangles meet at vertices.
+            if (++pendingTriangles === 128) {
+              context.fill();
+              context.beginPath();
+              pendingTriangles = 0;
+            }
             return;
           }
           const half = size / 2;
@@ -202,7 +209,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         visitTiles(name, view, width, height, factor, yScale, (left, top, size) => {
           triangle(...projectFixed(left, top), fromViewFixed(size) * factor);
         });
-        context.fill();
+        if (pendingTriangles) context.fill();
       } else {
         const altitude = Math.sqrt(3) / 2;
         function edge(x1, y1, x2, y2) {
