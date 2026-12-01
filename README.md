@@ -48,5 +48,6 @@
 - `fractal-explorer.html` は同じ実装と依存ファイルを埋め込んだ単体版です。変更後は `node scripts/build-standalone.mjs` で再生成します。
 - Node.js 22以降で `node --test` を実行すると、深いズームと共有リンクの回帰テストを実行できます。
 - Chromeをインストールした環境で `node scripts/benchmark-input.mjs` を実行すると、8図形の入力追従を計測できます。Chromeのパスは `--chrome` で指定できます。
+- `node scripts/benchmark-input.mjs --settle` で、マンデルブロ集合の操作終了後に精細画像が表示されるまでの時間と、その内訳を計測できます。
 
 [ロードマップと検証記録](docs/roadmap.md)
