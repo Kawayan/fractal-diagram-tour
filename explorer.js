@@ -11,7 +11,8 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
-const buttons = [...document.querySelectorAll('button:not([data-action="retry"])')];
+const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
+const buttons = [...document.querySelectorAll('button')].filter((button) => button !== retryButton && button !== fullscreenButton);
 
 const fragmentShader = /* glsl */ `
   varying vec2 vUv;
@@ -156,6 +157,55 @@ async function createWebGLRenderer(canvas) {
       renderer.dispose();
     },
   };
+}
+
+function setupFullscreen() {
+  const root = document.documentElement;
+  const expanded = () => root.classList.contains('explorer-fullscreen');
+  const native = () => document.fullscreenElement === stage;
+  let pending = false;
+  let previousScrollY = 0;
+
+  function updateButton() {
+    fullscreenButton.textContent = native() || expanded() ? '全画面を終了' : '全画面';
+  }
+
+  function setExpanded(value) {
+    if (value) previousScrollY = window.scrollY;
+    root.classList.toggle('explorer-fullscreen', value);
+    if (!value) window.scrollTo(0, previousScrollY);
+    updateButton();
+    fullscreenButton.focus({ preventScroll: true });
+  }
+
+  fullscreenButton.onclick = async () => {
+    if (pending) return;
+    pending = true;
+    try {
+      if (native()) {
+        await document.exitFullscreen();
+      } else if (expanded()) {
+        setExpanded(false);
+      } else if (stage.requestFullscreen) {
+        try {
+          await stage.requestFullscreen();
+        } catch {
+          setExpanded(true);
+        }
+      } else {
+        setExpanded(true);
+      }
+    } finally {
+      pending = false;
+    }
+  };
+
+  document.addEventListener('fullscreenchange', updateButton);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !expanded()) return;
+    event.preventDefault();
+    setExpanded(false);
+  });
 }
 
 async function start() {
@@ -525,6 +575,7 @@ async function start() {
   await prepareView();
 }
 
+setupFullscreen();
 start().catch((error) => {
   messageText.textContent = 'フラクタルの描画を開始できませんでした。';
   message.hidden = false;
