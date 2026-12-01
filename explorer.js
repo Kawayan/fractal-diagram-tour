@@ -186,6 +186,9 @@ const highlights = {
   dragon: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
   pythagoras: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
   gosper: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
+  fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
+  dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
+  flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
 };
 
 const smooth = (value) => value * value * (3 - 2 * value);
@@ -335,6 +338,7 @@ async function start() {
   let pickingJulia = false;
   let pathPlaying = false;
   let pathTime;
+  let dlaTimer = 0;
   let previewTimer = 0;
   let dragPreview = false;
   let autoFocus;
@@ -418,7 +422,7 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette,
-        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview, diagramOptions);
+        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer) || Boolean(dlaTimer), dragPreview, diagramOptions);
       if (!isRaster()) recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
@@ -491,6 +495,63 @@ async function start() {
   const treeOptions = document.querySelector('#tree-options');
   const treeAngle = document.querySelector('#tree-angle');
   const treeAngleValue = document.querySelector('#tree-angle-value');
+  const dlaOptions = document.querySelector('#dla-options');
+  const dlaSeed = document.querySelector('#dla-seed');
+  const dlaParticles = document.querySelector('#dla-particles');
+  const dlaPlay = dlaOptions.querySelector('[data-action="dla-play"]');
+  const flameOptions = document.querySelector('#flame-options');
+  const flamePreset = document.querySelector('#flame-preset');
+
+  function setDlaPlaying(value) {
+    clearTimeout(dlaTimer);
+    dlaTimer = value ? setTimeout(() => {
+      diagramOptions.particles = Math.min(3000, diagramOptions.particles + 12);
+      dlaParticles.textContent = `${diagramOptions.particles} 粒子`;
+      setDlaPlaying(diagramOptions.particles < 3000);
+    }, 100) : 0;
+    dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
+    requestDraw();
+  }
+
+  function resetDla() {
+    setDlaPlaying(false);
+    diagramOptions.particles = 1;
+    dlaParticles.textContent = '1 粒子';
+    classicRenderer.cancel();
+    rasterFrameReady = false;
+    requestDraw();
+  }
+
+  dlaSeed.onchange = () => {
+    if (!dlaSeed.validity.valid || !Number.isInteger(dlaSeed.valueAsNumber)) {
+      dlaSeed.value = diagramOptions.seed;
+      return;
+    }
+    diagramOptions.seed = dlaSeed.valueAsNumber;
+    resetDla();
+  };
+  dlaPlay.onclick = () => {
+    if (diagramOptions.particles >= 3000) resetDla();
+    setDlaPlaying(!dlaTimer);
+  };
+  dlaOptions.querySelector('[data-action="dla-reset"]').onclick = resetDla;
+  flamePreset.onchange = () => {
+    diagramOptions.preset = flamePreset.selectedIndex;
+    classicRenderer.cancel();
+    rasterFrameReady = false;
+    previewMotion();
+    requestDraw();
+  };
+
+  function updatePointControls() {
+    dlaOptions.hidden = diagram !== 'dla';
+    flameOptions.hidden = diagram !== 'flame';
+    if (diagram === 'dla') {
+      dlaSeed.value = diagramOptions.seed;
+      dlaParticles.textContent = `${diagramOptions.particles} 粒子`;
+    }
+    if (diagram === 'flame') flamePreset.selectedIndex = diagramOptions.preset;
+  }
 
   function setPathPlaying(value) {
     pathPlaying = value;
@@ -827,6 +888,7 @@ async function start() {
   async function selectDiagram(name, shared) {
     setControlsEnabled(false);
     setJuliaPicking(false);
+    setDlaPlaying(false);
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
     diagramOptions = shared?.options ?? (name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name));
@@ -845,8 +907,10 @@ async function start() {
     }
     updateJuliaControls();
     updateGeometryControls();
+    updatePointControls();
     updateTourControls();
     await prepareView();
+    if (diagram === 'fern' || diagram === 'flame') previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
@@ -901,8 +965,8 @@ async function start() {
           thumbnailRenderer.dispose();
           console.warn('Fractal thumbnail could not be drawn.', error);
         });
-        thumbnailRenderer.draw({ name, options: name === 'julia' ? juliaPresets[0] : undefined,
-          view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+        thumbnailRenderer.draw({ name, options: name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name),
+          preview: name === 'fern' || name === 'flame', view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
       } else {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         thumbnailRenderer.resize(width, height);
@@ -984,6 +1048,8 @@ async function start() {
     juliaPreset.disabled = !enabled;
     pathGeneration.disabled = !enabled;
     treeAngle.disabled = !enabled;
+    dlaSeed.disabled = !enabled;
+    flamePreset.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
     recording.setReady(enabled);
   }
@@ -999,6 +1065,8 @@ async function start() {
   function showFailure(error) {
     console.error(error);
     unavailable = true;
+    setDlaPlaying(false);
+    setPathPlaying(false);
     takeControl();
     stopPreview();
     clearPointers();

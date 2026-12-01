@@ -1,0 +1,140 @@
+export function exhibitRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+export function createDensityOrbit(name, preset) {
+  const random = exhibitRandom(21);
+  let x = 0.01;
+  let y = 0;
+  let tint = 0;
+  return () => {
+    const choice = random();
+    if (name === 'fern') {
+      if (choice < 0.01) [x, y] = [0, 0.16 * y];
+      else if (choice < 0.86) [x, y] = [0.85 * x + 0.04 * y, -0.04 * x + 0.85 * y + 1.6];
+      else if (choice < 0.93) [x, y] = [0.2 * x - 0.26 * y, 0.23 * x + 0.22 * y + 1.6];
+      else [x, y] = [-0.15 * x + 0.28 * y, 0.26 * x + 0.24 * y + 0.44];
+      return [x * 0.26, (y - 5) * 0.23, Math.min(1, y / 10)];
+    }
+    const branch = Math.floor(choice * (preset ? 5 : 3));
+    const angle = branch * (preset ? 2 * Math.PI / 5 : 2 * Math.PI / 3);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const u = (x * cos - y * sin) * 0.54 + 0.61 * cos;
+    const v = (x * sin + y * cos) * 0.54 + 0.61 * sin;
+    const radius = u * u + v * v;
+    if (preset) {
+      // A blend of affine and sinusoidal variations forms five folded lobes.
+      x = 0.7 * u + 0.3 * Math.sin(2.4 * u);
+      y = 0.7 * v + 0.3 * Math.sin(2.4 * v);
+    } else {
+      x = u * Math.sin(radius) - v * Math.cos(radius);
+      y = u * Math.cos(radius) + v * Math.sin(radius);
+    }
+    tint = (tint + (branch + 0.5) / (preset ? 5 : 3)) / 2;
+    return [x, y, tint];
+  };
+}
+
+let cachedDla;
+
+export async function growDla(seed, count, isCurrent) {
+  if (cachedDla?.seed !== seed) {
+    const row = 1024;
+    cachedDla = { seed, row, points: [[0, 0]], occupied: new Set([0]), random: exhibitRandom(seed), reach: 1 };
+  }
+  const state = cachedDla;
+  const { occupied, random, points, row } = state;
+  let slice = performance.now();
+  while (points.length < count) {
+    const launch = state.reach + 6;
+    const kill = (launch * 2 + 8) ** 2;
+    const angle = random() * 2 * Math.PI;
+    let x = Math.round(launch * Math.cos(angle));
+    let y = Math.round(launch * Math.sin(angle));
+    for (let n = 0; n < 50000 && x * x + y * y < kill; n++) {
+      const index = x + y * row;
+      if (!occupied.has(index) && (occupied.has(index - 1) || occupied.has(index + 1) ||
+          occupied.has(index - row) || occupied.has(index + row))) {
+        occupied.add(index);
+        points.push([x, y]);
+        state.reach = Math.max(state.reach, Math.hypot(x, y));
+        break;
+      }
+      const direction = Math.floor(random() * 4);
+      if (direction < 2) x += direction ? 1 : -1;
+      else y += direction === 2 ? -1 : 1;
+    }
+    if (performance.now() - slice > 8) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (!isCurrent()) return;
+      slice = performance.now();
+    }
+  }
+  return points.slice(0, count);
+}
+
+export async function renderPointExhibit(name, options, viewport, width, height, preview, colors, isCurrent) {
+  const { left, top, step } = viewport;
+  const pixels = new Uint32Array(width * height).fill(colors.at(-1));
+  if (name === 'dla') {
+    const points = await growDla(options.seed, options.particles, isCurrent);
+    if (!points || !isCurrent()) return;
+    const size = 1 / 74;
+    const radius = Math.max(1, 0.64 * size / step);
+    for (const [index, [x, y]] of points.entries()) {
+      const px = (x * size - left) / step;
+      const py = (top - y * size) / step;
+      const color = colors[Math.floor((colors.length - 2) * (0.18 + 0.32 * index / points.length))];
+      const lowY = Math.max(0, Math.ceil(py - radius));
+      const highY = Math.min(height - 1, Math.floor(py + radius));
+      const lowX = Math.max(0, Math.ceil(px - radius));
+      const highX = Math.min(width - 1, Math.floor(px + radius));
+      for (let row = lowY; row <= highY; row++) {
+        for (let column = lowX; column <= highX; column++) {
+          if ((column - px) ** 2 + (row - py) ** 2 <= radius ** 2) pixels[row * width + column] = color;
+        }
+      }
+    }
+    return pixels.buffer;
+  }
+
+  const density = new Uint32Array(pixels.length);
+  const tints = new Float32Array(pixels.length);
+  const orbit = createDensityOrbit(name, options?.preset);
+  const samples = preview ? 130000 : 2200000;
+  let slice = performance.now();
+  for (let i = -24; i < samples; i++) {
+    const [x, y, tint] = orbit();
+    const column = Math.round((x - left) / step);
+    const row = Math.round((top - y) / step);
+    if (i >= 0 && column >= 0 && column < width && row >= 0 && row < height) {
+      const index = row * width + column;
+      density[index]++;
+      tints[index] += tint;
+    }
+    if ((i & 4095) === 0 && performance.now() - slice > 8) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (!isCurrent()) return;
+      slice = performance.now();
+    }
+  }
+  const ramp = new Uint8Array(colors.buffer);
+  const rgba = new Uint8Array(pixels.buffer);
+  const normalization = name === 'fern' ? 3.1 : 4.1;
+  for (let i = 0; i < density.length; i++) {
+    if (!density[i]) continue;
+    const brightness = Math.min(1, 0.22 + Math.log1p(density[i]) / normalization);
+    const color = Math.floor((0.14 + 0.30 * tints[i] / density[i]) * (colors.length - 2));
+    for (let channel = 0; channel < 3; channel++) {
+      rgba[i * 4 + channel] = Math.round(ramp[color * 4 + channel] * brightness);
+    }
+  }
+  return pixels.buffer;
+}

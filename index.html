@@ -154,6 +154,19 @@
             <label>枝の角度 <input id="tree-angle" type="range" min="25" max="65" step="1" value="45" disabled></label>
             <output id="tree-angle-value" aria-hidden="true"></output>
           </div>
+          <div id="dla-options" class="group" hidden>
+            <label>乱数シード <input id="dla-seed" type="number" min="0" max="4294967295" step="1" value="103" disabled></label>
+            <output id="dla-particles" aria-label="付着した粒子数"></output>
+            <button type="button" data-action="dla-play" disabled>成長を再生</button>
+            <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
+          </div>
+          <div id="flame-options" class="group" hidden>
+            <label for="flame-preset">形</label>
+            <select id="flame-preset" disabled>
+              <option value="0">炎</option>
+              <option value="1">花弁</option>
+            </select>
+          </div>
         </div>
         <div class="controls">
           <div class="group" role="group" aria-label="配色">

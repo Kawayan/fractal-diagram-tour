@@ -1,4 +1,5 @@
 import { viewUnit } from './classic-view.js';
+import { createDensityOrbit, exhibitRandom, growDla, renderPointExhibit } from './point-exhibits.js';
 
 const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
@@ -308,6 +309,9 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   const level = Number(view.level);
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
   const colors = makeMandelbrotColors(palette);
+  if (name === 'fern' || name === 'dla' || name === 'flame') {
+    return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
+  }
   const julia = name === 'julia' ? options : undefined;
   if (name === 'mandelbrot' && !deep && kernel) {
     try {
@@ -472,6 +476,11 @@ export function createMandelbrotRenderer(present, onError) {
     const deepMandelbrotLevel = ${deepMandelbrotLevel}n;
     const perturbationLimit = ${perturbationLimit}n;
     let mandelbrotWasm;
+    let cachedDla;
+    ${exhibitRandom}
+    ${createDensityOrbit}
+    ${growDla}
+    ${renderPointExhibit}
     ${smoothEscape}
     ${fixedParameter}
     ${createDeepSampler}
