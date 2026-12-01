@@ -55,6 +55,9 @@
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
+    .auto-speed { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
+    .auto-speed-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
+    .auto-speed input { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: #a7f0e8; }
     [data-palette][aria-pressed="true"]::after { content: ' ✓'; }
     .sharing { display: grid; gap: 7px; }
     .sharing input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid #40465e; border-radius: 10px; background: #171b2a; color: inherit; font: inherit; }
@@ -131,6 +134,11 @@
           <div class="group" role="group" aria-label="表示操作">
             <button type="button" data-action="auto" aria-pressed="false" disabled>自動ズーム</button>
             <button type="button" data-action="reset" disabled>初期位置</button>
+            <div class="auto-speed">
+              <label class="group-label" for="auto-speed">自動ズームの速度</label>
+              <span class="auto-speed-value" id="auto-speed-value" aria-hidden="true">1×</span>
+              <input id="auto-speed" type="range" min="0.25" max="4" step="0.25" value="1" aria-valuetext="標準速度の1倍" disabled>
+            </div>
           </div>
           <div class="sharing">
             <div class="group" role="group" aria-label="共有と保存">
@@ -937,6 +945,8 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
+const autoSpeedInput = document.querySelector('#auto-speed');
+const autoSpeedReadout = document.querySelector('#auto-speed-value');
 const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
 const tourButton = document.querySelector('[data-action="tour"]');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -1295,7 +1305,10 @@ async function start() {
       if (progress === 1) zoomAnimation = undefined;
       if (step) zoomAt(step, 0, 0);
     }
-    if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
+    if (automatic && lastTime) {
+      const elapsedSeconds = Math.min(50, now - lastTime) / 1000;
+      zoomAt(elapsedSeconds * autoSpeedInput.valueAsNumber, 0, 0);
+    }
     lastTime = automatic ? now : 0;
     if (isPattern()) {
       drawPattern();
@@ -1566,6 +1579,11 @@ async function start() {
   document.querySelector('[data-action="out"]').onclick = () => animateZoom(-0.5);
   document.querySelector('[data-action="reset"]').onclick = reset;
   autoButton.onclick = () => setAuto(!automatic);
+  autoSpeedInput.oninput = () => {
+    const speed = autoSpeedInput.value;
+    autoSpeedReadout.textContent = `${speed}×`;
+    autoSpeedInput.setAttribute('aria-valuetext', `標準速度の${speed}倍`);
+  };
   for (const [index, button] of highlightButtons.entries()) button.onclick = () => startTour(index);
   tourButton.onclick = () => {
     if (!tour) return;
@@ -1726,6 +1744,7 @@ async function start() {
 
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
+    autoSpeedInput.disabled = !enabled;
   }
 
   function discardClassicRenderer() {
