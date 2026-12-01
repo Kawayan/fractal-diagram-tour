@@ -177,9 +177,10 @@ function log2Magnitude(value) {
   return extra + Math.log2(Number(magnitude >> BigInt(extra)));
 }
 
-// Plan a camera move that first zooms out until both ends fit, then pans,
-// then zooms in. Coordinates are kept in fixed point at a common level so
-// moves that start deep inside the set do not lose precision.
+// Plan a camera move that first zooms out until both ends fit (or the
+// zoom-out limit is reached), then pans, then zooms in. Coordinates are kept
+// in fixed point at a common level so moves that start at deep zoom levels
+// do not lose precision.
 function planTour(from, target, shortSpan) {
   const startZoom = Number(from.level) + from.phase;
   const targetLevel = BigInt(Math.floor(target.zoom));
@@ -190,7 +191,8 @@ function planTour(from, target, shortSpan) {
   const deltaX = toWork(target.x, 0n) - startX;
   const deltaY = toWork(target.y, 0n) - startY;
   const distance = Math.max(log2Magnitude(deltaX), log2Magnitude(deltaY)) - Math.log2(Number(viewUnit)) - Number(work);
-  // Both ends stay inside the shorter side of the screen while panning.
+  // Above the zoom-out limit, both ends stay inside the shorter side of the
+  // screen while panning.
   const fitZoom = Math.log2(0.4 * shortSpan) - distance;
   const middleZoom = Math.max(-4, Math.min(startZoom, target.zoom, fitZoom));
   const panScreens = 2 ** (distance + middleZoom) / shortSpan;
@@ -484,6 +486,8 @@ async function start() {
   function stopTour() {
     if (!tour) return;
     tour = undefined;
+    // Drop an in-flight preview so the stopped view is drawn next.
+    classicRenderer?.cancel();
     updateTourButton();
     requestDraw();
   }
@@ -493,6 +497,8 @@ async function start() {
     if (!highlight || isPattern() || unavailable) return;
     setAuto(false);
     stopPreview();
+    // A drag that is still held would otherwise move the camera with the tour.
+    clearPointers();
     const aspect = width / height;
     const span = worldSpan(diagram, aspect);
     const plan = planTour(classicView, highlight, span * Math.min(1, aspect));
