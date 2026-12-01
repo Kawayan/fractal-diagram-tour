@@ -11,7 +11,7 @@ const message = document.querySelector('#message');
 const messageText = document.querySelector('#message-text');
 const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
-const highlightGroup = document.querySelector('#highlight');
+const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
 const tourButton = document.querySelector('[data-action="tour"]');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
@@ -162,10 +162,16 @@ async function createWebGLRenderer(canvas) {
   };
 }
 
-// Highlights use the classic view coordinates. `zoom` is log2 of the
-// magnification, so the arrival view has level + phase === zoom.
+// Coordinates are in the unzoomed view. Zoom is log2 of the magnification.
 const highlights = {
-  mandelbrot: { name: '渦の入口', x: toViewFixed(-0.74331), y: toViewFixed(0.13118), zoom: 10.5 },
+  bloom: [['光の分岐', 0.19, -0.12, 4], ['色の波', -0.48, 0.37, 5]],
+  rosette: [['花弁の交点', 0, 0, 4], ['小さな星紋', 0.38, 0.21, 6]],
+  labyrinth: [['回廊の角', 0.25, -0.25, 4], ['斜めの交差点', -0.62, 0.44, 5]],
+  ripples: [['波の重なり', 0, 0, 4], ['波紋のしま', -0.29, 0.53, 5]],
+  koch: [['雪片の枝先', 0, 2 / 3, 4], ['下辺の枝', 0, -2 / 3, 5]],
+  triangle: [['中央の空洞', 0, 0, 2], ['空洞が重なる角', 1 / 8, 1 / 4, 5]],
+  carpet: [['中央の窓', 0, 0, 1.5], ['窓の角', 1 / 6, 1 / 6, 5]],
+  mandelbrot: [['渦の入口', -0.74331, 0.13118, 10.5], ['タツノオトシゴの谷', -0.75, 0.1, 6]],
 };
 
 const smooth = (value) => value * value * (3 - 2 * value);
@@ -181,7 +187,7 @@ function log2Magnitude(value) {
 // zoom-out limit is reached), then pans, then zooms in. Coordinates are kept
 // in fixed point at a common level so moves that start at deep zoom levels
 // do not lose precision.
-function planTour(from, target, shortSpan) {
+function planTour(from, target, shortSpan, coordinateUnit) {
   const startZoom = Number(from.level) + from.phase;
   const targetLevel = BigInt(Math.floor(target.zoom));
   const work = (from.level > targetLevel ? from.level : targetLevel) + 32n;
@@ -190,11 +196,11 @@ function planTour(from, target, shortSpan) {
   const startY = toWork(from.y, from.level);
   const deltaX = toWork(target.x, 0n) - startX;
   const deltaY = toWork(target.y, 0n) - startY;
-  const distance = Math.max(log2Magnitude(deltaX), log2Magnitude(deltaY)) - Math.log2(Number(viewUnit)) - Number(work);
+  const distance = Math.max(log2Magnitude(deltaX), log2Magnitude(deltaY)) - Math.log2(Number(coordinateUnit)) - Number(work);
   // Above the zoom-out limit, both ends stay inside the shorter side of the
   // screen while panning.
   const fitZoom = Math.log2(0.4 * shortSpan) - distance;
-  const middleZoom = Math.max(-4, Math.min(startZoom, target.zoom, fitZoom));
+  const middleZoom = Math.max(Math.min(-4, startZoom), Math.min(startZoom, target.zoom, fitZoom));
   const panScreens = 2 ** (distance + middleZoom) / shortSpan;
   const durations = [
     Math.min(2600, Math.max(0, startZoom - middleZoom) * 450),
@@ -212,6 +218,7 @@ function planTour(from, target, shortSpan) {
   return {
     duration: durations[0] + durations[1] + durations[2],
     viewAt(elapsed) {
+      if (elapsed === 0 && durations.some(Boolean)) return { ...from };
       let time = Math.max(0, elapsed);
       if (time < durations[0]) {
         return viewAt(startX, startY, startZoom + (middleZoom - startZoom) * smooth(time / durations[0]));
@@ -321,14 +328,16 @@ async function start() {
   }
 
   function drawView(now) {
-    if (tour) {
-      tour.start ??= now;
-      const elapsed = now - tour.start;
-      classicView = tour.plan.viewAt(elapsed);
-      if (elapsed >= tour.plan.duration) {
+    if (tour && !tour.paused) {
+      tour.start ??= now - tour.elapsed;
+      tour.elapsed = Math.min(tour.plan.duration, now - tour.start);
+      const view = tour.plan.viewAt(tour.elapsed);
+      if (isPattern()) ({ x, y, level, phase } = view);
+      else classicView = view;
+      if (tour.elapsed >= tour.plan.duration) {
         // This frame draws the arrival view at full resolution.
         tour = undefined;
-        updateTourButton();
+        updateTourControls();
       }
     }
     if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
@@ -341,7 +350,7 @@ async function start() {
       }
       renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
     } else {
-      classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(tour) || Boolean(previewTimer));
+      classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer));
     }
     const zoomLevel = isPattern() ? level : classicView.level;
     const zoomPhase = isPattern() ? phase : classicView.phase;
@@ -349,7 +358,7 @@ async function start() {
     zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
       : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
-    if (automatic || tour) requestDraw();
+    if (automatic || (tour && !tour.paused)) requestDraw();
   }
 
   function requestDraw() {
@@ -476,11 +485,14 @@ async function start() {
     setAuto(false);
   }
 
-  function updateTourButton() {
-    const highlight = highlights[diagram];
-    highlightGroup.hidden = !highlight;
-    tourButton.classList.toggle('moving', Boolean(tour));
-    tourButton.textContent = tour ? '移動を止める' : highlight?.name ?? '';
+  function updateTourControls() {
+    for (const [index, button] of highlightButtons.entries()) {
+      button.textContent = highlights[diagram][index][0];
+      button.setAttribute('aria-pressed', String(tour?.index === index));
+    }
+    if (!tour && document.activeElement === tourButton) highlightButtons[0].focus();
+    tourButton.hidden = !tour;
+    tourButton.textContent = tour?.paused ? '移動を再開' : '一時停止';
   }
 
   function stopTour() {
@@ -488,22 +500,25 @@ async function start() {
     tour = undefined;
     // Drop an in-flight preview so the stopped view is drawn next.
     classicRenderer?.cancel();
-    updateTourButton();
+    updateTourControls();
     requestDraw();
   }
 
-  function startTour() {
-    const highlight = highlights[diagram];
-    if (!highlight || isPattern() || unavailable) return;
+  function startTour(index) {
+    if (unavailable) return;
     setAuto(false);
     stopPreview();
-    // End a drag that is still held. The tour would overwrite its moves.
     clearPointers();
     const aspect = width / height;
-    const span = worldSpan(diagram, aspect);
-    const plan = planTour(classicView, highlight, span * Math.min(1, aspect));
-    tour = { plan, start: reducedMotion?.matches ? -Infinity : undefined };
-    updateTourButton();
+    const pattern = isPattern();
+    const span = pattern ? 1 : worldSpan(diagram, aspect);
+    const [, targetX, targetY, zoom] = highlights[diagram][index];
+    const fixed = pattern ? asFixed : toViewFixed;
+    const target = { x: fixed(targetX), y: fixed(targetY), zoom };
+    const view = pattern ? { x, y, level, phase } : classicView;
+    const plan = planTour(view, target, span * Math.min(1, aspect), pattern ? unit : viewUnit);
+    tour = { plan, index, elapsed: reducedMotion?.matches ? plan.duration : 0, paused: false };
+    updateTourControls();
     requestDraw();
   }
 
@@ -586,7 +601,15 @@ async function start() {
   document.querySelector('[data-action="out"]').onclick = () => manualZoom(-0.5);
   document.querySelector('[data-action="reset"]').onclick = reset;
   autoButton.onclick = () => setAuto(!automatic);
-  tourButton.onclick = () => (tour ? stopTour() : startTour());
+  for (const [index, button] of highlightButtons.entries()) button.onclick = () => startTour(index);
+  tourButton.onclick = () => {
+    if (!tour) return;
+    tour.paused = !tour.paused;
+    tour.start = undefined;
+    if (tour.paused && !isPattern()) classicRenderer.cancel();
+    updateTourControls();
+    requestDraw();
+  };
   diagramPicker.onchange = () => {
     diagram = diagramPicker.value;
     classicCanvas.hidden = isPattern();
@@ -595,7 +618,7 @@ async function start() {
     document.querySelector('#diagram-english').textContent = english;
     document.querySelector('#diagram-detail').textContent = detail;
     reset();
-    updateTourButton();
+    updateTourControls();
     prepareView();
   };
 
@@ -693,6 +716,7 @@ async function start() {
 
   retryButton.onclick = prepareView;
   reset();
+  updateTourControls();
   new ResizeObserver(() => resize()).observe(stage);
   await prepareView();
 }
