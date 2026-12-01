@@ -107,6 +107,9 @@
         <button type="button" data-palette="0" aria-pressed="true" disabled><i class="swatch" style="--swatch:#b597ff" aria-hidden="true"></i>オーロラ</button>
         <button type="button" data-palette="1" aria-pressed="false" disabled><i class="swatch" style="--swatch:#ff9a71" aria-hidden="true"></i>サンセット</button>
         <button type="button" data-palette="2" aria-pressed="false" disabled><i class="swatch" style="--swatch:#43dce1" aria-hidden="true"></i>深海</button>
+        <button type="button" data-palette="3" aria-pressed="false" disabled><i class="swatch" style="--swatch:#78b8ff" aria-hidden="true"></i>氷晶</button>
+        <button type="button" data-palette="4" aria-pressed="false" disabled><i class="swatch" style="--swatch:#f8a519" aria-hidden="true"></i>琥珀</button>
+        <button type="button" data-palette="5" aria-pressed="false" disabled><i class="swatch" style="--swatch:#bcbcbc" aria-hidden="true"></i>モノクロ</button>
       </div>
       <div class="group" role="group" aria-label="表示操作">
         <button type="button" data-action="auto" aria-pressed="false" disabled>自動ズーム</button>
@@ -169,12 +172,44 @@ async function loadEmbeddedThree() {
   }
 }
 
+// The patterned renderers share raw RGB values. The classic renderers
+// use CSS gradients for geometry and a hue ramp for Mandelbrot escape times.
+const patternHighlight = [0.92, 0.95, 1.00];
+
 const palettes = [
-  [[0.065, 0.045, 0.18], [0.39, 0.20, 0.93], [0.97, 0.30, 0.66], [0.30, 0.93, 0.94]],
-  [[0.15, 0.045, 0.14], [0.65, 0.17, 0.52], [1.00, 0.31, 0.30], [1.00, 0.79, 0.37]],
-  [[0.025, 0.085, 0.20], [0.17, 0.34, 0.94], [0.12, 0.82, 0.77], [0.76, 1.00, 0.60]],
+  {
+    pattern: [[0.065, 0.045, 0.18], [0.39, 0.20, 0.93], [0.97, 0.30, 0.66], [0.30, 0.93, 0.94]],
+    geometry: ['#090b1a', '#7655f4', '#ee6abb', '#a5fbf1'],
+    escape: [260, 40],
+  },
+  {
+    pattern: [[0.15, 0.045, 0.14], [0.65, 0.17, 0.52], [1.00, 0.31, 0.30], [1.00, 0.79, 0.37]],
+    geometry: ['#180b18', '#9b366a', '#ff7959', '#ffdda0'],
+    escape: [322, 410],
+  },
+  {
+    pattern: [[0.025, 0.085, 0.20], [0.17, 0.34, 0.94], [0.12, 0.82, 0.77], [0.76, 1.00, 0.60]],
+    geometry: ['#071324', '#2364e8', '#2dddd0', '#d0ffad'],
+    escape: [220, 166],
+  },
+  {
+    pattern: [[0.025, 0.04, 0.12], [0.18, 0.31, 0.63], [0.42, 0.68, 1.00], [0.86, 0.95, 1.00]],
+    geometry: ['#080e21', '#3656ab', '#78b8ff', '#e0f3ff', '#040916'],
+    escape: [102, 36],
+  },
+  {
+    pattern: [[0.14, 0.065, 0.02], [0.53, 0.23, 0.04], [0.94, 0.53, 0.08], [1.00, 0.91, 0.56]],
+    geometry: ['#211005', '#9e480b', '#f8a519', '#ffebaa', '#0e0602'],
+    escape: [304, 49],
+  },
+  {
+    pattern: [[0.055, 0.055, 0.055], [0.31, 0.31, 0.31], [0.71, 0.71, 0.71], [1.00, 1.00, 1.00]],
+    highlight: [1, 1, 1],
+    geometry: ['#151515', '#777777', '#bcbcbc', '#ffffff', '#080808'],
+    escape: [0, 0, 0],
+  },
 ];
-const highlight = [0.92, 0.95, 1.0];
+
 const tileSamples = 256;
 const octaveCount = 11;
 
@@ -291,7 +326,7 @@ function createCanvasRenderer(canvas) {
         active.push(layer);
       }
 
-      const [dark, a, b, c] = palettes[palette];
+      const { pattern: [dark, a, b, c], highlight = patternHighlight } = palettes[palette];
       let pixel = 0;
       for (let y = 0; y < image.height; y++) {
         for (let x = 0; x < image.width; x++, pixel++) {
@@ -431,20 +466,22 @@ function createDeepSampler(view, scale, width, height, iterations) {
 }
 
 async function renderMandelbrot({ view, scale, palette, width, height }, isCurrent) {
+  const [hue, hueRange, saturation = 0.72] = palette;
   const pixels = new Uint32Array(width * height);
   const colors = new Uint32Array(768);
   // ImageData expects RGBA bytes, irrespective of the platform's byte order.
   const bytes = new Uint8Array(colors.buffer);
   for (let index = 0; index < colors.length; index++) {
-    const angle = palette[0] + palette[1] * index / colors.length;
+    const angle = hue + hueRange * index / colors.length;
     const light = 0.19 + 0.68 * (0.5 - 0.5 * Math.cos(2 * Math.PI * index / colors.length));
-    const amplitude = 0.72 * Math.min(light, 1 - light);
+    const amplitude = saturation * Math.min(light, 1 - light);
     for (let channel = 0; channel < 3; channel++) {
       bytes[4 * index + channel] = Math.round(255 * (light + amplitude * Math.cos((angle + 120 * channel) * Math.PI / 180)));
     }
     bytes[4 * index + 3] = 255;
   }
-  const interior = new Uint32Array(new Uint8Array([8, 10, 23, 255]).buffer)[0];
+  const interiorColor = saturation === 0 ? [10, 10, 10, 255] : [8, 10, 23, 255];
+  const interior = new Uint32Array(new Uint8Array(interiorColor).buffer)[0];
   const level = Number(view.level);
   const deep = view.level >= deepMandelbrotLevel;
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
@@ -604,12 +641,6 @@ const diagrams = {
   mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
 };
 
-const colors = [
-  ['#090b1a', '#7655f4', '#ee6abb', '#a5fbf1', [260, 40]],
-  ['#180b18', '#9b366a', '#ff7959', '#ffdda0', [322, 410]],
-  ['#071324', '#2364e8', '#2dddd0', '#d0ffad', [220, 166]],
-];
-
 function worldSpan(name, aspect) {
   return diagrams[name].span * Math.max(1, (name === 'mandelbrot' ? 0.92 : 0.80) / aspect);
 }
@@ -725,7 +756,7 @@ function createClassicRenderer(canvas, onError) {
       mandelbrot?.dispose();
     },
     draw(name, view, paletteIndex, preview = false) {
-      const palette = colors[paletteIndex];
+      const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (name === 'mandelbrot') {
         if (!mandelbrot) {
@@ -738,7 +769,7 @@ function createClassicRenderer(canvas, onError) {
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
-        mandelbrot.draw({ view, scale, palette: palette[4], width, height, preview });
+        mandelbrot.draw({ view, scale, palette: escape, width, height, preview });
         return;
       }
       const { width, height } = canvas;
@@ -747,10 +778,12 @@ function createClassicRenderer(canvas, onError) {
       const project = (x, y) => [width / 2 + x * factor, height / 2 - y * factor * yScale];
       const projectFixed = (x, y) => project(fromViewFixed(x), fromViewFixed(y));
       const gradient = context.createLinearGradient(0, height, width, 0);
-      palette.slice(1, 4).forEach((color, index) => gradient.addColorStop(index / 2, color));
+      gradient.addColorStop(0, low);
+      gradient.addColorStop(0.5, mid);
+      gradient.addColorStop(1, high);
       const backdrop = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.68);
-      backdrop.addColorStop(0, palette[0]);
-      backdrop.addColorStop(1, '#050710');
+      backdrop.addColorStop(0, background);
+      backdrop.addColorStop(1, edge);
       context.fillStyle = backdrop;
       context.fillRect(0, 0, width, height);
       context.fillStyle = gradient;
@@ -820,7 +853,7 @@ function createClassicRenderer(canvas, onError) {
         });
         context.lineCap = 'round';
         context.lineWidth = 2.4;
-        context.shadowColor = palette[2];
+        context.shadowColor = mid;
         context.shadowBlur = 14;
         context.stroke();
         context.shadowBlur = 0;
@@ -846,7 +879,8 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uAspect;
   uniform float uPhase;
   uniform vec2 uOffsets[11];
-  uniform int uPalette;
+  uniform vec3 uColors[4];
+  uniform vec3 uHighlight;
   uniform int uPattern;
 
   // Match these folded tiles to the Canvas 2D sampler.
@@ -884,23 +918,8 @@ const fragmentShader = /* glsl */ `
   }
 
   vec3 paint(float hue, float light) {
-    vec3 dark = vec3(0.065, 0.045, 0.18);
-    vec3 a = vec3(0.39, 0.20, 0.93);
-    vec3 b = vec3(0.97, 0.30, 0.66);
-    vec3 c = vec3(0.30, 0.93, 0.94);
-    if (uPalette == 1) {
-      dark = vec3(0.15, 0.045, 0.14);
-      a = vec3(0.65, 0.17, 0.52);
-      b = vec3(1.00, 0.31, 0.30);
-      c = vec3(1.00, 0.79, 0.37);
-    } else if (uPalette == 2) {
-      dark = vec3(0.025, 0.085, 0.20);
-      a = vec3(0.17, 0.34, 0.94);
-      b = vec3(0.12, 0.82, 0.77);
-      c = vec3(0.76, 1.00, 0.60);
-    }
-    vec3 color = mix(mix(a, b, smoothstep(0.12, 0.55, hue)), c, smoothstep(0.53, 0.9, hue));
-    return mix(dark, color, smoothstep(0.04, 0.69, light));
+    vec3 color = mix(mix(uColors[1], uColors[2], smoothstep(0.12, 0.55, hue)), uColors[3], smoothstep(0.53, 0.9, hue));
+    return mix(uColors[0], color, smoothstep(0.04, 0.69, light));
   }
 
   void main() {
@@ -922,7 +941,7 @@ const fragmentShader = /* glsl */ `
     float hue = 0.5 + 0.5 * sin(20.0 * field.y + 8.0 * field.x);
     vec3 color = paint(hue, 1.45 * field.x + 0.05);
     float highlights = smoothstep(0.22, 0.53, field.x);
-    color = mix(color, vec3(0.92, 0.95, 1.0), 0.55 * highlights);
+    color = mix(color, uHighlight, 0.55 * highlights);
     color *= 1.02 - 0.32 * smoothstep(0.16, 0.70, length(vUv - 0.5));
     gl_FragColor = vec4(color, 1.0);
   }
@@ -939,7 +958,8 @@ async function createWebGLRenderer(canvas) {
     uAspect: { value: new three.Vector2(1, 1) },
     uPhase: { value: 0 },
     uOffsets: { value: Array.from({ length: 11 }, () => new three.Vector2()) },
-    uPalette: { value: 0 },
+    uColors: { value: palettes[0].pattern.map((color) => new three.Vector3(...color)) },
+    uHighlight: { value: new three.Vector3(...patternHighlight) },
     uPattern: { value: 0 },
   };
   const material = new three.ShaderMaterial({
@@ -970,6 +990,7 @@ async function createWebGLRenderer(canvas) {
     throw error;
   }
 
+  let appliedPalette = 0;
   return {
     resize(width, height) {
       const ratio = Math.min(window.devicePixelRatio || 1, 1.8, Math.sqrt(1400000 / (width * height)));
@@ -979,7 +1000,12 @@ async function createWebGLRenderer(canvas) {
     draw(aspect, phase, offsets, palette, pattern) {
       uniforms.uAspect.value.set(aspect, 1);
       uniforms.uPhase.value = phase;
-      uniforms.uPalette.value = palette;
+      if (palette !== appliedPalette) {
+        const { pattern: colors, highlight = patternHighlight } = palettes[palette];
+        uniforms.uColors.value.forEach((color, index) => color.fromArray(colors[index]));
+        uniforms.uHighlight.value.fromArray(highlight);
+        appliedPalette = palette;
+      }
       uniforms.uPattern.value = pattern;
       for (let i = 0; i < offsets.length; i++) uniforms.uOffsets.value[i].set(offsets[i].x, offsets[i].y);
       renderer.render(scene, camera);

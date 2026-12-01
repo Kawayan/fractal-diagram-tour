@@ -1,5 +1,6 @@
 import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
+import { palettes } from './palettes.js';
 
 export const diagrams = {
   bloom: { pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
@@ -11,12 +12,6 @@ export const diagrams = {
   carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n] },
   mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
 };
-
-const colors = [
-  ['#090b1a', '#7655f4', '#ee6abb', '#a5fbf1', [260, 40]],
-  ['#180b18', '#9b366a', '#ff7959', '#ffdda0', [322, 410]],
-  ['#071324', '#2364e8', '#2dddd0', '#d0ffad', [220, 166]],
-];
 
 export function worldSpan(name, aspect) {
   return diagrams[name].span * Math.max(1, (name === 'mandelbrot' ? 0.92 : 0.80) / aspect);
@@ -133,7 +128,7 @@ export function createClassicRenderer(canvas, onError) {
       mandelbrot?.dispose();
     },
     draw(name, view, paletteIndex, preview = false) {
-      const palette = colors[paletteIndex];
+      const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (name === 'mandelbrot') {
         if (!mandelbrot) {
@@ -146,7 +141,7 @@ export function createClassicRenderer(canvas, onError) {
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
-        mandelbrot.draw({ view, scale, palette: palette[4], width, height, preview });
+        mandelbrot.draw({ view, scale, palette: escape, width, height, preview });
         return;
       }
       const { width, height } = canvas;
@@ -155,10 +150,12 @@ export function createClassicRenderer(canvas, onError) {
       const project = (x, y) => [width / 2 + x * factor, height / 2 - y * factor * yScale];
       const projectFixed = (x, y) => project(fromViewFixed(x), fromViewFixed(y));
       const gradient = context.createLinearGradient(0, height, width, 0);
-      palette.slice(1, 4).forEach((color, index) => gradient.addColorStop(index / 2, color));
+      gradient.addColorStop(0, low);
+      gradient.addColorStop(0.5, mid);
+      gradient.addColorStop(1, high);
       const backdrop = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.68);
-      backdrop.addColorStop(0, palette[0]);
-      backdrop.addColorStop(1, '#050710');
+      backdrop.addColorStop(0, background);
+      backdrop.addColorStop(1, edge);
       context.fillStyle = backdrop;
       context.fillRect(0, 0, width, height);
       context.fillStyle = gradient;
@@ -228,7 +225,7 @@ export function createClassicRenderer(canvas, onError) {
         });
         context.lineCap = 'round';
         context.lineWidth = 2.4;
-        context.shadowColor = palette[2];
+        context.shadowColor = mid;
         context.shadowBlur = 14;
         context.stroke();
         context.shadowBlur = 0;

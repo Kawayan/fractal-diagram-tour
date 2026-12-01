@@ -1,6 +1,7 @@
 import { createCanvasRenderer } from './canvas-renderer.js';
 import { createClassicRenderer, diagrams, worldSpan } from './classic-renderer.js';
 import { fromViewFixed, toViewFixed } from './classic-view.js';
+import { palettes, patternHighlight } from './palettes.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -17,7 +18,8 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uAspect;
   uniform float uPhase;
   uniform vec2 uOffsets[11];
-  uniform int uPalette;
+  uniform vec3 uColors[4];
+  uniform vec3 uHighlight;
   uniform int uPattern;
 
   // Match these folded tiles to the Canvas 2D sampler.
@@ -55,23 +57,8 @@ const fragmentShader = /* glsl */ `
   }
 
   vec3 paint(float hue, float light) {
-    vec3 dark = vec3(0.065, 0.045, 0.18);
-    vec3 a = vec3(0.39, 0.20, 0.93);
-    vec3 b = vec3(0.97, 0.30, 0.66);
-    vec3 c = vec3(0.30, 0.93, 0.94);
-    if (uPalette == 1) {
-      dark = vec3(0.15, 0.045, 0.14);
-      a = vec3(0.65, 0.17, 0.52);
-      b = vec3(1.00, 0.31, 0.30);
-      c = vec3(1.00, 0.79, 0.37);
-    } else if (uPalette == 2) {
-      dark = vec3(0.025, 0.085, 0.20);
-      a = vec3(0.17, 0.34, 0.94);
-      b = vec3(0.12, 0.82, 0.77);
-      c = vec3(0.76, 1.00, 0.60);
-    }
-    vec3 color = mix(mix(a, b, smoothstep(0.12, 0.55, hue)), c, smoothstep(0.53, 0.9, hue));
-    return mix(dark, color, smoothstep(0.04, 0.69, light));
+    vec3 color = mix(mix(uColors[1], uColors[2], smoothstep(0.12, 0.55, hue)), uColors[3], smoothstep(0.53, 0.9, hue));
+    return mix(uColors[0], color, smoothstep(0.04, 0.69, light));
   }
 
   void main() {
@@ -93,7 +80,7 @@ const fragmentShader = /* glsl */ `
     float hue = 0.5 + 0.5 * sin(20.0 * field.y + 8.0 * field.x);
     vec3 color = paint(hue, 1.45 * field.x + 0.05);
     float highlights = smoothstep(0.22, 0.53, field.x);
-    color = mix(color, vec3(0.92, 0.95, 1.0), 0.55 * highlights);
+    color = mix(color, uHighlight, 0.55 * highlights);
     color *= 1.02 - 0.32 * smoothstep(0.16, 0.70, length(vUv - 0.5));
     gl_FragColor = vec4(color, 1.0);
   }
@@ -110,7 +97,8 @@ async function createWebGLRenderer(canvas) {
     uAspect: { value: new three.Vector2(1, 1) },
     uPhase: { value: 0 },
     uOffsets: { value: Array.from({ length: 11 }, () => new three.Vector2()) },
-    uPalette: { value: 0 },
+    uColors: { value: palettes[0].pattern.map((color) => new three.Vector3(...color)) },
+    uHighlight: { value: new three.Vector3(...patternHighlight) },
     uPattern: { value: 0 },
   };
   const material = new three.ShaderMaterial({
@@ -141,6 +129,7 @@ async function createWebGLRenderer(canvas) {
     throw error;
   }
 
+  let appliedPalette = 0;
   return {
     resize(width, height) {
       const ratio = Math.min(window.devicePixelRatio || 1, 1.8, Math.sqrt(1400000 / (width * height)));
@@ -150,7 +139,12 @@ async function createWebGLRenderer(canvas) {
     draw(aspect, phase, offsets, palette, pattern) {
       uniforms.uAspect.value.set(aspect, 1);
       uniforms.uPhase.value = phase;
-      uniforms.uPalette.value = palette;
+      if (palette !== appliedPalette) {
+        const { pattern: colors, highlight = patternHighlight } = palettes[palette];
+        uniforms.uColors.value.forEach((color, index) => color.fromArray(colors[index]));
+        uniforms.uHighlight.value.fromArray(highlight);
+        appliedPalette = palette;
+      }
       uniforms.uPattern.value = pattern;
       for (let i = 0; i < offsets.length; i++) uniforms.uOffsets.value[i].set(offsets[i].x, offsets[i].y);
       renderer.render(scene, camera);
