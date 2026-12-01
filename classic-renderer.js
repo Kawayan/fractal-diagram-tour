@@ -10,7 +10,10 @@ export const diagrams = {
   koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n] },
   triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n] },
   carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n] },
-  mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
+  mandelbrot: { raster: true, label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
+  julia: { raster: true, label: 'ジュリア集合', english: 'Julia Set', detail: '複素数 c を固定し、点ごとに異なる初期値から z² + c を繰り返します。', span: 3.5, yScale: 1, focus: [viewUnit, 0n] },
+  ship: { raster: true, maxLevel: 39n, label: 'バーニングシップ', english: 'Burning Ship', detail: '複素数の実部と虚部に絶対値を使うと、船影のような輪郭が現れます。', span: 3.45, yScale: 1, focus: [toViewFixed(-1.755), toViewFixed(0.028)] },
+  newton: { raster: true, maxLevel: 39n, label: 'ニュートン・フラクタル', english: 'Newton Fractal', detail: 'z³ = 1 の3つの根のうち、どれに収束するかを色で示します。暗い部分は反復上限内に収束しなかった点です。', span: 3.5, yScale: 1, focus: [0n, 0n] },
 };
 
 export function worldSpan(name, aspect) {
@@ -130,21 +133,22 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     dispose() {
       mandelbrot?.dispose();
     },
-    draw(name, view, paletteIndex, preview = false, dragging = false) {
+    draw(name, view, paletteIndex, preview = false, dragging = false, options) {
       const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
-      if (name === 'mandelbrot') {
+      if (diagrams[name].raster) {
         if (!mandelbrot) {
           buffer = document.createElement('canvas');
           bufferContext = buffer.getContext('2d', { alpha: false });
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const pixelBudget = mandelbrotPixelBudget(view.level, preview, dragging);
+        const pixelBudget = name === 'mandelbrot' ? mandelbrotPixelBudget(view.level, preview, dragging)
+          : Math.min(mandelbrotPixelBudget(view.level, preview, dragging), preview ? 28000 : 280000);
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
-        mandelbrot.draw({ view, scale, palette: escape, width, height, preview });
+        mandelbrot.draw({ name, options, view, scale, palette: escape, width, height, preview });
         return;
       }
       const { width, height } = canvas;

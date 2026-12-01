@@ -179,6 +179,9 @@ const highlights = {
   triangle: [['中央の空洞', 0, 0, 2], ['空洞が重なる角', 1 / 8, 1 / 4, 5]],
   carpet: [['中央の窓', 0, 0, 1.5], ['窓の角', 1 / 6, 1 / 6, 5]],
   mandelbrot: [['渦の入口', -0.74331, 0.13118, 10.5], ['タツノオトシゴの谷', -0.75, 0.1, 6]],
+  julia: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
+  ship: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
+  newton: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
 };
 
 const smooth = (value) => value * value * (3 - 2 * value);
@@ -316,9 +319,16 @@ async function start() {
   let palette = 0;
   let diagram = 'bloom';
   const isPattern = () => diagrams[diagram].pattern !== undefined;
+  const isRaster = () => Boolean(diagrams[diagram].raster);
   let classicRenderer;
   let classicView;
-  let mandelbrotFrameReady = false;
+  let rasterFrameReady = false;
+  const juliaPresets = [[-1, 0], [-0.12256117, 0.74486177], [-0.8, 0.156]].map(([x, y]) => ({
+    x: toViewFixed(x), y: toViewFixed(y), level: 0n,
+  }));
+  let diagramOptions;
+  let mandelbrotReturn;
+  let pickingJulia = false;
   let previewTimer = 0;
   let dragPreview = false;
   let autoFocus;
@@ -331,7 +341,7 @@ async function start() {
     () => ({ width, height }),
     () => {
       if (isPattern()) drawPattern();
-      else if (diagram !== 'mandelbrot' || mandelbrotFrameReady) recording.capture(classicCanvas);
+      else if (!isRaster() || rasterFrameReady) recording.capture(classicCanvas);
       requestDraw();
     },
   );
@@ -346,7 +356,8 @@ async function start() {
   }
 
   function initialClassicView(name) {
-    return { x: name === 'mandelbrot' ? toViewFixed(-0.58) : 0n, y: 0n, level: 0n, phase: 0 };
+    const center = name === 'mandelbrot' ? -0.58 : name === 'ship' ? -0.55 : 0;
+    return { x: toViewFixed(center), y: 0n, level: 0n, phase: 0 };
   }
 
   function drawPattern() {
@@ -396,8 +407,8 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette,
-        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview);
-      if (diagram !== 'mandelbrot') recording.capture(classicCanvas);
+        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview, diagramOptions);
+      if (!isRaster()) recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
     const zoomPhase = isPattern() ? phase : classicView.phase;
@@ -419,7 +430,7 @@ async function start() {
     if (!force && width === nextWidth && height === nextHeight) return;
     if (width !== nextWidth || height !== nextHeight) {
       clearPointers();
-      mandelbrotFrameReady = false;
+      rasterFrameReady = false;
     }
     width = nextWidth;
     height = nextHeight;
@@ -440,7 +451,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if (diagram !== 'mandelbrot' || automatic) return;
+    if (!isRaster() || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -454,6 +465,62 @@ async function start() {
   function screenPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     return [(clientX - rect.left - width / 2) / height, (rect.top + height / 2 - clientY) / height];
+  }
+
+  const juliaSource = document.querySelector('#julia-source');
+  const juliaPick = juliaSource.querySelector('button');
+  const juliaHint = document.querySelector('#julia-pick-hint');
+  const juliaOptions = document.querySelector('#julia-options');
+  const juliaPreset = document.querySelector('#julia-preset');
+  const juliaBack = juliaOptions.querySelector('button');
+
+  function setJuliaPicking(value) {
+    pickingJulia = value;
+    canvas.classList.toggle('picking', value);
+    juliaPick.setAttribute('aria-pressed', String(value));
+    juliaHint.textContent = value ? '画面上の点を押してください。Enterで画面の中心を選べます。' : '';
+  }
+
+  async function openJulia([screenX, screenY]) {
+    const camera = { ...classicView };
+    const scale = worldSpan(diagram, width / height) * 2 ** -camera.phase;
+    mandelbrotReturn = { camera, palette };
+    const options = { x: camera.x + toViewFixed(screenX * scale), y: camera.y + toViewFixed(screenY * scale), level: camera.level };
+    await selectDiagram('julia', { camera: initialClassicView('julia'), palette, options });
+    juliaPreset.focus();
+  }
+
+  juliaPick.onclick = () => {
+    if (pickingJulia) {
+      setJuliaPicking(false);
+      return;
+    }
+    takeControl();
+    clearPointers();
+    setJuliaPicking(true);
+    canvas.focus();
+  };
+  juliaPreset.onchange = () => {
+    diagramOptions = juliaPresets[Number(juliaPreset.value)];
+    rasterFrameReady = false;
+    reset();
+    updateJuliaControls();
+  };
+  juliaBack.onclick = async () => {
+    const previous = mandelbrotReturn;
+    await selectDiagram('mandelbrot', previous);
+    juliaPick.focus();
+  };
+
+  function updateJuliaControls() {
+    juliaSource.hidden = diagram !== 'mandelbrot';
+    juliaOptions.hidden = diagram !== 'julia';
+    juliaBack.hidden = !mandelbrotReturn;
+    if (diagram !== 'julia') return;
+    const index = juliaPresets.findIndex(({ x, y, level }) =>
+      x === diagramOptions.x && y === diagramOptions.y && level === diagramOptions.level);
+    juliaPreset.querySelector('[value="custom"]').hidden = index !== -1;
+    juliaPreset.value = index === -1 ? 'custom' : String(index);
   }
 
   function moveBy(screenX, screenY, dragging = false) {
@@ -480,9 +547,11 @@ async function start() {
   function zoomAt(delta, screenX, screenY) {
     if (!isPattern()) {
       const view = classicView;
-      const next = view.level < 0n
+      let next = view.level < 0n
         ? Math.max(Number(-4n - view.level), view.phase + delta)
         : view.phase + delta;
+      const maxLevel = diagrams[diagram].maxLevel;
+      if (maxLevel !== undefined) next = Math.min(Number(maxLevel - view.level), next);
       const whole = Math.floor(next);
       const step = BigInt(whole);
       const nextLevel = view.level + step;
@@ -633,10 +702,14 @@ async function start() {
 
   stage.addEventListener('pointerdown', (event) => {
     if (event.target !== canvas || event.button !== 0 || pointers.size >= 2 || unavailable) return;
+    if (pickingJulia) return;
     takeControl();
     pointers.set(event.pointerId, event);
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('dragging');
+  });
+  stage.addEventListener('click', (event) => {
+    if (pickingJulia && event.target === canvas && !unavailable) openJulia(screenPoint(event.clientX, event.clientY));
   });
   stage.addEventListener('pointermove', (event) => {
     if (!pointers.has(event.pointerId)) return;
@@ -658,6 +731,15 @@ async function start() {
 
   stage.addEventListener('keydown', (event) => {
     if (event.target !== canvas || unavailable) return;
+    if (pickingJulia && (event.key === 'Enter' || event.key === 'Escape')) {
+      event.preventDefault();
+      if (event.key === 'Enter') openJulia([0, 0]);
+      else {
+        setJuliaPicking(false);
+        juliaPick.focus();
+      }
+      return;
+    }
     const direction = { ArrowLeft: [-0.09, 0], ArrowRight: [0.09, 0], ArrowUp: [0, 0.09], ArrowDown: [0, -0.09] }[event.key];
     if (Array.isArray(direction)) {
       takeControl();
@@ -689,7 +771,10 @@ async function start() {
   };
   async function selectDiagram(name, shared) {
     setControlsEnabled(false);
+    setJuliaPicking(false);
+    if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
+    diagramOptions = name === 'julia' ? shared?.options ?? juliaPresets[0] : undefined;
     classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
@@ -697,12 +782,13 @@ async function start() {
     document.querySelector('#diagram-detail').textContent = detail;
     for (const button of diagramButtons) button.setAttribute('aria-pressed', String(button.dataset.diagram === diagram));
     reset();
-    mandelbrotFrameReady = false;
+    rasterFrameReady = false;
     if (shared) {
       setPalette(shared.palette);
       if (isPattern()) ({ x, y, level, phase } = shared.camera);
       else classicView = shared.camera;
     }
+    updateJuliaControls();
     updateTourControls();
     await prepareView();
     if (!unavailable && !reducedMotion?.matches) {
@@ -749,7 +835,7 @@ async function start() {
         thumbnailRenderer.resize(width, height);
         updateOffsets(initialX, initialY);
         thumbnailRenderer.draw(width / height, 0, offsets, 0, pattern);
-      } else if (name === 'mandelbrot') {
+      } else if (diagrams[name].raster) {
         thumbnail.width = width;
         thumbnail.height = height;
         const thumbnailRenderer = createMandelbrotRenderer((_, image) => {
@@ -757,9 +843,10 @@ async function start() {
           thumbnailRenderer.dispose();
         }, (error) => {
           thumbnailRenderer.dispose();
-          console.warn('Mandelbrot thumbnail could not be drawn.', error);
+          console.warn('Fractal thumbnail could not be drawn.', error);
         });
-        thumbnailRenderer.draw({ view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+        thumbnailRenderer.draw({ name, options: name === 'julia' ? juliaPresets[0] : undefined,
+          view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
       } else {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         thumbnailRenderer.resize(width, height);
@@ -792,7 +879,7 @@ async function start() {
     const url = location.protocol === 'file:'
       ? new URL('https://kawayan.github.io/fractal-diagram-tour/')
       : new URL(location.href);
-    url.hash = encodeSharedView(diagram, palette, isPattern() ? { x, y, level, phase } : classicView);
+    url.hash = encodeSharedView(diagram, palette, isPattern() ? { x, y, level, phase } : classicView, diagramOptions);
     if (!decodeSharedView(url.hash, diagrams, palettes.length)) {
       shareStatus.textContent = 'この倍率の構図は共有リンクにできません。';
       return;
@@ -815,7 +902,7 @@ async function start() {
     }
   };
   document.querySelector('[data-action="png"]').onclick = () => {
-    if (diagram === 'mandelbrot' && !mandelbrotFrameReady) {
+    if (isRaster() && !rasterFrameReady) {
       shareStatus.textContent = '描画が表示されたらPNGを保存できます。';
       return;
     }
@@ -838,6 +925,7 @@ async function start() {
 
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
+    juliaPreset.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
     recording.setReady(enabled);
   }
@@ -900,8 +988,8 @@ async function start() {
       }
       if (!isPattern() && !classicRenderer) {
         classicRenderer = createClassicRenderer(classicCanvas, showFailure, () => {
-          if (diagram !== 'mandelbrot') return;
-          mandelbrotFrameReady = true;
+          if (!isRaster()) return;
+          rasterFrameReady = true;
           recording.capture(classicCanvas);
         });
         classicCanvas.addEventListener('contextlost', (event) => {

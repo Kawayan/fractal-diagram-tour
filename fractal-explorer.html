@@ -26,6 +26,7 @@
     .explorer-fullscreen :is(header, .exploration-panel, .panel-toggle) { visibility: hidden; }
     canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
     canvas.dragging { cursor: grabbing; }
+    canvas.picking { cursor: crosshair; }
     canvas:focus-visible { outline-offset: -4px; }
     .classic-view { position: absolute; inset: 0; pointer-events: none; }
     .stage::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 40px #05061055; pointer-events: none; }
@@ -129,6 +130,20 @@
             <button type="button" data-highlight disabled>光の分岐</button>
             <button type="button" data-highlight disabled>色の波</button>
             <button type="button" data-action="tour" hidden disabled>一時停止</button>
+          </div>
+          <div id="julia-source" class="group" hidden>
+            <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
+            <span id="julia-pick-hint" role="status"></span>
+          </div>
+          <div id="julia-options" class="group" hidden>
+            <label for="julia-preset">ジュリア集合の形</label>
+            <select id="julia-preset" disabled>
+              <option value="0">バシリカ</option>
+              <option value="1">ウサギ</option>
+              <option value="2">枝の迷路</option>
+              <option value="custom" disabled>共有・選択した点</option>
+            </select>
+            <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
           </div>
         </div>
         <div class="controls">
@@ -454,12 +469,21 @@ function smoothEscape(iteration, magnitude) {
   return iteration + 1 - Math.log2(Math.log2(magnitude) / 2);
 }
 
-function createDeepSampler(view, scale, width, height, iterations) {
+function fixedParameter({ x, y, level }, precision) {
+  const shift = precision - level;
+  return [(x << shift) / viewUnit, (y << shift) / viewUnit];
+}
+
+function createDeepSampler(view, scale, width, height, iterations, julia) {
   const guardBits = 64n;
   const precision = view.level + guardBits;
   const one = 1n << precision;
   const bulbRadius = 1n << (2n * precision - 4n);
-  const escapeRadius = 16n << (2n * precision);
+  const [parameterX, parameterY] = julia ? fixedParameter(julia, precision) : [0n, 0n];
+  const absolute = (value) => value < 0n ? -value : value;
+  const parameterBound = absolute(parameterX) + absolute(parameterY);
+  const radius = julia && parameterBound > 3n * one ? parameterBound + one : 4n * one;
+  const escapeRadius = radius * radius;
   const centerX = (view.x << guardBits) / viewUnit;
   const centerY = (view.y << guardBits) / viewUnit;
   const step = BigInt(Math.round(scale * 2 ** Number(guardBits) / height));
@@ -478,10 +502,12 @@ function createDeepSampler(view, scale, width, height, iterations) {
     return q * (q + offset * one) <= (cy2 << (2n * precision - 2n));
   }
 
-  function exactEscape(cx, cy) {
-    if (isKnownInterior(cx, cy)) return null;
-    let x = 0n;
-    let y = 0n;
+  function exactEscape(px, py) {
+    if (!julia && isKnownInterior(px, py)) return null;
+    const cx = julia ? parameterX : px;
+    const cy = julia ? parameterY : py;
+    let x = julia ? px : 0n;
+    let y = julia ? py : 0n;
     for (let i = 0; i < iterations; i++) {
       const xx = x * x;
       const yy = y * y;
@@ -495,14 +521,14 @@ function createDeepSampler(view, scale, width, height, iterations) {
     return null;
   }
 
-  if (view.level >= perturbationLimit || isKnownInterior(centerX, centerY)) {
+  if (view.level >= perturbationLimit || (!julia && isKnownInterior(centerX, centerY))) {
     return (column, row, dx = 0, dy = 0) => exactEscape(left + pixelOffset(column, dx), top - pixelOffset(row, dy));
   }
 
   // Nearby pixels follow the high-precision reference orbit in doubles.
   // Around the exact landmark c = i, the reference stays bounded.
   const reach = step * BigInt(Math.max(width, height));
-  const nearLandmark = centerX >= -reach && centerX <= reach && centerY >= one - reach && centerY <= one + reach;
+  const nearLandmark = !julia && centerX >= -reach && centerX <= reach && centerY >= one - reach && centerY <= one + reach;
   const refX = nearLandmark ? 0n : centerX;
   const refY = nearLandmark ? one : centerY;
   const floatScale = 2 ** Number(precision);
@@ -510,8 +536,11 @@ function createDeepSampler(view, scale, width, height, iterations) {
   const orbitY = new Float64Array(iterations);
   const orbitMagnitude = new Float64Array(iterations);
   let orbitLength = 0;
-  let x = 0n;
-  let y = 0n;
+  let x = julia ? refX : 0n;
+  let y = julia ? refY : 0n;
+  const cx = julia ? parameterX : refX;
+  const cy = julia ? parameterY : refY;
+  const bailout = Number(escapeRadius >> (2n * precision - 32n)) / 2 ** 32;
   for (let i = 0; i < iterations; i++) {
     const rx = Number(x) / floatScale;
     const ry = Number(y) / floatScale;
@@ -522,8 +551,8 @@ function createDeepSampler(view, scale, width, height, iterations) {
     const xx = x * x;
     const yy = y * y;
     if (xx + yy > escapeRadius) break;
-    y = (x * y >> (precision - 1n)) + refY;
-    x = ((xx - yy) >> precision) + refX;
+    y = (x * y >> (precision - 1n)) + cy;
+    x = ((xx - yy) >> precision) + cx;
   }
 
   // Only problematic pixels need BigInt coordinates. Compute perturbation
@@ -533,17 +562,19 @@ function createDeepSampler(view, scale, width, height, iterations) {
   const deltaStep = Number(step) / floatScale;
   const deltaQuarter = Number(quarterStep) / floatScale;
   return (column, row, sampleX = 0, sampleY = 0) => {
-    const dcX = deltaLeft + column * deltaStep + sampleX * deltaQuarter;
-    const dcY = deltaTop - row * deltaStep - sampleY * deltaQuarter;
-    let dx = 0;
-    let dy = 0;
+    const offsetX = deltaLeft + column * deltaStep + sampleX * deltaQuarter;
+    const offsetY = deltaTop - row * deltaStep - sampleY * deltaQuarter;
+    const dcX = julia ? 0 : offsetX;
+    const dcY = julia ? 0 : offsetY;
+    let dx = julia ? offsetX : 0;
+    let dy = julia ? offsetY : 0;
     for (let i = 0; i < orbitLength; i++) {
       const rx = orbitX[i];
       const ry = orbitY[i];
       const px = rx + dx;
       const py = ry + dy;
       const magnitude = px * px + py * py;
-      if (magnitude > 16) return smoothEscape(i, magnitude);
+      if (magnitude > bailout) return smoothEscape(i, magnitude);
       // Cancellation near a critical point can invalidate a perturbation.
       if (magnitude < 1e-8 * orbitMagnitude[i]) {
         return exactEscape(left + pixelOffset(column, sampleX), top - pixelOffset(row, sampleY));
@@ -631,6 +662,69 @@ function createShallowSampler(view, scale, width, height, iterations) {
   };
 }
 
+function createJuliaSampler(view, scale, width, height, iterations, parameter) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  const [cx, cy] = fixedParameter(parameter, 64n).map((value) => Number(value) / 2 ** 64);
+  const bailout = Math.max(4, Math.hypot(cx, cy) + 1) ** 2;
+  return (column, row, dx = 0, dy = 0) => {
+    let x = left + (column + dx / 4) * step;
+    let y = top - (row + dy / 4) * step;
+    for (let i = 0; i < iterations; i++) {
+      const xx = x * x;
+      const yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude > bailout) return smoothEscape(i, magnitude);
+      y = 2 * x * y + cy;
+      x = xx - yy + cx;
+    }
+    return null;
+  };
+}
+
+function createShipSampler(view, scale, width, height, iterations) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  return (column, row, dx = 0, dy = 0) => {
+    const cx = left + (column + dx / 4) * step;
+    const cy = top - (row + dy / 4) * step;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < iterations; i++) {
+      const xx = x * x;
+      const yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude > 16) return smoothEscape(i, magnitude);
+      // Reflect the imaginary axis so the usual ship silhouette points upwards.
+      y = cy - 2 * Math.abs(x * y);
+      x = xx - yy + cx;
+    }
+    return null;
+  };
+}
+
+function createNewtonSampler(view, scale, width, height, iterations) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  const limit = Math.min(iterations, 120);
+  const rootY = Math.sqrt(3) / 2;
+  return (column, row, dx = 0, dy = 0) => {
+    let x = left + (column + dx / 4) * step;
+    let y = top - (row + dy / 4) * step;
+    for (let i = 0; i < limit; i++) {
+      const root = x > 0 ? 0 : y > 0 ? 1 : 2;
+      const offsetX = x - (root === 0 ? 1 : -0.5);
+      const offsetY = y - (root === 0 ? 0 : root === 1 ? rootY : -rootY);
+      if (offsetX * offsetX + offsetY * offsetY < 1e-12) return root + 0.85 / (1 + i * 0.08);
+      const xx = x * x;
+      const yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude === 0 || !Number.isFinite(magnitude)) return null;
+      const denominator = 3 * magnitude * magnitude;
+      y = 2 * y / 3 - 2 * x * y / denominator;
+      x = 2 * x / 3 + (xx - yy) / denominator;
+    }
+    return null;
+  };
+}
+
 async function renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent) {
   const { left, top, step } = shallowViewport(view, scale, width, height);
   const frame = kernel.mandelbrot_frame(
@@ -657,12 +751,14 @@ async function renderMandelbrotWasm(kernel, { view, scale, palette, width, heigh
   }
 }
 
-async function renderMandelbrot({ view, scale, palette, width, height, preview }, isCurrent, kernel = mandelbrotWasm) {
-  const deep = view.level >= deepMandelbrotLevel;
+async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview }, isCurrent, kernel = mandelbrotWasm) {
+  const quadratic = name === 'mandelbrot' || name === 'julia';
+  const deep = quadratic && view.level >= deepMandelbrotLevel;
   const level = Number(view.level);
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
   const colors = makeMandelbrotColors(palette);
-  if (!deep && kernel) {
+  const julia = name === 'julia' ? options : undefined;
+  if (name === 'mandelbrot' && !deep && kernel) {
     try {
       return await renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent);
     } catch {
@@ -671,7 +767,12 @@ async function renderMandelbrot({ view, scale, palette, width, height, preview }
     }
   }
   const pixels = new Uint32Array(width * height);
-  const sample = deep ? createDeepSampler(view, scale, width, height, iterations) : createShallowSampler(view, scale, width, height, iterations);
+  let sample;
+  if (deep) sample = createDeepSampler(view, scale, width, height, iterations, julia);
+  else if (julia) sample = createJuliaSampler(view, scale, width, height, iterations, julia);
+  else if (name === 'ship') sample = createShipSampler(view, scale, width, height, iterations);
+  else if (name === 'newton') sample = createNewtonSampler(view, scale, width, height, iterations);
+  else sample = createShallowSampler(view, scale, width, height, iterations);
   const bands = colors.length - 1;
   const frequency = palette.frequency ?? 0.28;
   const offset = palette.offset ?? 0;
@@ -681,11 +782,16 @@ async function renderMandelbrot({ view, scale, palette, width, height, preview }
   const detail = Math.max(0, Math.min(1, (level - Number(deepMandelbrotLevel)) / 24)) * 0.047;
   const tone = (value) => {
     if (value === null) return -1;
+    if (name === 'newton') return value;
     const escape = Math.max(0, value);
     return Math.log1p(escape) + detail * escape;
   };
   const colorIndex = (value) => {
     if (value === -1) return bands;
+    if (name === 'newton') {
+      const root = Math.floor(value);
+      return Math.floor(bands * (0.02 + root * 0.15 + (value - root) * 0.12));
+    }
     const phase = value * frequency + offset;
     return Math.min(bands - 1, Math.floor((phase - Math.floor(phase)) * bands));
   };
@@ -764,7 +870,7 @@ function runMandelbrotWorker(wasmUrl) {
     current = job;
     if (!job) return;
     try {
-      if (ready && !mandelbrotWasm && !job.preview && job.view.level < deepMandelbrotLevel) {
+      if ((!job.name || job.name === 'mandelbrot') && ready && !mandelbrotWasm && !job.preview && job.view.level < deepMandelbrotLevel) {
         await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
         if (current !== job) return;
       }
@@ -816,10 +922,14 @@ function createMandelbrotRenderer(present, onError) {
     const perturbationLimit = ${perturbationLimit}n;
     let mandelbrotWasm;
     ${smoothEscape}
+    ${fixedParameter}
     ${createDeepSampler}
     ${makeMandelbrotColors}
     ${shallowViewport}
     ${createShallowSampler}
+    ${createJuliaSampler}
+    ${createShipSampler}
+    ${createNewtonSampler}
     ${renderMandelbrotWasm}
     ${renderMandelbrot}
     (${runMandelbrotWorker})(${JSON.stringify(mandelbrotWasmUrl)});
@@ -867,7 +977,10 @@ const diagrams = {
   koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n] },
   triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n] },
   carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n] },
-  mandelbrot: { label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
+  mandelbrot: { raster: true, label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
+  julia: { raster: true, label: 'ジュリア集合', english: 'Julia Set', detail: '複素数 c を固定し、点ごとに異なる初期値から z² + c を繰り返します。', span: 3.5, yScale: 1, focus: [viewUnit, 0n] },
+  ship: { raster: true, maxLevel: 39n, label: 'バーニングシップ', english: 'Burning Ship', detail: '複素数の実部と虚部に絶対値を使うと、船影のような輪郭が現れます。', span: 3.45, yScale: 1, focus: [toViewFixed(-1.755), toViewFixed(0.028)] },
+  newton: { raster: true, maxLevel: 39n, label: 'ニュートン・フラクタル', english: 'Newton Fractal', detail: 'z³ = 1 の3つの根のうち、どれに収束するかを色で示します。暗い部分は反復上限内に収束しなかった点です。', span: 3.5, yScale: 1, focus: [0n, 0n] },
 };
 
 function worldSpan(name, aspect) {
@@ -987,21 +1100,22 @@ function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     dispose() {
       mandelbrot?.dispose();
     },
-    draw(name, view, paletteIndex, preview = false, dragging = false) {
+    draw(name, view, paletteIndex, preview = false, dragging = false, options) {
       const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
-      if (name === 'mandelbrot') {
+      if (diagrams[name].raster) {
         if (!mandelbrot) {
           buffer = document.createElement('canvas');
           bufferContext = buffer.getContext('2d', { alpha: false });
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const pixelBudget = mandelbrotPixelBudget(view.level, preview, dragging);
+        const pixelBudget = name === 'mandelbrot' ? mandelbrotPixelBudget(view.level, preview, dragging)
+          : Math.min(mandelbrotPixelBudget(view.level, preview, dragging), preview ? 28000 : 280000);
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
-        mandelbrot.draw({ view, scale, palette: escape, width, height, preview });
+        mandelbrot.draw({ name, options, view, scale, palette: escape, width, height, preview });
         return;
       }
       const { width, height } = canvas;
@@ -1103,7 +1217,7 @@ function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
   };
 }
 
-function encodeSharedView(diagram, palette, { x, y, level, phase }) {
+function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
   const params = new URLSearchParams({
     view: '1',
     diagram,
@@ -1113,6 +1227,11 @@ function encodeSharedView(diagram, palette, { x, y, level, phase }) {
     level: String(level),
     phase: String(phase),
   });
+  if (diagram === 'julia' && options) {
+    params.set('cx', String(options.x));
+    params.set('cy', String(options.y));
+    params.set('cl', String(options.level));
+  }
   return `#${params}`;
 }
 
@@ -1133,8 +1252,17 @@ function decodeSharedView(hash, diagrams, paletteCount) {
   if (palette >= paletteCount || phase >= 1) return;
   const [x, y, level] = coordinates.map(BigInt);
   const minLevel = diagrams[diagram].pattern === undefined ? -4n : -65536n;
-  if (level < minLevel || level > 65536n) return;
-  return { diagram, palette, camera: { x, y, level, phase } };
+  const maxLevel = diagrams[diagram].maxLevel ?? 65536n;
+  if (level < minLevel || level > maxLevel || (diagrams[diagram].maxLevel === level && phase > 0)) return;
+  const shared = { diagram, palette, camera: { x, y, level, phase } };
+  if (diagram === 'julia') {
+    const parts = ['cx', 'cy', 'cl'].map((key) => params.get(key) ?? '');
+    if (!parts.every((value) => /^-?\d+$/.test(value))) return;
+    const [cx, cy, cl] = parts.map(BigInt);
+    if (cl < -4n || cl > 65536n) return;
+    shared.options = { x: cx, y: cy, level: cl };
+  }
+  return shared;
 }
 
 const videoFormats = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
@@ -1465,6 +1593,9 @@ const highlights = {
   triangle: [['中央の空洞', 0, 0, 2], ['空洞が重なる角', 1 / 8, 1 / 4, 5]],
   carpet: [['中央の窓', 0, 0, 1.5], ['窓の角', 1 / 6, 1 / 6, 5]],
   mandelbrot: [['渦の入口', -0.74331, 0.13118, 10.5], ['タツノオトシゴの谷', -0.75, 0.1, 6]],
+  julia: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
+  ship: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
+  newton: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
 };
 
 const smooth = (value) => value * value * (3 - 2 * value);
@@ -1602,9 +1733,16 @@ async function start() {
   let palette = 0;
   let diagram = 'bloom';
   const isPattern = () => diagrams[diagram].pattern !== undefined;
+  const isRaster = () => Boolean(diagrams[diagram].raster);
   let classicRenderer;
   let classicView;
-  let mandelbrotFrameReady = false;
+  let rasterFrameReady = false;
+  const juliaPresets = [[-1, 0], [-0.12256117, 0.74486177], [-0.8, 0.156]].map(([x, y]) => ({
+    x: toViewFixed(x), y: toViewFixed(y), level: 0n,
+  }));
+  let diagramOptions;
+  let mandelbrotReturn;
+  let pickingJulia = false;
   let previewTimer = 0;
   let dragPreview = false;
   let autoFocus;
@@ -1617,7 +1755,7 @@ async function start() {
     () => ({ width, height }),
     () => {
       if (isPattern()) drawPattern();
-      else if (diagram !== 'mandelbrot' || mandelbrotFrameReady) recording.capture(classicCanvas);
+      else if (!isRaster() || rasterFrameReady) recording.capture(classicCanvas);
       requestDraw();
     },
   );
@@ -1632,7 +1770,8 @@ async function start() {
   }
 
   function initialClassicView(name) {
-    return { x: name === 'mandelbrot' ? toViewFixed(-0.58) : 0n, y: 0n, level: 0n, phase: 0 };
+    const center = name === 'mandelbrot' ? -0.58 : name === 'ship' ? -0.55 : 0;
+    return { x: toViewFixed(center), y: 0n, level: 0n, phase: 0 };
   }
 
   function drawPattern() {
@@ -1682,8 +1821,8 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette,
-        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview);
-      if (diagram !== 'mandelbrot') recording.capture(classicCanvas);
+        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview, diagramOptions);
+      if (!isRaster()) recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
     const zoomPhase = isPattern() ? phase : classicView.phase;
@@ -1705,7 +1844,7 @@ async function start() {
     if (!force && width === nextWidth && height === nextHeight) return;
     if (width !== nextWidth || height !== nextHeight) {
       clearPointers();
-      mandelbrotFrameReady = false;
+      rasterFrameReady = false;
     }
     width = nextWidth;
     height = nextHeight;
@@ -1726,7 +1865,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if (diagram !== 'mandelbrot' || automatic) return;
+    if (!isRaster() || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -1740,6 +1879,62 @@ async function start() {
   function screenPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     return [(clientX - rect.left - width / 2) / height, (rect.top + height / 2 - clientY) / height];
+  }
+
+  const juliaSource = document.querySelector('#julia-source');
+  const juliaPick = juliaSource.querySelector('button');
+  const juliaHint = document.querySelector('#julia-pick-hint');
+  const juliaOptions = document.querySelector('#julia-options');
+  const juliaPreset = document.querySelector('#julia-preset');
+  const juliaBack = juliaOptions.querySelector('button');
+
+  function setJuliaPicking(value) {
+    pickingJulia = value;
+    canvas.classList.toggle('picking', value);
+    juliaPick.setAttribute('aria-pressed', String(value));
+    juliaHint.textContent = value ? '画面上の点を押してください。Enterで画面の中心を選べます。' : '';
+  }
+
+  async function openJulia([screenX, screenY]) {
+    const camera = { ...classicView };
+    const scale = worldSpan(diagram, width / height) * 2 ** -camera.phase;
+    mandelbrotReturn = { camera, palette };
+    const options = { x: camera.x + toViewFixed(screenX * scale), y: camera.y + toViewFixed(screenY * scale), level: camera.level };
+    await selectDiagram('julia', { camera: initialClassicView('julia'), palette, options });
+    juliaPreset.focus();
+  }
+
+  juliaPick.onclick = () => {
+    if (pickingJulia) {
+      setJuliaPicking(false);
+      return;
+    }
+    takeControl();
+    clearPointers();
+    setJuliaPicking(true);
+    canvas.focus();
+  };
+  juliaPreset.onchange = () => {
+    diagramOptions = juliaPresets[Number(juliaPreset.value)];
+    rasterFrameReady = false;
+    reset();
+    updateJuliaControls();
+  };
+  juliaBack.onclick = async () => {
+    const previous = mandelbrotReturn;
+    await selectDiagram('mandelbrot', previous);
+    juliaPick.focus();
+  };
+
+  function updateJuliaControls() {
+    juliaSource.hidden = diagram !== 'mandelbrot';
+    juliaOptions.hidden = diagram !== 'julia';
+    juliaBack.hidden = !mandelbrotReturn;
+    if (diagram !== 'julia') return;
+    const index = juliaPresets.findIndex(({ x, y, level }) =>
+      x === diagramOptions.x && y === diagramOptions.y && level === diagramOptions.level);
+    juliaPreset.querySelector('[value="custom"]').hidden = index !== -1;
+    juliaPreset.value = index === -1 ? 'custom' : String(index);
   }
 
   function moveBy(screenX, screenY, dragging = false) {
@@ -1766,9 +1961,11 @@ async function start() {
   function zoomAt(delta, screenX, screenY) {
     if (!isPattern()) {
       const view = classicView;
-      const next = view.level < 0n
+      let next = view.level < 0n
         ? Math.max(Number(-4n - view.level), view.phase + delta)
         : view.phase + delta;
+      const maxLevel = diagrams[diagram].maxLevel;
+      if (maxLevel !== undefined) next = Math.min(Number(maxLevel - view.level), next);
       const whole = Math.floor(next);
       const step = BigInt(whole);
       const nextLevel = view.level + step;
@@ -1919,10 +2116,14 @@ async function start() {
 
   stage.addEventListener('pointerdown', (event) => {
     if (event.target !== canvas || event.button !== 0 || pointers.size >= 2 || unavailable) return;
+    if (pickingJulia) return;
     takeControl();
     pointers.set(event.pointerId, event);
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('dragging');
+  });
+  stage.addEventListener('click', (event) => {
+    if (pickingJulia && event.target === canvas && !unavailable) openJulia(screenPoint(event.clientX, event.clientY));
   });
   stage.addEventListener('pointermove', (event) => {
     if (!pointers.has(event.pointerId)) return;
@@ -1944,6 +2145,15 @@ async function start() {
 
   stage.addEventListener('keydown', (event) => {
     if (event.target !== canvas || unavailable) return;
+    if (pickingJulia && (event.key === 'Enter' || event.key === 'Escape')) {
+      event.preventDefault();
+      if (event.key === 'Enter') openJulia([0, 0]);
+      else {
+        setJuliaPicking(false);
+        juliaPick.focus();
+      }
+      return;
+    }
     const direction = { ArrowLeft: [-0.09, 0], ArrowRight: [0.09, 0], ArrowUp: [0, 0.09], ArrowDown: [0, -0.09] }[event.key];
     if (Array.isArray(direction)) {
       takeControl();
@@ -1975,7 +2185,10 @@ async function start() {
   };
   async function selectDiagram(name, shared) {
     setControlsEnabled(false);
+    setJuliaPicking(false);
+    if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
+    diagramOptions = name === 'julia' ? shared?.options ?? juliaPresets[0] : undefined;
     classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
@@ -1983,12 +2196,13 @@ async function start() {
     document.querySelector('#diagram-detail').textContent = detail;
     for (const button of diagramButtons) button.setAttribute('aria-pressed', String(button.dataset.diagram === diagram));
     reset();
-    mandelbrotFrameReady = false;
+    rasterFrameReady = false;
     if (shared) {
       setPalette(shared.palette);
       if (isPattern()) ({ x, y, level, phase } = shared.camera);
       else classicView = shared.camera;
     }
+    updateJuliaControls();
     updateTourControls();
     await prepareView();
     if (!unavailable && !reducedMotion?.matches) {
@@ -2035,7 +2249,7 @@ async function start() {
         thumbnailRenderer.resize(width, height);
         updateOffsets(initialX, initialY);
         thumbnailRenderer.draw(width / height, 0, offsets, 0, pattern);
-      } else if (name === 'mandelbrot') {
+      } else if (diagrams[name].raster) {
         thumbnail.width = width;
         thumbnail.height = height;
         const thumbnailRenderer = createMandelbrotRenderer((_, image) => {
@@ -2043,9 +2257,10 @@ async function start() {
           thumbnailRenderer.dispose();
         }, (error) => {
           thumbnailRenderer.dispose();
-          console.warn('Mandelbrot thumbnail could not be drawn.', error);
+          console.warn('Fractal thumbnail could not be drawn.', error);
         });
-        thumbnailRenderer.draw({ view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+        thumbnailRenderer.draw({ name, options: name === 'julia' ? juliaPresets[0] : undefined,
+          view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
       } else {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         thumbnailRenderer.resize(width, height);
@@ -2078,7 +2293,7 @@ async function start() {
     const url = location.protocol === 'file:'
       ? new URL('https://kawayan.github.io/fractal-diagram-tour/')
       : new URL(location.href);
-    url.hash = encodeSharedView(diagram, palette, isPattern() ? { x, y, level, phase } : classicView);
+    url.hash = encodeSharedView(diagram, palette, isPattern() ? { x, y, level, phase } : classicView, diagramOptions);
     if (!decodeSharedView(url.hash, diagrams, palettes.length)) {
       shareStatus.textContent = 'この倍率の構図は共有リンクにできません。';
       return;
@@ -2101,7 +2316,7 @@ async function start() {
     }
   };
   document.querySelector('[data-action="png"]').onclick = () => {
-    if (diagram === 'mandelbrot' && !mandelbrotFrameReady) {
+    if (isRaster() && !rasterFrameReady) {
       shareStatus.textContent = '描画が表示されたらPNGを保存できます。';
       return;
     }
@@ -2124,6 +2339,7 @@ async function start() {
 
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
+    juliaPreset.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
     recording.setReady(enabled);
   }
@@ -2186,8 +2402,8 @@ async function start() {
       }
       if (!isPattern() && !classicRenderer) {
         classicRenderer = createClassicRenderer(classicCanvas, showFailure, () => {
-          if (diagram !== 'mandelbrot') return;
-          mandelbrotFrameReady = true;
+          if (!isRaster()) return;
+          rasterFrameReady = true;
           recording.capture(classicCanvas);
         });
         classicCanvas.addEventListener('contextlost', (event) => {

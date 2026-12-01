@@ -20,12 +20,21 @@ function smoothEscape(iteration, magnitude) {
   return iteration + 1 - Math.log2(Math.log2(magnitude) / 2);
 }
 
-function createDeepSampler(view, scale, width, height, iterations) {
+function fixedParameter({ x, y, level }, precision) {
+  const shift = precision - level;
+  return [(x << shift) / viewUnit, (y << shift) / viewUnit];
+}
+
+function createDeepSampler(view, scale, width, height, iterations, julia) {
   const guardBits = 64n;
   const precision = view.level + guardBits;
   const one = 1n << precision;
   const bulbRadius = 1n << (2n * precision - 4n);
-  const escapeRadius = 16n << (2n * precision);
+  const [parameterX, parameterY] = julia ? fixedParameter(julia, precision) : [0n, 0n];
+  const absolute = (value) => value < 0n ? -value : value;
+  const parameterBound = absolute(parameterX) + absolute(parameterY);
+  const radius = julia && parameterBound > 3n * one ? parameterBound + one : 4n * one;
+  const escapeRadius = radius * radius;
   const centerX = (view.x << guardBits) / viewUnit;
   const centerY = (view.y << guardBits) / viewUnit;
   const step = BigInt(Math.round(scale * 2 ** Number(guardBits) / height));
@@ -44,10 +53,12 @@ function createDeepSampler(view, scale, width, height, iterations) {
     return q * (q + offset * one) <= (cy2 << (2n * precision - 2n));
   }
 
-  function exactEscape(cx, cy) {
-    if (isKnownInterior(cx, cy)) return null;
-    let x = 0n;
-    let y = 0n;
+  function exactEscape(px, py) {
+    if (!julia && isKnownInterior(px, py)) return null;
+    const cx = julia ? parameterX : px;
+    const cy = julia ? parameterY : py;
+    let x = julia ? px : 0n;
+    let y = julia ? py : 0n;
     for (let i = 0; i < iterations; i++) {
       const xx = x * x;
       const yy = y * y;
@@ -61,14 +72,14 @@ function createDeepSampler(view, scale, width, height, iterations) {
     return null;
   }
 
-  if (view.level >= perturbationLimit || isKnownInterior(centerX, centerY)) {
+  if (view.level >= perturbationLimit || (!julia && isKnownInterior(centerX, centerY))) {
     return (column, row, dx = 0, dy = 0) => exactEscape(left + pixelOffset(column, dx), top - pixelOffset(row, dy));
   }
 
   // Nearby pixels follow the high-precision reference orbit in doubles.
   // Around the exact landmark c = i, the reference stays bounded.
   const reach = step * BigInt(Math.max(width, height));
-  const nearLandmark = centerX >= -reach && centerX <= reach && centerY >= one - reach && centerY <= one + reach;
+  const nearLandmark = !julia && centerX >= -reach && centerX <= reach && centerY >= one - reach && centerY <= one + reach;
   const refX = nearLandmark ? 0n : centerX;
   const refY = nearLandmark ? one : centerY;
   const floatScale = 2 ** Number(precision);
@@ -76,8 +87,11 @@ function createDeepSampler(view, scale, width, height, iterations) {
   const orbitY = new Float64Array(iterations);
   const orbitMagnitude = new Float64Array(iterations);
   let orbitLength = 0;
-  let x = 0n;
-  let y = 0n;
+  let x = julia ? refX : 0n;
+  let y = julia ? refY : 0n;
+  const cx = julia ? parameterX : refX;
+  const cy = julia ? parameterY : refY;
+  const bailout = Number(escapeRadius >> (2n * precision - 32n)) / 2 ** 32;
   for (let i = 0; i < iterations; i++) {
     const rx = Number(x) / floatScale;
     const ry = Number(y) / floatScale;
@@ -88,8 +102,8 @@ function createDeepSampler(view, scale, width, height, iterations) {
     const xx = x * x;
     const yy = y * y;
     if (xx + yy > escapeRadius) break;
-    y = (x * y >> (precision - 1n)) + refY;
-    x = ((xx - yy) >> precision) + refX;
+    y = (x * y >> (precision - 1n)) + cy;
+    x = ((xx - yy) >> precision) + cx;
   }
 
   // Only problematic pixels need BigInt coordinates. Compute perturbation
@@ -99,17 +113,19 @@ function createDeepSampler(view, scale, width, height, iterations) {
   const deltaStep = Number(step) / floatScale;
   const deltaQuarter = Number(quarterStep) / floatScale;
   return (column, row, sampleX = 0, sampleY = 0) => {
-    const dcX = deltaLeft + column * deltaStep + sampleX * deltaQuarter;
-    const dcY = deltaTop - row * deltaStep - sampleY * deltaQuarter;
-    let dx = 0;
-    let dy = 0;
+    const offsetX = deltaLeft + column * deltaStep + sampleX * deltaQuarter;
+    const offsetY = deltaTop - row * deltaStep - sampleY * deltaQuarter;
+    const dcX = julia ? 0 : offsetX;
+    const dcY = julia ? 0 : offsetY;
+    let dx = julia ? offsetX : 0;
+    let dy = julia ? offsetY : 0;
     for (let i = 0; i < orbitLength; i++) {
       const rx = orbitX[i];
       const ry = orbitY[i];
       const px = rx + dx;
       const py = ry + dy;
       const magnitude = px * px + py * py;
-      if (magnitude > 16) return smoothEscape(i, magnitude);
+      if (magnitude > bailout) return smoothEscape(i, magnitude);
       // Cancellation near a critical point can invalidate a perturbation.
       if (magnitude < 1e-8 * orbitMagnitude[i]) {
         return exactEscape(left + pixelOffset(column, sampleX), top - pixelOffset(row, sampleY));
@@ -197,6 +213,69 @@ function createShallowSampler(view, scale, width, height, iterations) {
   };
 }
 
+function createJuliaSampler(view, scale, width, height, iterations, parameter) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  const [cx, cy] = fixedParameter(parameter, 64n).map((value) => Number(value) / 2 ** 64);
+  const bailout = Math.max(4, Math.hypot(cx, cy) + 1) ** 2;
+  return (column, row, dx = 0, dy = 0) => {
+    let x = left + (column + dx / 4) * step;
+    let y = top - (row + dy / 4) * step;
+    for (let i = 0; i < iterations; i++) {
+      const xx = x * x;
+      const yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude > bailout) return smoothEscape(i, magnitude);
+      y = 2 * x * y + cy;
+      x = xx - yy + cx;
+    }
+    return null;
+  };
+}
+
+function createShipSampler(view, scale, width, height, iterations) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  return (column, row, dx = 0, dy = 0) => {
+    const cx = left + (column + dx / 4) * step;
+    const cy = top - (row + dy / 4) * step;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < iterations; i++) {
+      const xx = x * x;
+      const yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude > 16) return smoothEscape(i, magnitude);
+      // Reflect the imaginary axis so the usual ship silhouette points upwards.
+      y = cy - 2 * Math.abs(x * y);
+      x = xx - yy + cx;
+    }
+    return null;
+  };
+}
+
+function createNewtonSampler(view, scale, width, height, iterations) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  const limit = Math.min(iterations, 120);
+  const rootY = Math.sqrt(3) / 2;
+  return (column, row, dx = 0, dy = 0) => {
+    let x = left + (column + dx / 4) * step;
+    let y = top - (row + dy / 4) * step;
+    for (let i = 0; i < limit; i++) {
+      const root = x > 0 ? 0 : y > 0 ? 1 : 2;
+      const offsetX = x - (root === 0 ? 1 : -0.5);
+      const offsetY = y - (root === 0 ? 0 : root === 1 ? rootY : -rootY);
+      if (offsetX * offsetX + offsetY * offsetY < 1e-12) return root + 0.85 / (1 + i * 0.08);
+      const xx = x * x;
+      const yy = y * y;
+      const magnitude = xx + yy;
+      if (magnitude === 0 || !Number.isFinite(magnitude)) return null;
+      const denominator = 3 * magnitude * magnitude;
+      y = 2 * y / 3 - 2 * x * y / denominator;
+      x = 2 * x / 3 + (xx - yy) / denominator;
+    }
+    return null;
+  };
+}
+
 async function renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent) {
   const { left, top, step } = shallowViewport(view, scale, width, height);
   const frame = kernel.mandelbrot_frame(
@@ -223,12 +302,14 @@ async function renderMandelbrotWasm(kernel, { view, scale, palette, width, heigh
   }
 }
 
-export async function renderMandelbrot({ view, scale, palette, width, height, preview }, isCurrent, kernel = mandelbrotWasm) {
-  const deep = view.level >= deepMandelbrotLevel;
+export async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview }, isCurrent, kernel = mandelbrotWasm) {
+  const quadratic = name === 'mandelbrot' || name === 'julia';
+  const deep = quadratic && view.level >= deepMandelbrotLevel;
   const level = Number(view.level);
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
   const colors = makeMandelbrotColors(palette);
-  if (!deep && kernel) {
+  const julia = name === 'julia' ? options : undefined;
+  if (name === 'mandelbrot' && !deep && kernel) {
     try {
       return await renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent);
     } catch {
@@ -237,7 +318,12 @@ export async function renderMandelbrot({ view, scale, palette, width, height, pr
     }
   }
   const pixels = new Uint32Array(width * height);
-  const sample = deep ? createDeepSampler(view, scale, width, height, iterations) : createShallowSampler(view, scale, width, height, iterations);
+  let sample;
+  if (deep) sample = createDeepSampler(view, scale, width, height, iterations, julia);
+  else if (julia) sample = createJuliaSampler(view, scale, width, height, iterations, julia);
+  else if (name === 'ship') sample = createShipSampler(view, scale, width, height, iterations);
+  else if (name === 'newton') sample = createNewtonSampler(view, scale, width, height, iterations);
+  else sample = createShallowSampler(view, scale, width, height, iterations);
   const bands = colors.length - 1;
   const frequency = palette.frequency ?? 0.28;
   const offset = palette.offset ?? 0;
@@ -247,11 +333,16 @@ export async function renderMandelbrot({ view, scale, palette, width, height, pr
   const detail = Math.max(0, Math.min(1, (level - Number(deepMandelbrotLevel)) / 24)) * 0.047;
   const tone = (value) => {
     if (value === null) return -1;
+    if (name === 'newton') return value;
     const escape = Math.max(0, value);
     return Math.log1p(escape) + detail * escape;
   };
   const colorIndex = (value) => {
     if (value === -1) return bands;
+    if (name === 'newton') {
+      const root = Math.floor(value);
+      return Math.floor(bands * (0.02 + root * 0.15 + (value - root) * 0.12));
+    }
     const phase = value * frequency + offset;
     return Math.min(bands - 1, Math.floor((phase - Math.floor(phase)) * bands));
   };
@@ -330,7 +421,7 @@ function runMandelbrotWorker(wasmUrl) {
     current = job;
     if (!job) return;
     try {
-      if (ready && !mandelbrotWasm && !job.preview && job.view.level < deepMandelbrotLevel) {
+      if ((!job.name || job.name === 'mandelbrot') && ready && !mandelbrotWasm && !job.preview && job.view.level < deepMandelbrotLevel) {
         await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
         if (current !== job) return;
       }
@@ -382,10 +473,14 @@ export function createMandelbrotRenderer(present, onError) {
     const perturbationLimit = ${perturbationLimit}n;
     let mandelbrotWasm;
     ${smoothEscape}
+    ${fixedParameter}
     ${createDeepSampler}
     ${makeMandelbrotColors}
     ${shallowViewport}
     ${createShallowSampler}
+    ${createJuliaSampler}
+    ${createShipSampler}
+    ${createNewtonSampler}
     ${renderMandelbrotWasm}
     ${renderMandelbrot}
     (${runMandelbrotWorker})(${JSON.stringify(mandelbrotWasmUrl)});
