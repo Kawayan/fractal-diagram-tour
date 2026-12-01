@@ -2,7 +2,10 @@ import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 
 export const diagrams = {
-  bloom: { label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
+  bloom: { pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
+  rosette: { pattern: 1, label: '星紋', english: 'Star Rosettes', detail: '八つの花弁と輪が重なり、拡大するたびに小さな星紋が現れます。' },
+  labyrinth: { pattern: 2, label: '格子回廊', english: 'Lattice Labyrinth', detail: '直角に曲がる回廊と斜めの道が、さまざまな大きさで交差します。' },
+  ripples: { pattern: 3, label: '波紋', english: 'Interference Ripples', detail: '複数の点から広がる波が重なり、明るい筋と暗い筋を作ります。' },
   koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n] },
   triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n] },
   carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n] },

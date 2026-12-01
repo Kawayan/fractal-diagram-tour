@@ -18,14 +18,38 @@ const fragmentShader = /* glsl */ `
   uniform float uPhase;
   uniform vec2 uOffsets[11];
   uniform int uPalette;
+  uniform int uPattern;
 
-  // Each layer is a periodic grid of folded triangular motifs.
+  // Match these folded tiles to the Canvas 2D sampler.
   vec2 motif(vec2 point) {
     vec2 tile = abs(fract(point + 0.5) - 0.5);
     vec2 fold = vec2(tile.x + tile.y, abs(tile.x - tile.y));
+    float radius = length(tile);
+    if (uPattern == 1) {
+      float angle = atan(tile.y, max(tile.x, 0.00001));
+      float star = 0.235 + 0.105 * cos(8.0 * angle);
+      float petals = exp(-37.0 * abs(radius - star));
+      float rim = exp(-54.0 * abs(radius - 0.39));
+      float core = exp(-180.0 * radius * radius);
+      return vec2(0.68 * petals + 0.22 * rim + 0.38 * core, smoothstep(0.07, 0.45, radius));
+    }
+    if (uPattern == 2) {
+      float square = max(tile.x, tile.y);
+      float inner = min(tile.x, tile.y);
+      float corridors = exp(-60.0 * min(abs(square - 0.16), abs(square - 0.36)));
+      float diagonal = exp(-48.0 * fold.y) * smoothstep(0.16, 0.41, square);
+      float cross = exp(-52.0 * inner) * (1.0 - smoothstep(0.14, 0.31, square));
+      return vec2(0.72 * corridors + 0.39 * diagonal + 0.34 * cross, smoothstep(0.03, 0.49, square));
+    }
+    if (uPattern == 3) {
+      float other = length(vec2(0.5) - tile);
+      float wave = 0.5 + 0.25 * (cos(32.0 * radius) + cos(32.0 * other));
+      float interference = 0.5 + 0.5 * cos(20.0 * (radius - other));
+      return vec2(0.10 + 0.80 * wave * wave, interference);
+    }
     float petal = abs(fold.x - 0.36) + 0.65 * fold.y;
     float petalLight = exp(-25.0 * abs(petal - 0.138));
-    float ring = exp(-38.0 * abs(length(tile) - 0.285));
+    float ring = exp(-38.0 * abs(radius - 0.285));
     float veins = 0.5 + 0.5 * cos(30.0 * (fold.x - 0.5 * fold.y));
     return vec2(0.66 * petalLight + 0.23 * ring + 0.11 * veins, smoothstep(0.31, 0.78, fold.x));
   }
@@ -87,6 +111,7 @@ async function createWebGLRenderer(canvas) {
     uPhase: { value: 0 },
     uOffsets: { value: Array.from({ length: 11 }, () => new three.Vector2()) },
     uPalette: { value: 0 },
+    uPattern: { value: 0 },
   };
   const material = new three.ShaderMaterial({
     uniforms,
@@ -122,10 +147,11 @@ async function createWebGLRenderer(canvas) {
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
     },
-    draw(aspect, phase, offsets, palette) {
+    draw(aspect, phase, offsets, palette, pattern) {
       uniforms.uAspect.value.set(aspect, 1);
       uniforms.uPhase.value = phase;
       uniforms.uPalette.value = palette;
+      uniforms.uPattern.value = pattern;
       for (let i = 0; i < offsets.length; i++) uniforms.uOffsets.value[i].set(offsets[i].x, offsets[i].y);
       renderer.render(scene, camera);
       if (shaderError) throw shaderError;
@@ -160,6 +186,7 @@ async function start() {
   let unavailable = true;
   let palette = 0;
   let diagram = 'bloom';
+  const isPattern = () => diagrams[diagram].pattern !== undefined;
   let classicRenderer;
   let classicView;
   let previewTimer = 0;
@@ -182,18 +209,18 @@ async function start() {
   function drawView(now) {
     if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, 0, 0);
     lastTime = automatic ? now : 0;
-    if (diagram === 'bloom') {
+    if (isPattern()) {
       for (let index = 0; index < offsets.length; index++) {
         const period = unit << BigInt(5 - index);
         offsets[index].x = offset(x, period);
         offsets[index].y = offset(y, period);
       }
-      renderer.draw(width / height, phase, offsets, palette);
+      renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(previewTimer));
     }
-    const zoomLevel = diagram === 'bloom' ? level : classicView.level;
-    const zoomPhase = diagram === 'bloom' ? phase : classicView.phase;
+    const zoomLevel = isPattern() ? level : classicView.level;
+    const zoomPhase = isPattern() ? phase : classicView.phase;
     const multiplier = 2 ** zoomPhase;
     zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
@@ -214,7 +241,7 @@ async function start() {
     width = nextWidth;
     height = nextHeight;
     try {
-      if (diagram === 'bloom') renderer.resize(width, height);
+      if (isPattern()) renderer.resize(width, height);
       else classicRenderer.resize(width, height);
     } catch (error) {
       showFailure(error);
@@ -243,7 +270,7 @@ async function start() {
   }
 
   function moveBy(screenX, screenY) {
-    if (diagram !== 'bloom') {
+    if (!isPattern()) {
       previewMotion();
       const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
       classicView.x += toViewFixed(screenX * scale);
@@ -258,7 +285,7 @@ async function start() {
   }
 
   function zoomAt(delta, screenX, screenY) {
-    if (diagram !== 'bloom') {
+    if (!isPattern()) {
       const view = classicView;
       const next = view.level < 0n
         ? Math.max(Number(-4n - view.level), view.phase + delta)
@@ -299,7 +326,7 @@ async function start() {
     automatic = value;
     lastTime = 0;
     autoFocus = undefined;
-    if (value && diagram !== 'bloom' && (classicView.level < 0n || (classicView.level === 0n && classicView.phase === 0))) {
+    if (value && !isPattern() && (classicView.level < 0n || (classicView.level === 0n && classicView.phase === 0))) {
       const [focusX, focusY] = diagrams[diagram].focus;
       const { x, y, level, phase } = classicView;
       autoFocus = {
@@ -398,7 +425,7 @@ async function start() {
   autoButton.onclick = () => setAuto(!automatic);
   diagramPicker.onchange = () => {
     diagram = diagramPicker.value;
-    classicCanvas.hidden = diagram === 'bloom';
+    classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;
@@ -435,7 +462,7 @@ async function start() {
     setAuto(false);
     stopPreview();
     clearPointers();
-    if (diagram === 'bloom') {
+    if (isPattern()) {
       if (renderer?.dispose) useWebGL = false;
       renderer?.dispose?.();
       renderer = undefined;
@@ -452,12 +479,12 @@ async function start() {
     const focusRetry = document.activeElement === retryButton;
     retryButton.disabled = true;
     try {
-      if (diagram === 'bloom' && !renderer) {
+      if (isPattern() && !renderer) {
         let nextCanvas = canvas.cloneNode();
         const contextLost = (event) => {
           if (canvas !== event.currentTarget) return;
           useWebGL = false;
-          if (diagram === 'bloom') showFailure(new Error('Aurora canvas context lost'));
+          if (isPattern()) showFailure(new Error('Pattern canvas context lost'));
           else {
             renderer?.dispose?.();
             renderer = undefined;
@@ -477,11 +504,11 @@ async function start() {
         canvas.replaceWith(nextCanvas);
         canvas = nextCanvas;
       }
-      if (diagram !== 'bloom' && !classicRenderer) {
+      if (!isPattern() && !classicRenderer) {
         classicRenderer = createClassicRenderer(classicCanvas, showFailure);
         classicCanvas.addEventListener('contextlost', (event) => {
           if (classicCanvas !== event.currentTarget) return;
-          if (diagram === 'bloom') discardClassicRenderer();
+          if (isPattern()) discardClassicRenderer();
           else showFailure(new Error('Classic canvas context lost'));
         });
       }
