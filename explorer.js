@@ -201,6 +201,9 @@ const highlights = {
   clifford: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
   plant: [['株の全体', 0, 0, 0], ['枝の分かれ目', 0, 0.1, 1.6]],
   automaton: [['256世代の変化', 0, 0, 0], ['三角形の細部', 0, -0.53, 2.15]],
+  penrose: [['模様の全体', 0, 0, 0], ['タイルの接点', 0.3, -0.25, 2]],
+  tetra: [['四面体の全体', 0, 0, 0], ['頂点まわりの穴', 0, 0, 1.25]],
+  bulb: [['正面の隆起', 0, 0, 0], ['側面の細部', 0, 0, 1.15]],
   fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
   flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
@@ -344,6 +347,7 @@ async function start() {
   let diagram = 'bloom';
   const isPattern = () => diagrams[diagram].pattern !== undefined;
   const isRaster = () => Boolean(diagrams[diagram].raster);
+  const isSolid = () => Boolean(diagrams[diagram].solid);
   let classicRenderer;
   let classicView;
   let rasterFrameReady = false;
@@ -484,7 +488,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if ((!isRaster() && !['menger', 'apollonian', 'pythagoras'].includes(diagram)) || automatic) return;
+    if ((!isRaster() && !isSolid() && !['penrose', 'apollonian', 'pythagoras'].includes(diagram)) || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -530,19 +534,23 @@ async function start() {
   const flamePreset = document.querySelector('#flame-preset');
   const plantPreset = document.querySelector('#plant-preset');
   const automatonRule = document.querySelector('#automaton-rule');
+  const penroseMode = document.querySelector('#penrose-mode');
   const spongeOptions = document.querySelector('#sponge-options');
   const spongeDepth = document.querySelector('#sponge-depth');
   const spongeDepthValue = document.querySelector('#sponge-depth-value');
   const spongeInside = spongeOptions.querySelector('button');
 
   function updateSpongeControls() {
-    spongeOptions.hidden = diagram !== 'menger';
-    canvas.setAttribute('aria-label', diagram === 'menger'
-      ? 'メンガーのスポンジ。矢印キーで回転、プラス・マイナスキーでズーム'
+    spongeOptions.hidden = !isSolid();
+    canvas.setAttribute('aria-label', isSolid()
+      ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
       : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
-    if (diagram !== 'menger') return;
+    if (!isSolid()) return;
     spongeDepth.value = diagramOptions.depth;
-    spongeDepthValue.textContent = diagramOptions.depth;
+    document.querySelector('#solid-depth-label').textContent = diagram === 'bulb' ? '反復数の設定' : '細分化の段階';
+    spongeDepthValue.textContent = diagram === 'bulb' ? 5 + 2 * diagramOptions.depth : diagramOptions.depth;
+    spongeDepth.setAttribute('aria-valuetext', spongeDepthValue.textContent);
+    spongeInside.hidden = diagram !== 'menger';
     spongeInside.setAttribute('aria-pressed', String(Boolean(diagramOptions.inside)));
     spongeInside.textContent = diagramOptions.inside ? '立方体の外へ戻る' : '穴の中に入る';
   }
@@ -554,8 +562,12 @@ async function start() {
 
   spongeDepth.oninput = () => {
     diagramOptions.depth = spongeDepth.valueAsNumber;
-    spongeDepthValue.textContent = diagramOptions.depth;
+    updateSpongeControls();
     if (diagramOptions.depth === 0 && diagramOptions.inside) aimSponge(false);
+    requestDraw();
+  };
+  penroseMode.onchange = () => {
+    diagramOptions.mode = Number(penroseMode.value);
     requestDraw();
   };
   spongeInside.onclick = () => {
@@ -654,6 +666,8 @@ async function start() {
       pathGenerationValue.textContent = diagramOptions.generation;
     }
     fordOptions.hidden = diagram !== 'ford';
+    penroseMode.parentElement.hidden = diagram !== 'penrose';
+    if (diagram === 'penrose') penroseMode.value = diagramOptions.mode;
     treeOptions.hidden = diagram !== 'pythagoras';
     if (diagram === 'pythagoras') {
       treeAngle.value = diagramOptions.angle;
@@ -781,7 +795,7 @@ async function start() {
   }
 
   function moveBy(screenX, screenY, dragging = false) {
-    if (diagram === 'menger') {
+    if (isSolid()) {
       const turn = 2 * Math.PI;
       const yaw = diagramOptions.yaw + screenX * 3.8;
       diagramOptions.yaw = ((yaw + Math.PI) % turn + turn) % turn - Math.PI;
@@ -883,7 +897,7 @@ async function start() {
   }
 
   function resetCamera() {
-    if (diagram === 'menger') aimSponge(false);
+    if (isSolid()) aimSponge(false);
     reset();
   }
 
@@ -914,6 +928,9 @@ async function start() {
     if (diagram === 'menger') {
       if (index === 1 && diagramOptions.depth === 0) diagramOptions.depth = 1;
       aimSponge(index === 1);
+    } else if (isSolid()) {
+      aimSponge(false);
+      if (index === 1) Object.assign(diagramOptions, { yaw: -0.73, pitch: 0.12 });
     }
     const aspect = width / height;
     const pattern = isPattern();
@@ -1085,9 +1102,9 @@ async function start() {
   const diagramGroups = {
     patterns: ['bloom', 'rosette', 'labyrinth', 'ripples'],
     complex: ['mandelbrot', 'julia', 'ship', 'newton', 'multibrot', 'tricorn', 'phoenix', 'buddha'],
-    geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford'],
+    geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford', 'penrose'],
     growth: ['fern', 'dla', 'flame', 'butterfly', 'dejong', 'clifford', 'plant', 'automaton'],
-    solid: ['menger'],
+    solid: ['menger', 'tetra', 'bulb'],
   };
   diagramFilter.onchange = () => {
     const group = diagramGroups[diagramFilter.value];
@@ -1145,7 +1162,7 @@ async function start() {
         if (name === 'dla') options.particles = 450;
         thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot',
           view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
-      } else if (name === 'menger') {
+      } else if (diagrams[name].solid) {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         try {
           thumbnailRenderer.resize(width, height);
@@ -1242,6 +1259,7 @@ async function start() {
     dlaShape.disabled = plantPreset.disabled = automatonRule.disabled = !enabled;
     flamePreset.disabled = !enabled;
     spongeDepth.disabled = !enabled;
+    penroseMode.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
     recording.setReady(enabled);
   }
@@ -1271,9 +1289,9 @@ async function start() {
       discardClassicRenderer();
     }
     setControlsEnabled(false);
-    if (diagram === 'menger') {
+    if (isSolid()) {
       for (const button of diagramButtons) button.disabled = false;
-      messageText.textContent = 'メンガーのスポンジを描画できませんでした。WebGL 2を利用できる環境で再試行するか、別の図形を選べます。';
+      messageText.textContent = `${diagrams[diagram].label}を描画できませんでした。WebGL 2を利用できる環境で再試行するか、別の図形を選べます。`;
     } else messageText.textContent = 'フラクタルを描画できませんでした。';
     message.hidden = false;
     retryButton.hidden = false;

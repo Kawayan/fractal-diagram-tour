@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { diagrams as diagramCatalog } from '../classic-renderer.js';
 
-export const exhibitNames = ['julia', 'ship', 'newton', 'apollonian', 'dragon', 'pythagoras', 'gosper',
-  'fern', 'dla', 'flame', 'butterfly', 'menger', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford',
-  'multibrot', 'tricorn', 'phoenix', 'buddha', 'dejong', 'clifford', 'plant', 'automaton'];
+export const exhibitNames = Object.keys(diagramCatalog);
 
 function installExhibitObservers() {
   window.exhibitFrames = {};
@@ -41,7 +40,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
   verifyPlayback, diagrams, viewport, recording, standalone, duration }) {
   await evaluate(`(${installExhibitObservers})()`);
   const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-  const select = (name) => click(`[data-diagram=${name}]`);
+  const select = async (name) => {
+    if (await evaluate(`document.querySelector('[data-diagram=${name}]').ariaPressed === 'true'`)) return click('[data-action=reset]');
+    return click(`[data-diagram=${name}]`);
+  };
   const count = (name) => `window.exhibitFrames.${name}?.count ?? 0`;
   const afterPaint = async (name, action) => {
     const before = await evaluate(count(name));
@@ -108,7 +110,9 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
   for (const diagram of diagrams) {
     await afterPaint(diagram, () => select(diagram));
     await waitFor(`sampleExhibitCanvas('[data-diagram=${diagram}] canvas') > 1`);
-    assert(await evaluate(`sampleExhibitCanvas('#classic-view') > 1`), `${diagram} drew a blank initial image`);
+    if (diagramCatalog[diagram].pattern === undefined) {
+      assert(await evaluate(`sampleExhibitCanvas('#classic-view') > 1`), `${diagram} drew a blank initial image`);
+    }
     for (let index = 0; index < 2; index++) {
       await afterPaint(diagram, () => click(`[data-highlight]:nth-of-type(${index + 1})`));
       assert(await evaluate('document.querySelector("#message").hidden'), `${diagram} failed at highlight ${index + 1}`);
@@ -148,6 +152,14 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     if (diagram === 'automaton') {
       await afterPaint(diagram, () => change('#automaton-rule', '150'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('rule'), '150');
+    }
+    if (diagram === 'penrose') {
+      await afterPaint(diagram, () => change('#penrose-mode', '1'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), '1');
+    }
+    if (diagramCatalog[diagram].solid && diagram !== 'menger') {
+      await afterPaint(diagram, () => change('#sponge-depth', '3'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('depth'), '3');
     }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
     if (['hilbert', 'moore', 'peano', 'levy'].includes(diagram)) {
@@ -201,7 +213,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await drive('zoom');
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
-    const raster = ['julia', 'ship', 'newton', 'fern', 'dla', 'flame', 'butterfly', 'multibrot', 'tricorn', 'phoenix', 'buddha', 'dejong', 'clifford', 'automaton'].includes(diagram);
+    const raster = diagramCatalog[diagram].raster;
     await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
     const { drag, zoom, recordCopies } = await evaluate('endBench()');
     const settle = await evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
@@ -212,7 +224,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       } catch (error) {
         throw new Error(`${diagram} failed to save recording (${recordCopies} Canvas copies)`, { cause: error });
       }
-      const playback = await evaluate(`(${verifyPlayback})()`);
+      const playback = await evaluate(`(${verifyPlayback})(${diagramCatalog[diagram].pattern !== undefined})`);
       assert(playback.seconds > 0.3, `${diagram} saved an empty recording`);
       if (diagram === 'dla') assert(playback.motion > 0.02, 'The DLA recording did not capture changing frames');
     }
@@ -234,7 +246,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
   }
 }
 
-export async function verifySpongeFallback({ cdp, evaluate, waitFor, url }) {
+export async function verifySolidFallback({ cdp, evaluate, waitFor, url, diagrams }) {
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `{
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...options) {
@@ -242,10 +254,12 @@ export async function verifySpongeFallback({ cdp, evaluate, waitFor, url }) {
     };
   }` });
   await cdp('Page.navigate', { url });
-  await waitFor('Boolean(document.querySelector("[data-diagram=menger]:enabled"))');
-  await evaluate('document.querySelector("[data-diagram=menger]").click()');
-  await waitFor('!document.querySelector("#message").hidden && document.querySelector("#message-text").textContent.includes("WebGL 2")');
-  await evaluate('document.querySelector("[data-diagram=koch]").click()');
-  await waitFor('document.querySelector("#message").hidden && document.querySelector("[data-diagram=koch]").ariaPressed === "true"');
+  for (const name of diagrams.filter((name) => diagramCatalog[name].solid)) {
+    await waitFor(`Boolean(document.querySelector('[data-diagram=${name}]:enabled'))`);
+    await evaluate(`document.querySelector('[data-diagram=${name}]').click()`);
+    await waitFor('!document.querySelector("#message").hidden && document.querySelector("#message-text").textContent.includes("WebGL 2")');
+    await evaluate('document.querySelector("[data-diagram=koch]").click()');
+    await waitFor('document.querySelector("#message").hidden && document.querySelector("[data-diagram=koch]").ariaPressed === "true"');
+  }
   console.log('WebGL-disabled selection and recovery passed.');
 }

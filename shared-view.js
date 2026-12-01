@@ -21,6 +21,7 @@ export function encodeSharedView(diagram, palette, { x, y, level, phase }, optio
   return `#${params}`;
 }
 
+const solidOptionRanges = { yaw: [-Math.PI, Math.PI], pitch: [-1.5, 1.5], depth: [0, 4, true] };
 const exhibitOptionRanges = {
   newton: { degree: [3, 5, true, 3] },
   multibrot: { power: [3, 5, true] },
@@ -33,7 +34,10 @@ const exhibitOptionRanges = {
   plant: { preset: [0, 2, true] },
   automaton: { rule: [90, 150, true] },
   flame: { preset: [0, 1, true] },
-  menger: { yaw: [-Math.PI, Math.PI], pitch: [-1.5, 1.5], depth: [0, 4, true], inside: [0, 1, true] },
+  menger: { ...solidOptionRanges, inside: [0, 1, true] },
+  tetra: solidOptionRanges,
+  bulb: solidOptionRanges,
+  penrose: { mode: [0, 1, true] },
 };
 
 export function decodeSharedView(hash, diagrams, paletteCount) {

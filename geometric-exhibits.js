@@ -157,6 +157,54 @@ export function drawPlant(context, preset, project, palette, visible) {
   context.stroke();
 }
 
+export function drawPenrose(context, mode, project, visible, palette, preview) {
+  const golden = 2 / (1 + Math.sqrt(5));
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const stack = [[false, [-3.5, 0], [3.5, 0], -1, 7], [false, [-3.5, 0], [3.5, 0], 1, 7]];
+  const fills = [new Path2D(), new Path2D()];
+  const edges = new Path2D();
+  while (stack.length) {
+    const [tall, a, b, side, depth] = stack.pop();
+    const angle = (tall ? 2 : 1) * Math.PI / 5;
+    const length = tall ? 1 + golden : golden;
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const cos = length * Math.cos(angle), sin = side * length * Math.sin(angle);
+    const c = [a[0] + dx * cos - dy * sin, a[1] + dx * sin + dy * cos];
+    const [pa, pb, pc] = [project(...a), project(...b), project(...c)];
+    if (!visible(Math.min(pa[0], pb[0], pc[0]) - 1, Math.min(pa[1], pb[1], pc[1]) - 1,
+      Math.max(pa[0], pb[0], pc[0]) + 1, Math.max(pa[1], pb[1], pc[1]) + 1)) continue;
+    if (depth === 0 || (preview && depth <= 2)) {
+      const fill = fills[Number(tall)];
+      // Use the same winding for both halves, and omit the internal mirror edge.
+      fill.moveTo(...pa);
+      fill.lineTo(...(side > 0 ? pb : pc));
+      fill.lineTo(...(side > 0 ? pc : pb));
+      fill.closePath();
+      edges.moveTo(...(mode ? pa : pb));
+      edges.lineTo(...(mode ? pb : pc));
+      edges.lineTo(...(mode ? pc : pa));
+    } else if (!mode && !tall) {
+      stack.push([false, mix(a, b, golden), a, -side, depth - 1], [false, b, c, side, depth - 1],
+        [true, c, mix(a, c, golden), side, depth - 1]);
+    } else if (!mode) {
+      stack.push([false, a, c, -side, depth - 1], [true, b, mix(b, c, 1 - golden), side, depth - 1]);
+    } else if (!tall) {
+      stack.push([false, b, c, side, depth - 1], [true, c, mix(a, b, golden), -side, depth - 1]);
+    } else {
+      const split = mix(c, a, golden);
+      stack.push([false, c, split, side, depth - 1], [true, split, a, side, depth - 1],
+        [true, split, mix(b, c, golden), -side, depth - 1]);
+    }
+  }
+  context.fillStyle = palette[1];
+  context.fill(fills[0]);
+  context.fillStyle = palette[2];
+  context.fill(fills[1]);
+  context.strokeStyle = palette[0];
+  context.lineWidth = 1;
+  context.stroke(edges);
+}
+
 export function fordCircle(numerator, denominator) {
   const radius = 1 / denominator ** 2;
   return { x: 2 * numerator / denominator - 1, y: radius - 0.75, radius };
