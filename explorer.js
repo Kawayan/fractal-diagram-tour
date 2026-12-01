@@ -3,11 +3,14 @@ import { createClassicRenderer, diagrams, worldSpan } from './classic-renderer.j
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
-const classicCanvas = document.querySelector('#classic-view');
+let classicCanvas = document.querySelector('#classic-view');
 const diagramPicker = document.querySelector('#diagram');
 const message = document.querySelector('#message');
+const messageText = document.querySelector('#message-text');
+const retryButton = document.querySelector('[data-action="retry"]');
 const zoomReadout = document.querySelector('#zoom');
-const buttons = [...document.querySelectorAll('button')];
+const zoomLimit = document.querySelector('#zoom-limit');
+const buttons = [...document.querySelectorAll('button:not([data-action="retry"])')];
 
 const fragmentShader = /* glsl */ `
   varying vec2 vUv;
@@ -107,6 +110,8 @@ async function createWebGLRenderer(canvas) {
     if (shaderError) throw shaderError;
     if (context.isContextLost()) throw new Error('WebGL context lost during startup');
   } catch (error) {
+    plane.geometry.dispose();
+    material.dispose();
     renderer.dispose();
     throw error;
   }
@@ -125,21 +130,17 @@ async function createWebGLRenderer(canvas) {
       renderer.render(scene, camera);
       if (shaderError) throw shaderError;
     },
+    dispose() {
+      plane.geometry.dispose();
+      material.dispose();
+      renderer.dispose();
+    },
   };
 }
 
 async function start() {
-  // Keep the interactive canvas free for Canvas 2D if WebGL initialization fails.
-  const gpuCanvas = canvas.cloneNode();
   let renderer;
-  try {
-    renderer = await createWebGLRenderer(gpuCanvas);
-    canvas.replaceWith(gpuCanvas);
-    canvas = gpuCanvas;
-  } catch (error) {
-    console.warn('Using Canvas 2D after WebGL initialization failed.', error);
-    renderer = createCanvasRenderer(canvas);
-  }
+  let useWebGL = true;
 
   // Store the center in fixed point relative to the current power of two.
   // The GPU receives only offsets modulo each layer's tile width.
@@ -156,19 +157,29 @@ async function start() {
   let frame = 0;
   let lastTime = 0;
   let automatic = false;
-  let contextLost = false;
+  let unavailable = true;
   let palette = 0;
   let diagram = 'bloom';
   let classicRenderer;
   let classicView;
+  let previewTimer = 0;
   let autoAnchor = [0, 0];
+  const pointers = new Map();
   const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
 
   const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
 
   function draw(now) {
     frame = 0;
-    if (contextLost) return;
+    if (unavailable) return;
+    try {
+      drawView(now);
+    } catch (error) {
+      showFailure(error);
+    }
+  }
+
+  function drawView(now) {
     if (automatic && lastTime) zoomAt(Math.min(50, now - lastTime) * 0.001, ...autoAnchor);
     lastTime = automatic ? now : 0;
     if (diagram === 'bloom') {
@@ -179,7 +190,7 @@ async function start() {
       }
       renderer.draw(width / height, phase, offsets, palette);
     } else {
-      classicRenderer.draw(diagram, { ...classicView, automatic }, palette);
+      classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(previewTimer));
     }
     const multiplier = 2 ** phase;
     zoomReadout.textContent = level > -10n && level < 10n
@@ -188,19 +199,44 @@ async function start() {
     if (diagram !== 'bloom') {
       zoomReadout.textContent = `${(2 ** classicView.zoom).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`;
     }
+    zoomLimit.hidden = diagram === 'bloom' || classicView.zoom !== diagrams[diagram].max;
     if (automatic) requestDraw();
   }
 
   function requestDraw() {
-    if (!frame && !contextLost) frame = requestAnimationFrame(draw);
+    if (!frame && !unavailable) frame = requestAnimationFrame(draw);
   }
 
-  function resize() {
-    width = Math.max(1, stage.clientWidth);
-    height = Math.max(1, stage.clientHeight);
-    if (diagram === 'bloom') renderer.resize(width, height);
-    else classicRenderer.resize(width, height);
+  function resize(force = false) {
+    if (unavailable) return;
+    const nextWidth = Math.max(1, stage.clientWidth);
+    const nextHeight = Math.max(1, stage.clientHeight);
+    if (!force && width === nextWidth && height === nextHeight) return;
+    if (width !== nextWidth || height !== nextHeight) clearPointers();
+    width = nextWidth;
+    height = nextHeight;
+    try {
+      if (diagram === 'bloom') renderer.resize(width, height);
+      else classicRenderer.resize(width, height);
+    } catch (error) {
+      showFailure(error);
+      return;
+    }
     requestDraw();
+  }
+
+  function stopPreview() {
+    clearTimeout(previewTimer);
+    previewTimer = 0;
+  }
+
+  function previewMotion() {
+    if (diagram !== 'mandelbrot' || automatic) return;
+    stopPreview();
+    previewTimer = setTimeout(() => {
+      previewTimer = 0;
+      requestDraw();
+    }, 160);
   }
 
   function screenPoint(clientX, clientY) {
@@ -210,6 +246,7 @@ async function start() {
 
   function moveBy(screenX, screenY) {
     if (diagram !== 'bloom') {
+      previewMotion();
       const scale = worldSpan(diagram, width / height) * 2 ** -classicView.zoom;
       classicView.x += screenX * scale;
       classicView.y += screenY * scale;
@@ -229,6 +266,7 @@ async function start() {
       classicView.x += screenX * shift;
       classicView.y += screenY * shift;
       classicView.zoom = zoom;
+      previewMotion();
       if (automatic && zoom === diagrams[diagram].max) setAuto(false);
       requestDraw();
       return;
@@ -260,6 +298,8 @@ async function start() {
   }
 
   function reset() {
+    stopPreview();
+    classicRenderer?.cancel();
     x = initialX;
     y = initialY;
     level = 0n;
@@ -274,15 +314,23 @@ async function start() {
     zoomAt(delta, anchorX, anchorY);
   }
 
-  canvas.addEventListener('wheel', (event) => {
+  stage.addEventListener('wheel', (event) => {
+    if (event.target !== canvas) return;
     event.preventDefault();
-    if (contextLost) return;
+    if (unavailable) return;
     const unitSize = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
   }, { passive: false });
 
-  const pointers = new Map();
+  function clearPointers() {
+    for (const id of pointers.keys()) {
+      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    }
+    pointers.clear();
+    canvas.classList.remove('dragging');
+  }
+
   function gesture() {
     const [first, second] = pointers.values();
     if (!second) return { x: first.clientX, y: first.clientY, distance: 0 };
@@ -293,14 +341,14 @@ async function start() {
     };
   }
 
-  canvas.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || pointers.size >= 2 || contextLost) return;
+  stage.addEventListener('pointerdown', (event) => {
+    if (event.target !== canvas || event.button !== 0 || pointers.size >= 2 || unavailable) return;
     if (automatic) setAuto(false);
     pointers.set(event.pointerId, event);
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('dragging');
   });
-  canvas.addEventListener('pointermove', (event) => {
+  stage.addEventListener('pointermove', (event) => {
     if (!pointers.has(event.pointerId)) return;
     const before = gesture();
     pointers.set(event.pointerId, event);
@@ -312,14 +360,14 @@ async function start() {
     }
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(type, (event) => {
+    stage.addEventListener(type, (event) => {
       pointers.delete(event.pointerId);
       if (!pointers.size) canvas.classList.remove('dragging');
     });
   }
 
-  canvas.addEventListener('keydown', (event) => {
-    if (contextLost) return;
+  stage.addEventListener('keydown', (event) => {
+    if (event.target !== canvas || unavailable) return;
     const direction = { ArrowLeft: [-0.09, 0], ArrowRight: [0.09, 0], ArrowUp: [0, 0.09], ArrowDown: [0, -0.09] }[event.key];
     if (Array.isArray(direction)) {
       if (automatic) setAuto(false);
@@ -337,14 +385,13 @@ async function start() {
   autoButton.onclick = () => setAuto(!automatic);
   diagramPicker.onchange = () => {
     diagram = diagramPicker.value;
-    if (diagram !== 'bloom' && !classicRenderer) classicRenderer = createClassicRenderer(classicCanvas);
     classicCanvas.hidden = diagram === 'bloom';
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;
     document.querySelector('#diagram-detail').textContent = detail;
     reset();
-    resize();
+    prepareView();
   };
 
   const paletteButtons = buttons.filter((button) => button.dataset.palette !== undefined);
@@ -356,32 +403,96 @@ async function start() {
     };
   }
 
-  canvas.addEventListener('webglcontextlost', (event) => {
-    event.preventDefault();
-    contextLost = true;
-    setAuto(false);
-    message.textContent = '描画が一時停止しました。復旧を待っています…';
-    message.hidden = false;
-    for (const button of buttons) button.disabled = true;
-    diagramPicker.disabled = true;
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
-    contextLost = false;
-    message.hidden = true;
-    for (const button of buttons) button.disabled = false;
-    diagramPicker.disabled = false;
-    resize();
-  });
+  function setControlsEnabled(enabled) {
+    for (const button of buttons) button.disabled = !enabled;
+    diagramPicker.disabled = !enabled;
+  }
 
-  new ResizeObserver(resize).observe(stage);
-  resize();
-  message.hidden = true;
-  for (const button of buttons) button.disabled = false;
-  diagramPicker.disabled = false;
+  function discardClassicRenderer() {
+    classicRenderer?.dispose();
+    classicRenderer = undefined;
+    const replacement = classicCanvas.cloneNode();
+    classicCanvas.replaceWith(replacement);
+    classicCanvas = replacement;
+  }
+
+  function showFailure(error) {
+    console.error(error);
+    unavailable = true;
+    setAuto(false);
+    stopPreview();
+    clearPointers();
+    if (diagram === 'bloom') {
+      if (renderer?.dispose) useWebGL = false;
+      renderer?.dispose?.();
+      renderer = undefined;
+    } else {
+      discardClassicRenderer();
+    }
+    setControlsEnabled(false);
+    messageText.textContent = 'フラクタルを描画できませんでした。';
+    message.hidden = false;
+    retryButton.hidden = false;
+  }
+
+  async function prepareView() {
+    const focusRetry = document.activeElement === retryButton;
+    retryButton.disabled = true;
+    try {
+      if (diagram === 'bloom' && !renderer) {
+        let nextCanvas = canvas.cloneNode();
+        const contextLost = (event) => {
+          if (canvas !== event.currentTarget) return;
+          useWebGL = false;
+          if (diagram === 'bloom') showFailure(new Error('Aurora canvas context lost'));
+          else {
+            renderer?.dispose?.();
+            renderer = undefined;
+          }
+        };
+        if (useWebGL) {
+          try {
+            renderer = await createWebGLRenderer(nextCanvas);
+            nextCanvas.addEventListener('webglcontextlost', contextLost);
+          } catch (error) {
+            console.warn('Using Canvas 2D after WebGL initialization failed.', error);
+            nextCanvas = canvas.cloneNode();
+          }
+        }
+        renderer ??= createCanvasRenderer(nextCanvas);
+        nextCanvas.addEventListener('contextlost', contextLost);
+        canvas.replaceWith(nextCanvas);
+        canvas = nextCanvas;
+      }
+      if (diagram !== 'bloom' && !classicRenderer) {
+        classicRenderer = createClassicRenderer(classicCanvas, showFailure);
+        classicCanvas.addEventListener('contextlost', (event) => {
+          if (classicCanvas !== event.currentTarget) return;
+          if (diagram === 'bloom') discardClassicRenderer();
+          else showFailure(new Error('Classic canvas context lost'));
+        });
+      }
+      unavailable = false;
+      setControlsEnabled(true);
+      message.hidden = true;
+      retryButton.hidden = true;
+      resize(true);
+      if (focusRetry && !unavailable) canvas.focus();
+    } catch (error) {
+      showFailure(error);
+    } finally {
+      retryButton.disabled = false;
+    }
+  }
+
+  retryButton.onclick = prepareView;
+  reset();
+  new ResizeObserver(() => resize()).observe(stage);
+  await prepareView();
 }
 
 start().catch((error) => {
-  message.textContent = 'フラクタルの描画を開始できませんでした。';
+  messageText.textContent = 'フラクタルの描画を開始できませんでした。';
   message.hidden = false;
   console.error(error);
 });
