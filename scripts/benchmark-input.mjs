@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const { values: options } = parseArgs({
@@ -17,6 +18,8 @@ const { values: options } = parseArgs({
     settle: { type: 'boolean', default: false },
     preview: { type: 'boolean', default: false },
     restart: { type: 'boolean', default: false },
+    standalone: { type: 'boolean', default: false },
+    playback: { type: 'boolean', default: false },
     runs: { type: 'string', default: '10' },
     record: { type: 'boolean', default: false },
     dpr: { type: 'string', default: '1' },
@@ -36,13 +39,16 @@ assert(Number.isFinite(inputDpr) && inputDpr > 0, 'Expected a positive device pi
 assert(!(options.settle && options.record), 'Use --record with the input benchmark');
 assert(!(options.settle && options.preview), 'Choose either --settle or --preview');
 assert(!options.restart || options.preview, 'Use --restart with --preview');
+assert(!options.standalone || (options.preview && !options.ref && !options['js-only']), 'Build the working standalone HTML before using --preview --standalone');
+assert(!options.playback || (options.preview && options.record), 'Use --playback with --preview --record');
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
   'classic-renderer.js': [['onMandelbrotFrame?.();', 'globalThis.benchImage?.(job);']],
 };
 if (options.settle || options.preview) {
-  hooks['explorer.js'].push(['      previewTimer = 0;\n      requestDraw();', '      globalThis.benchIdle?.();']);
+  hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
+    '    previewTimer = setTimeout(() => {\n      globalThis.benchIdle?.();', true]);
   hooks['mandelbrot.js'] = [
     ['      const result = await renderMandelbrot(job, () => current === job);',
       '      const benchmarkStart = performance.now();'],
@@ -57,17 +63,20 @@ if (options.settle || options.preview) {
   ];
 }
 const files = new Map();
+function instrument(text, entries) {
+  for (const [needle, injection, replace] of entries) {
+    assert(text.includes(needle), `Benchmark hook missing: ${needle}`);
+    text = text.replaceAll(needle, replace ? injection : `${injection}\n${needle}`);
+  }
+  return text;
+}
+
 async function source(path) {
   if (!files.has(path)) {
     const raw = options.ref
       ? execFileSync('git', ['show', `${options.ref}:${path}`], { cwd: root, encoding: 'utf8', maxBuffer: 4000000 })
       : await readFile(new URL(path, root), 'utf8');
-    let text = raw.replace(/\r\n/g, '\n');
-    for (const [needle, injection, replace] of hooks[path] ?? []) {
-      assert(text.includes(needle), `Benchmark hook missing in ${path}`);
-      text = text.replaceAll(needle, replace ? injection : `${injection}\n${needle}`);
-    }
-    files.set(path, text);
+    files.set(path, instrument(raw.replace(/\r\n/g, '\n'), hooks[path] ?? []));
   }
   return files.get(path);
 }
@@ -119,6 +128,7 @@ function installInputRecorder(measureRecording, measurePreview) {
   let firstInput;
   let previewGaps;
   let finalViewMatches;
+  let staleFullFrames;
   if (measureRecording) {
     const outputs = new WeakSet();
     const staging = new WeakSet();
@@ -180,7 +190,10 @@ function installInputRecorder(measureRecording, measurePreview) {
     frames++;
     if (!measuring || !lastInput) return;
     const drawn = performance.now();
-    if (times && times.submitted < lastInput) return;
+    if (times && times.submitted < lastInput) {
+      if (measurePreview) staleFullFrames++;
+      return;
+    }
     if (measurePreview) {
       const view = matchingInput?.view;
       finalViewMatches = Boolean(view && ['x', 'y', 'level', 'phase'].every((key) => job.view[key] === view[key]));
@@ -207,11 +220,12 @@ function installInputRecorder(measureRecording, measurePreview) {
     previews = [];
     matchingInput = drawnInput = firstInput = lastPreview = finalViewMatches = undefined;
     previewGaps = [];
+    staleFullFrames = 0;
     samples = { drag: [], zoom: [] };
   };
   window.endBench = () => {
     measuring = false;
-    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches,
+    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches, staleFullFrames,
       lastInputPreviewed: Boolean(matchingInput && matchingInput === drawnInput) };
   };
   window.sendBench = async (kind, duration) => {
@@ -284,11 +298,63 @@ function mandelbrotHash(location) {
     : { x: 0n, y: unit << 40n, level: 40, phase: 0 };
   return `#view=1&diagram=mandelbrot&palette=0&x=${camera.x}&y=${camera.y}&level=${camera.level}&phase=${camera.phase}`;
 }
+
+async function verifyPlayback() {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none';
+  document.body.append(video);
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 64;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const snapshot = (source) => {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return context.getImageData(0, 0, canvas.width, canvas.height).data;
+  };
+  const difference = (first, second) => first.reduce((sum, value, index) =>
+    sum + Math.abs(value - second[index]), 0) / first.length;
+  const expected = snapshot(document.querySelector('#classic-view'));
+  const on = (event) => new Promise((resolve) => video.addEventListener(event, resolve, { once: true }));
+  const load = on('loadeddata');
+  video.src = document.querySelector('#recording-download').href;
+  let timeout;
+  try {
+    return await Promise.race([new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(Error('Saved video did not play to completion')), 12000);
+      video.onerror = () => reject(Error('Saved video could not be decoded'));
+    }), (async () => {
+      await load;
+      const ended = on('ended');
+      await video.play();
+      await ended;
+      const seconds = video.currentTime;
+      const frameAt = async (time) => {
+        const seeked = on('seeked');
+        video.currentTime = time;
+        await seeked;
+        const frame = snapshot(video);
+        if (frame[3] !== 255) throw Error('Saved video frame was not decoded');
+        return frame;
+      };
+      const earlier = await frameAt(seconds * 0.25);
+      const last = await frameAt(seconds * 0.96);
+      return { seconds, motion: difference(earlier, last), finalError: difference(expected, last), earlierError: difference(expected, earlier) };
+    })()]);
+  } finally {
+    clearTimeout(timeout);
+    video.remove();
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
 const profilePrefix = 'fractal-benchmark-';
 const tempDirectory = await realpath(tmpdir());
 const profile = await mkdtemp(join(tempDirectory, profilePrefix));
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
-const url = `http://127.0.0.1:${server.address().port}/`;
+let url = `http://127.0.0.1:${server.address().port}/`;
 const chrome = spawn(options.chrome, [
   '--headless=new', '--no-first-run', '--disable-extensions', '--remote-debugging-port=0',
   `--user-data-dir=${profile}`, '--enable-unsafe-swiftshader', 'about:blank',
@@ -297,6 +363,12 @@ let startupError;
 chrome.on('error', (error) => { startupError = error; });
 let socket;
 try {
+  if (options.standalone) {
+    const raw = await readFile(new URL('fractal-explorer.html', root), 'utf8');
+    const page = join(profile, 'fractal-explorer.html');
+    await writeFile(page, instrument(raw.replace(/\r\n/g, '\n'), Object.values(hooks).flat()));
+    url = pathToFileURL(page).href;
+  }
   const portFile = join(profile, 'DevToolsActivePort');
   let port;
   for (let attempt = 0; attempt < 80 && !port; attempt++) {
@@ -316,6 +388,10 @@ try {
   const cdp = connect(socket, exceptions);
   await cdp('Page.enable');
   await cdp('Runtime.enable');
+  if (options.standalone) {
+    await cdp('Network.enable');
+    await cdp('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
+  }
   await cdp('Page.addScriptToEvaluateOnNewDocument', {
     source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview})`,
   });
@@ -352,7 +428,7 @@ try {
 
   async function resetMandelbrot(location) {
     const before = await evaluate('benchFrames()');
-    await evaluate(`history.replaceState(null, '', '/'); window.location.hash = ${JSON.stringify(mandelbrotHash(location))};`);
+    await evaluate(`history.replaceState(null, '', location.href.split('#')[0]); window.location.hash = ${JSON.stringify(mandelbrotHash(location))};`);
     await waitFor(`benchFrames() > ${before}`);
   }
 
@@ -379,9 +455,11 @@ try {
     if (options.preview) {
       for (const location of ['spiral', 'deep']) {
         const samples = [];
+        const playback = [];
         for (let run = 0; run < runs; run++) {
           await resetMandelbrot(location);
           const oldDownload = options.record ? await startRecording() : null;
+          const recordingStart = performance.now();
           await evaluate('startBench()');
           await drive('drag');
           if (options.restart) {
@@ -390,8 +468,18 @@ try {
           }
           await waitFor('Boolean(benchSettled())');
           const sample = await evaluate('endBench()');
+          if (options.playback) await sleep(380);
+          const recordedSeconds = (performance.now() - recordingStart) / 1000;
           if (options.record) await stopRecording(oldDownload);
+          if (options.playback) {
+            const result = await evaluate(`(${verifyPlayback.toString()})()`);
+            assert(Math.abs(result.seconds - recordedSeconds) <= 0.5, `Unexpected video duration: ${JSON.stringify(result)}`);
+            assert(result.motion > 0.15 && result.finalError < result.earlierError && result.finalError <= 8,
+              `Unexpected video content: ${JSON.stringify(result)}`);
+            playback.push(Object.fromEntries(Object.entries(result).map(([key, value]) => [key, +value.toFixed(3)])));
+          }
           assert(sample.finalViewMatches, 'Final full frame does not match the last drag view');
+          assert.equal(sample.staleFullFrames, 0, 'A full frame from before the latest input was displayed');
           assert.equal(sample.drag.length, Math.ceil(duration / 33) * (options.restart ? 2 : 1), 'Unexpected drag sample count');
           assert(sample.previews.every((frame) => Object.values(frame).every(Number.isFinite)), 'Incomplete preview timing');
           samples.push(sample);
@@ -410,6 +498,7 @@ try {
           lastInputPreviewed: samples.filter((sample) => sample.lastInputPreviewed).length,
           fullImageP95: p95(samples.map((sample) => sample.fullImage)),
           ...(options.record && { recordCopies: copies.length, copyP95: p95(copies) }),
+          ...(options.playback && { playback }),
         }));
       }
       continue;
