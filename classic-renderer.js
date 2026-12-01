@@ -1,6 +1,7 @@
 import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes } from './palettes.js';
+import { drawApollonian, drawExhibitPath, drawPythagorasTree } from './geometric-exhibits.js';
 
 export const diagrams = {
   bloom: { pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
@@ -14,7 +15,17 @@ export const diagrams = {
   julia: { raster: true, label: 'ジュリア集合', english: 'Julia Set', detail: '複素数 c を固定し、点ごとに異なる初期値から z² + c を繰り返します。', span: 3.5, yScale: 1, focus: [viewUnit, 0n] },
   ship: { raster: true, maxLevel: 39n, label: 'バーニングシップ', english: 'Burning Ship', detail: '複素数の実部と虚部に絶対値を使うと、船影のような輪郭が現れます。', span: 3.45, yScale: 1, focus: [toViewFixed(-1.755), toViewFixed(0.028)] },
   newton: { raster: true, maxLevel: 39n, label: 'ニュートン・フラクタル', english: 'Newton Fractal', detail: 'z³ = 1 の3つの根のうち、どれに収束するかを色で示します。暗い部分は反復上限内に収束しなかった点です。', span: 3.5, yScale: 1, focus: [0n, 0n] },
+  apollonian: { maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n] },
+  dragon: { maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
+  pythagoras: { maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n] },
+  gosper: { maxLevel: 6n, label: 'ゴスパー曲線', english: 'Gosper Curve', detail: '60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。', span: 2.65, yScale: 1, focus: [0n, 0n] },
 };
+
+export function initialExhibitOptions(name) {
+  if (name === 'dragon') return { generation: 11, progress: 1 };
+  if (name === 'gosper') return { progress: 1 };
+  if (name === 'pythagoras') return { angle: 45 };
+}
 
 export function worldSpan(name, aspect) {
   return diagrams[name].span * Math.max(1, (name === 'mandelbrot' ? 0.92 : 0.80) / aspect);
@@ -133,7 +144,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     dispose() {
       mandelbrot?.dispose();
     },
-    draw(name, view, paletteIndex, preview = false, dragging = false, options) {
+    draw(name, view, paletteIndex, preview = false, dragging = false, options = initialExhibitOptions(name)) {
       const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (diagrams[name].raster) {
@@ -169,6 +180,16 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       context.strokeStyle = gradient;
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
+
+      if (name === 'dragon' || name === 'gosper' || name === 'pythagoras' || name === 'apollonian') {
+        const zoom = 2 ** Number(view.level);
+        const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
+        const appearance = [background, low, mid, high];
+        if (name === 'dragon' || name === 'gosper') drawExhibitPath(context, name, options, projectExhibit, appearance, visible);
+        else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible);
+        else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible);
+        return;
+      }
 
       if (name === 'carpet') {
         function square(left, top, size) {

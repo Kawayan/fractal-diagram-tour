@@ -1,5 +1,5 @@
 import { createCanvasRenderer } from './canvas-renderer.js';
-import { createClassicRenderer, diagrams, worldSpan } from './classic-renderer.js';
+import { createClassicRenderer, diagrams, initialExhibitOptions, worldSpan } from './classic-renderer.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes, patternHighlight } from './palettes.js';
 import { createMandelbrotRenderer } from './mandelbrot.js';
@@ -182,6 +182,10 @@ const highlights = {
   julia: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
   ship: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
   newton: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
+  apollonian: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
+  dragon: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
+  pythagoras: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
+  gosper: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
 };
 
 const smooth = (value) => value * value * (3 - 2 * value);
@@ -329,6 +333,8 @@ async function start() {
   let diagramOptions;
   let mandelbrotReturn;
   let pickingJulia = false;
+  let pathPlaying = false;
+  let pathTime;
   let previewTimer = 0;
   let dragPreview = false;
   let autoFocus;
@@ -377,6 +383,11 @@ async function start() {
   }
 
   function drawView(now) {
+    if (pathPlaying) {
+      diagramOptions.progress = Math.min(1, diagramOptions.progress + (now - (pathTime ?? now)) / 4500);
+      pathTime = now;
+      if (diagramOptions.progress === 1) setPathPlaying(false);
+    }
     if (tour && !tour.paused) {
       tour.start ??= now - tour.elapsed;
       tour.elapsed = Math.max(tour.elapsed, Math.min(tour.plan.duration, now - tour.start));
@@ -416,7 +427,7 @@ async function start() {
     zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
       : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
-    if (automatic || zoomAnimation || (tour && !tour.paused)) requestDraw();
+    if (automatic || zoomAnimation || (tour && !tour.paused) || pathPlaying) requestDraw();
   }
 
   function requestDraw() {
@@ -473,6 +484,50 @@ async function start() {
   const juliaOptions = document.querySelector('#julia-options');
   const juliaPreset = document.querySelector('#julia-preset');
   const juliaBack = juliaOptions.querySelector('button');
+  const pathOptions = document.querySelector('#path-options');
+  const pathGeneration = document.querySelector('#path-generation');
+  const pathGenerationValue = document.querySelector('#path-generation-value');
+  const pathPlay = pathOptions.querySelector('button');
+  const treeOptions = document.querySelector('#tree-options');
+  const treeAngle = document.querySelector('#tree-angle');
+  const treeAngleValue = document.querySelector('#tree-angle-value');
+
+  function setPathPlaying(value) {
+    pathPlaying = value;
+    pathTime = undefined;
+    pathPlay.textContent = value ? '一時停止' : diagramOptions?.progress < 1 ? '描画を再開' : '線を描き始める';
+  }
+
+  function updateGeometryControls() {
+    pathOptions.hidden = diagram !== 'dragon' && diagram !== 'gosper';
+    pathGeneration.parentElement.hidden = pathGenerationValue.hidden = diagram !== 'dragon';
+    if (diagram === 'dragon') {
+      pathGeneration.value = diagramOptions.generation;
+      pathGenerationValue.textContent = diagramOptions.generation;
+    }
+    treeOptions.hidden = diagram !== 'pythagoras';
+    if (diagram === 'pythagoras') {
+      treeAngle.value = diagramOptions.angle;
+      treeAngleValue.textContent = `${diagramOptions.angle}°`;
+    }
+    setPathPlaying(false);
+  }
+
+  pathGeneration.oninput = () => {
+    diagramOptions.generation = pathGeneration.valueAsNumber;
+    pathGenerationValue.textContent = pathGeneration.value;
+    requestDraw();
+  };
+  treeAngle.oninput = () => {
+    diagramOptions.angle = treeAngle.valueAsNumber;
+    treeAngleValue.textContent = `${treeAngle.value}°`;
+    requestDraw();
+  };
+  pathPlay.onclick = () => {
+    if (!pathPlaying && diagramOptions.progress === 1) diagramOptions.progress = 0;
+    setPathPlaying(!pathPlaying);
+    requestDraw();
+  };
 
   function setJuliaPicking(value) {
     pickingJulia = value;
@@ -774,7 +829,7 @@ async function start() {
     setJuliaPicking(false);
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
-    diagramOptions = name === 'julia' ? shared?.options ?? juliaPresets[0] : undefined;
+    diagramOptions = shared?.options ?? (name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name));
     classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
@@ -789,6 +844,7 @@ async function start() {
       else classicView = shared.camera;
     }
     updateJuliaControls();
+    updateGeometryControls();
     updateTourControls();
     await prepareView();
     if (!unavailable && !reducedMotion?.matches) {
@@ -926,6 +982,8 @@ async function start() {
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
     juliaPreset.disabled = !enabled;
+    pathGeneration.disabled = !enabled;
+    treeAngle.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
     recording.setReady(enabled);
   }

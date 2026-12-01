@@ -145,6 +145,15 @@
             </select>
             <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
           </div>
+          <div id="path-options" class="group" hidden>
+            <label>描画世代 <input id="path-generation" type="range" min="3" max="13" step="1" value="11" disabled></label>
+            <output id="path-generation-value" aria-hidden="true"></output>
+            <button type="button" data-action="path-play" disabled>線を描き始める</button>
+          </div>
+          <div id="tree-options" class="group" hidden>
+            <label>枝の角度 <input id="tree-angle" type="range" min="25" max="65" step="1" value="45" disabled></label>
+            <output id="tree-angle-value" aria-hidden="true"></output>
+          </div>
         </div>
         <div class="controls">
           <div class="group" role="group" aria-label="配色">
@@ -969,6 +978,137 @@ function createMandelbrotRenderer(present, onError) {
   };
 }
 
+const exhibitPaths = new Map();
+
+function getExhibitPath(name, generation) {
+  const key = `${name}:${generation}`;
+  if (exhibitPaths.has(key)) return exhibitPaths.get(key);
+  const points = [[0, 0]];
+  let x = 0;
+  let y = 0;
+  let heading = 0;
+  const advance = (angle) => {
+    x += Math.cos(heading * angle);
+    y += Math.sin(heading * angle);
+    points.push([x, y]);
+  };
+  if (name === 'dragon') {
+    for (let i = 1; i <= 2 ** generation; i++) {
+      advance(Math.PI / 2);
+      heading += (((i & -i) << 1) & i) ? -1 : 1;
+    }
+  } else {
+    const rules = { A: 'A-B--B+A++AA+B-', B: '+A-BB--B-A++A+B' };
+    const trace = (letter, depth) => {
+      if (letter === '+') heading++;
+      else if (letter === '-') heading--;
+      else if (!depth) advance(Math.PI / 3);
+      else for (const next of rules[letter]) trace(next, depth - 1);
+    };
+    trace('A', generation);
+  }
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const bounds = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const centerX = (bounds[0] + bounds[1]) / 2;
+  const centerY = (bounds[2] + bounds[3]) / 2;
+  const span = Math.max(bounds[1] - bounds[0], bounds[3] - bounds[2]);
+  const path = points.map(([x, y]) => [2 * (x - centerX) / span, 2 * (y - centerY) / span]);
+  exhibitPaths.set(key, path);
+  return path;
+}
+
+function drawExhibitPath(context, name, options, project, palette, visible) {
+  const path = getExhibitPath(name, name === 'dragon' ? options.generation : 5);
+  const end = Math.floor((path.length - 1) * options.progress);
+  context.lineWidth = 1.25;
+  context.strokeStyle = palette[2];
+  context.beginPath();
+  let penDown = false;
+  for (let i = 1; i <= end; i++) {
+    const [x1, y1] = project(...path[i - 1]);
+    const [x2, y2] = project(...path[i]);
+    if (!visible(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2))) {
+      penDown = false;
+      continue;
+    }
+    if (!penDown) context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    penDown = true;
+  }
+  context.stroke();
+}
+
+function drawPythagorasTree(context, angle, project, factor, palette, visible) {
+  const theta = angle * Math.PI / 180;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  const shrink = Math.max(cos, sin);
+  const stack = [[-0.23, -1.05, 0.46, 0, 0]];
+  while (stack.length) {
+    const [x, y, dx, dy, depth] = stack.pop();
+    const size = Math.hypot(dx, dy) * factor;
+    if (size < 0.7) continue;
+    const [px, py] = project(x, y);
+    const reach = 2 * size / (1 - shrink);
+    if (!visible(px - reach, py - reach, px + reach, py + reach)) continue;
+    const topX = x - dy;
+    const topY = y + dx;
+    context.fillStyle = palette[1 + Math.min(2, Math.floor(depth / 3))];
+    context.beginPath();
+    context.moveTo(px, py);
+    context.lineTo(...project(x + dx, y + dy));
+    context.lineTo(...project(topX + dx, topY + dy));
+    context.lineTo(...project(topX, topY));
+    context.fill();
+    if (depth === 17) continue;
+    const leftX = (dx * cos - dy * sin) * cos;
+    const leftY = (dy * cos + dx * sin) * cos;
+    stack.push([topX, topY, leftX, leftY, depth + 1],
+      [topX + leftX, topY + leftY, dx - leftX, dy - leftY, depth + 1]);
+  }
+}
+
+function drawApollonian(context, project, factor, palette, visible) {
+  // Store each circle as curvature and curvature times its center.
+  const initial = [[-1, 0, 0], [2, -1, 0], [2, 1, 0], [3, 0, 2]];
+  const paint = ([k, kx, ky], depth) => {
+    const radius = factor / Math.abs(k);
+    const [x, y] = project(kx / k, ky / k);
+    if (!visible(x - radius, y - radius, x + radius, y + radius)) return;
+    context.strokeStyle = palette[1 + (depth % 3)];
+    context.beginPath();
+    context.arc(x, y, radius, 0, 2 * Math.PI);
+    context.stroke();
+  };
+  for (const circle of initial) paint(circle, 0);
+  const stack = [[initial, -1, 0]];
+  let examined = 0;
+  while (stack.length && examined++ < 120000) {
+    const [quad, last, depth] = stack.pop();
+    const sum = quad.reduce(([a, b, c], [k, kx, ky]) => [a + k, b + kx, c + ky], [0, 0, 0]);
+    for (let i = 0; i < 4; i++) {
+      if (i === last) continue;
+      const next = sum.map((value, j) => 2 * value - 3 * quad[i][j]);
+      const k = next[0];
+      if (k <= 0 || factor / k < 0.85) continue;
+      const others = quad.filter((_, j) => j !== i);
+      if (others.every(([bend]) => bend > 0)) {
+        // The descendants of an inner gap stay within its three circle centers.
+        const centers = others.map(([bend, kx, ky]) => project(kx / bend, ky / bend));
+        const xs = centers.map(([x]) => x);
+        const ys = centers.map(([, y]) => y);
+        if (!visible(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))) continue;
+      }
+      paint(next, depth + 1);
+      if (depth >= 512) continue;
+      const following = quad.slice();
+      following[i] = next;
+      stack.push([following, i, depth + 1]);
+    }
+  }
+}
+
 const diagrams = {
   bloom: { pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
   rosette: { pattern: 1, label: '星紋', english: 'Star Rosettes', detail: '八つの花弁と輪が重なり、拡大するたびに小さな星紋が現れます。' },
@@ -981,7 +1121,17 @@ const diagrams = {
   julia: { raster: true, label: 'ジュリア集合', english: 'Julia Set', detail: '複素数 c を固定し、点ごとに異なる初期値から z² + c を繰り返します。', span: 3.5, yScale: 1, focus: [viewUnit, 0n] },
   ship: { raster: true, maxLevel: 39n, label: 'バーニングシップ', english: 'Burning Ship', detail: '複素数の実部と虚部に絶対値を使うと、船影のような輪郭が現れます。', span: 3.45, yScale: 1, focus: [toViewFixed(-1.755), toViewFixed(0.028)] },
   newton: { raster: true, maxLevel: 39n, label: 'ニュートン・フラクタル', english: 'Newton Fractal', detail: 'z³ = 1 の3つの根のうち、どれに収束するかを色で示します。暗い部分は反復上限内に収束しなかった点です。', span: 3.5, yScale: 1, focus: [0n, 0n] },
+  apollonian: { maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n] },
+  dragon: { maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
+  pythagoras: { maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n] },
+  gosper: { maxLevel: 6n, label: 'ゴスパー曲線', english: 'Gosper Curve', detail: '60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。', span: 2.65, yScale: 1, focus: [0n, 0n] },
 };
+
+function initialExhibitOptions(name) {
+  if (name === 'dragon') return { generation: 11, progress: 1 };
+  if (name === 'gosper') return { progress: 1 };
+  if (name === 'pythagoras') return { angle: 45 };
+}
 
 function worldSpan(name, aspect) {
   return diagrams[name].span * Math.max(1, (name === 'mandelbrot' ? 0.92 : 0.80) / aspect);
@@ -1100,7 +1250,7 @@ function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     dispose() {
       mandelbrot?.dispose();
     },
-    draw(name, view, paletteIndex, preview = false, dragging = false, options) {
+    draw(name, view, paletteIndex, preview = false, dragging = false, options = initialExhibitOptions(name)) {
       const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (diagrams[name].raster) {
@@ -1136,6 +1286,16 @@ function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       context.strokeStyle = gradient;
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
+
+      if (name === 'dragon' || name === 'gosper' || name === 'pythagoras' || name === 'apollonian') {
+        const zoom = 2 ** Number(view.level);
+        const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
+        const appearance = [background, low, mid, high];
+        if (name === 'dragon' || name === 'gosper') drawExhibitPath(context, name, options, projectExhibit, appearance, visible);
+        else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible);
+        else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible);
+        return;
+      }
 
       if (name === 'carpet') {
         function square(left, top, size) {
@@ -1232,8 +1392,17 @@ function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
     params.set('cy', String(options.y));
     params.set('cl', String(options.level));
   }
+  for (const key of Object.keys(exhibitOptionRanges[diagram] ?? {})) {
+    params.set(key, String(options?.[key]));
+  }
   return `#${params}`;
 }
+
+const exhibitOptionRanges = {
+  dragon: { generation: [3, 13, true], progress: [0, 1] },
+  gosper: { progress: [0, 1] },
+  pythagoras: { angle: [25, 65, true] },
+};
 
 function decodeSharedView(hash, diagrams, paletteCount) {
   // Keep externally supplied BigInts and shifts within browser memory limits.
@@ -1261,6 +1430,16 @@ function decodeSharedView(hash, diagrams, paletteCount) {
     const [cx, cy, cl] = parts.map(BigInt);
     if (cl < -4n || cl > 65536n) return;
     shared.options = { x: cx, y: cy, level: cl };
+  }
+  if (Object.hasOwn(exhibitOptionRanges, diagram)) {
+    shared.options = {};
+    for (const [key, [min, max, integer]] of Object.entries(exhibitOptionRanges[diagram])) {
+      const raw = params.get(key) ?? '';
+      if (!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(raw)) return;
+      const value = Number(raw);
+      if (value < min || value > max || (integer && !Number.isInteger(value))) return;
+      shared.options[key] = value;
+    }
   }
   return shared;
 }
@@ -1596,6 +1775,10 @@ const highlights = {
   julia: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
   ship: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
   newton: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
+  apollonian: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
+  dragon: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
+  pythagoras: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
+  gosper: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
 };
 
 const smooth = (value) => value * value * (3 - 2 * value);
@@ -1743,6 +1926,8 @@ async function start() {
   let diagramOptions;
   let mandelbrotReturn;
   let pickingJulia = false;
+  let pathPlaying = false;
+  let pathTime;
   let previewTimer = 0;
   let dragPreview = false;
   let autoFocus;
@@ -1791,6 +1976,11 @@ async function start() {
   }
 
   function drawView(now) {
+    if (pathPlaying) {
+      diagramOptions.progress = Math.min(1, diagramOptions.progress + (now - (pathTime ?? now)) / 4500);
+      pathTime = now;
+      if (diagramOptions.progress === 1) setPathPlaying(false);
+    }
     if (tour && !tour.paused) {
       tour.start ??= now - tour.elapsed;
       tour.elapsed = Math.max(tour.elapsed, Math.min(tour.plan.duration, now - tour.start));
@@ -1830,7 +2020,7 @@ async function start() {
     zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
       : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
-    if (automatic || zoomAnimation || (tour && !tour.paused)) requestDraw();
+    if (automatic || zoomAnimation || (tour && !tour.paused) || pathPlaying) requestDraw();
   }
 
   function requestDraw() {
@@ -1887,6 +2077,50 @@ async function start() {
   const juliaOptions = document.querySelector('#julia-options');
   const juliaPreset = document.querySelector('#julia-preset');
   const juliaBack = juliaOptions.querySelector('button');
+  const pathOptions = document.querySelector('#path-options');
+  const pathGeneration = document.querySelector('#path-generation');
+  const pathGenerationValue = document.querySelector('#path-generation-value');
+  const pathPlay = pathOptions.querySelector('button');
+  const treeOptions = document.querySelector('#tree-options');
+  const treeAngle = document.querySelector('#tree-angle');
+  const treeAngleValue = document.querySelector('#tree-angle-value');
+
+  function setPathPlaying(value) {
+    pathPlaying = value;
+    pathTime = undefined;
+    pathPlay.textContent = value ? '一時停止' : diagramOptions?.progress < 1 ? '描画を再開' : '線を描き始める';
+  }
+
+  function updateGeometryControls() {
+    pathOptions.hidden = diagram !== 'dragon' && diagram !== 'gosper';
+    pathGeneration.parentElement.hidden = pathGenerationValue.hidden = diagram !== 'dragon';
+    if (diagram === 'dragon') {
+      pathGeneration.value = diagramOptions.generation;
+      pathGenerationValue.textContent = diagramOptions.generation;
+    }
+    treeOptions.hidden = diagram !== 'pythagoras';
+    if (diagram === 'pythagoras') {
+      treeAngle.value = diagramOptions.angle;
+      treeAngleValue.textContent = `${diagramOptions.angle}°`;
+    }
+    setPathPlaying(false);
+  }
+
+  pathGeneration.oninput = () => {
+    diagramOptions.generation = pathGeneration.valueAsNumber;
+    pathGenerationValue.textContent = pathGeneration.value;
+    requestDraw();
+  };
+  treeAngle.oninput = () => {
+    diagramOptions.angle = treeAngle.valueAsNumber;
+    treeAngleValue.textContent = `${treeAngle.value}°`;
+    requestDraw();
+  };
+  pathPlay.onclick = () => {
+    if (!pathPlaying && diagramOptions.progress === 1) diagramOptions.progress = 0;
+    setPathPlaying(!pathPlaying);
+    requestDraw();
+  };
 
   function setJuliaPicking(value) {
     pickingJulia = value;
@@ -2188,7 +2422,7 @@ async function start() {
     setJuliaPicking(false);
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
-    diagramOptions = name === 'julia' ? shared?.options ?? juliaPresets[0] : undefined;
+    diagramOptions = shared?.options ?? (name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name));
     classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
@@ -2203,6 +2437,7 @@ async function start() {
       else classicView = shared.camera;
     }
     updateJuliaControls();
+    updateGeometryControls();
     updateTourControls();
     await prepareView();
     if (!unavailable && !reducedMotion?.matches) {
@@ -2340,6 +2575,8 @@ async function start() {
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
     juliaPreset.disabled = !enabled;
+    pathGeneration.disabled = !enabled;
+    treeAngle.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
     recording.setReady(enabled);
   }
