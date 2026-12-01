@@ -1569,7 +1569,13 @@ function drawPlant(context, preset, project, palette, visible) {
 function drawPenrose(context, mode, project, visible, palette, preview) {
   const golden = 2 / (1 + Math.sqrt(5));
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const stack = [[false, [-3.5, 0], [3.5, 0], -1, 7], [false, [-3.5, 0], [3.5, 0], 1, 7]];
+  const halfAngle = Math.PI / 5;
+  const dartSide = 4.4;
+  const dartTip = [-dartSide * Math.cos(halfAngle) / 2, 0];
+  const dartCorner = [dartTip[0] + dartSide * Math.cos(halfAngle), dartSide * Math.sin(halfAngle)];
+  const stack = mode
+    ? [[false, dartTip, [dartCorner[0], -dartCorner[1]], 1, 7], [false, dartTip, dartCorner, -1, 7]]
+    : [[false, [-3.5, 0], [3.5, 0], -1, 7], [false, [-3.5, 0], [3.5, 0], 1, 7]];
   const fills = [new Path2D(), new Path2D()];
   const edges = new Path2D();
   while (stack.length) {
@@ -1740,7 +1746,7 @@ float scene(vec3 point) {
     if (radius > 4.0 || i >= 5 + 2 * depth) break;
     float safeRadius = max(radius, 0.000001);
     float theta = 8.0 * acos(clamp(z.z / safeRadius, -1.0, 1.0));
-    float phi = 8.0 * atan(z.y, z.x);
+    float phi = abs(z.x) + abs(z.y) > 0.0 ? 8.0 * atan(z.y, z.x) : 0.0;
     float power = pow(radius, 7.0);
     derivative = 8.0 * power * derivative + 1.0;
     z = radius * power * vec3(sin(theta) * cos(phi), sin(theta) * sin(phi), cos(theta)) + point;
@@ -1919,7 +1925,7 @@ function initialExhibitOptions(name) {
   if (name === 'dla') return { seed: 103, particles: 850, shape: 0 };
   if (name === 'flame') return { preset: 0 };
   if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
-  if (diagrams[name].solid) return { yaw: 0.62, pitch: 0.34, depth: 2 };
+  if (diagrams[name]?.solid) return { yaw: 0.62, pitch: 0.34, depth: 2 };
   return initialCurveOptions(name);
 }
 

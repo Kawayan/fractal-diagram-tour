@@ -160,7 +160,13 @@ export function drawPlant(context, preset, project, palette, visible) {
 export function drawPenrose(context, mode, project, visible, palette, preview) {
   const golden = 2 / (1 + Math.sqrt(5));
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const stack = [[false, [-3.5, 0], [3.5, 0], -1, 7], [false, [-3.5, 0], [3.5, 0], 1, 7]];
+  const halfAngle = Math.PI / 5;
+  const dartSide = 4.4;
+  const dartTip = [-dartSide * Math.cos(halfAngle) / 2, 0];
+  const dartCorner = [dartTip[0] + dartSide * Math.cos(halfAngle), dartSide * Math.sin(halfAngle)];
+  const stack = mode
+    ? [[false, dartTip, [dartCorner[0], -dartCorner[1]], 1, 7], [false, dartTip, dartCorner, -1, 7]]
+    : [[false, [-3.5, 0], [3.5, 0], -1, 7], [false, [-3.5, 0], [3.5, 0], 1, 7]];
   const fills = [new Path2D(), new Path2D()];
   const edges = new Path2D();
   while (stack.length) {

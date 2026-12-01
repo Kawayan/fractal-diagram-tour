@@ -15,7 +15,7 @@ float scene(vec3 point) {
     if (radius > 4.0 || i >= 5 + 2 * depth) break;
     float safeRadius = max(radius, 0.000001);
     float theta = 8.0 * acos(clamp(z.z / safeRadius, -1.0, 1.0));
-    float phi = 8.0 * atan(z.y, z.x);
+    float phi = abs(z.x) + abs(z.y) > 0.0 ? 8.0 * atan(z.y, z.x) : 0.0;
     float power = pow(radius, 7.0);
     derivative = 8.0 * power * derivative + 1.0;
     z = radius * power * vec3(sin(theta) * cos(phi), sin(theta) * sin(phi), cos(theta)) + point;
