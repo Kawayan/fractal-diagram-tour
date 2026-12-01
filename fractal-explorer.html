@@ -10,7 +10,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; min-width: 280px; }
     button { font: inherit; cursor: pointer; }
-    button:focus-visible, summary:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
+    button:focus-visible, summary:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
     .shell { max-width: 1500px; margin: auto; padding: clamp(15px, 3.2vw, 48px); }
     header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 22px; }
     h1 { font-size: clamp(1.65rem, 4.4vw, 3rem); margin: 0; letter-spacing: -.055em; line-height: 1.1; }
@@ -35,6 +35,11 @@
     .zoom-buttons { position: absolute; z-index: 1; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; }
     .zoom-buttons button { width: 46px; height: 46px; padding: 0; font-size: 1.4rem; }
     .fullscreen-button { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); font-size: .85rem; }
+    .recording-controls { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); left: max(14px, env(safe-area-inset-left, 0px)); max-width: 54%; display: grid; justify-items: start; gap: 6px; font-size: .85rem; }
+    .recording-controls .recording { border-color: #f58f9d; background: #3c1826; color: #ffe2e6; }
+    .recording-controls .recording::before { content: ''; display: inline-block; width: .65em; height: .65em; margin-right: .5em; border-radius: 50%; background: #ff7c91; }
+    .recording-controls a, .recording-controls p { margin: 0; padding: 8px 10px; border-radius: 8px; background: #151827; color: #f0f2fc; }
+    .recording-controls p:empty { display: none; }
     button { border: 1px solid #3a3d57; border-radius: 10px; background: #151827; padding: 9px 13px; min-height: 42px; color: #e8eaf8; }
     button:hover { background: #23283c; border-color: #848bac; }
     button[aria-pressed="true"], button.moving { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
@@ -96,6 +101,11 @@
         <div class="message" id="message">
           <p id="message-text" role="status">フラクタルを読み込み中…</p>
           <button type="button" data-action="retry" hidden>描画を再試行</button>
+        </div>
+        <div class="recording-controls">
+          <button type="button" data-action="record" disabled>録画</button>
+          <a id="recording-download" hidden>動画を保存</a>
+          <p id="recording-status" role="status"></p>
         </div>
         <button type="button" class="fullscreen-button" data-action="fullscreen">全画面</button>
         <div class="zoom-buttons" role="group" aria-label="ズーム操作">
@@ -1049,6 +1059,128 @@ function decodeSharedView(hash, diagrams, paletteCount) {
   return { diagram, palette, camera: { x, y, level, phase } };
 }
 
+const videoFormats = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+
+function setupRecording(button, download, status, viewSize, drawFirstFrame) {
+  const supported = typeof window.MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+  const framesPerSecond = 30;
+  let ready = false;
+  let session;
+  let downloadUrl;
+
+  function updateButton() {
+    const active = session?.recorder.state === 'recording';
+    button.disabled = !supported || (session ? !active : !ready);
+    button.textContent = active ? '録画を停止' : '録画';
+    button.classList.toggle('recording', active);
+  }
+
+  function save(sessionAtStop) {
+    if (session !== sessionAtStop) return;
+    const { recorder, stream, chunks, timer, error, moveFocus } = sessionAtStop;
+    clearInterval(timer);
+    for (const track of stream.getTracks()) track.stop();
+    session = undefined;
+    if (chunks.length && !error) {
+      const type = chunks[0].type || recorder.mimeType || 'video/webm';
+      const file = new Blob(chunks, { type });
+      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+      downloadUrl = URL.createObjectURL(file);
+      download.href = downloadUrl;
+      download.download = `fractal.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+      download.hidden = false;
+      status.textContent = '';
+      if (moveFocus && [document.body, button].includes(document.activeElement)) download.focus();
+    } else {
+      status.textContent = error ? '録画を完了できませんでした。' : '保存できる映像がまだありません。';
+    }
+    updateButton();
+  }
+
+  function stop() {
+    if (session?.recorder.state !== 'recording') return;
+    session.moveFocus = document.activeElement === button;
+    clearInterval(session.timer);
+    session.recorder.stop();
+    status.textContent = '動画を準備中…';
+    updateButton();
+  }
+
+  function capture(surface) {
+    if (session?.recorder.state !== 'recording' || !surface.width || !surface.height) return;
+    const { drawing, width, height } = session;
+    const factor = Math.min(width / surface.width, height / surface.height);
+    const drawnWidth = surface.width * factor;
+    const drawnHeight = surface.height * factor;
+    drawing.fillRect(0, 0, width, height);
+    drawing.drawImage(surface, (width - drawnWidth) / 2, (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+  }
+
+  function begin() {
+    const size = viewSize();
+    const ratio = Math.min(window.devicePixelRatio || 1, 2,
+      1920 / Math.max(size.width, size.height), 1080 / Math.min(size.width, size.height));
+    const width = Math.max(2, Math.round(size.width * ratio / 2) * 2);
+    const height = Math.max(2, Math.round(size.height * ratio / 2) * 2);
+    const latest = document.createElement('canvas');
+    const output = document.createElement('canvas');
+    latest.width = output.width = width;
+    latest.height = output.height = height;
+    const drawing = latest.getContext('2d', { alpha: false });
+    const encoding = output.getContext('2d', { alpha: false });
+    let stream;
+    let next;
+    try {
+      if (!drawing || !encoding) throw new Error('Recording canvas unavailable');
+      stream = output.captureStream(framesPerSecond);
+      const mimeType = videoFormats.find((type) => MediaRecorder.isTypeSupported?.(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      next = { recorder, stream, drawing, width, height, chunks: [] };
+      recorder.ondataavailable = ({ data }) => {
+        if (data.size) next.chunks.push(data);
+      };
+      recorder.onstop = () => save(next);
+      recorder.onerror = () => {
+        next.error = true;
+        save(next);
+      };
+      session = next;
+      recorder.start(1000);
+      drawFirstFrame();
+      // Copy the latest painted image even while the view is stationary.
+      next.timer = setInterval(() => encoding.drawImage(latest, 0, 0), 1000 / framesPerSecond);
+      encoding.drawImage(latest, 0, 0);
+      status.textContent = '';
+      updateButton();
+    } catch (error) {
+      console.warn('Could not start recording.', error);
+      if (next) {
+        next.error = true;
+        if (next.recorder.state === 'recording') next.recorder.stop();
+        save(next);
+      } else {
+        for (const track of stream?.getTracks() ?? []) track.stop();
+      }
+      status.textContent = '録画を開始できませんでした。';
+      updateButton();
+    }
+  }
+
+  if (!supported) button.title = 'このブラウザーでは動画の録画に対応していません。';
+  button.onclick = () => {
+    if (session) stop();
+    else if (supported && ready) begin();
+  };
+  updateButton();
+  return {
+    capture,
+    setReady(value) {
+      ready = value;
+      updateButton();
+    },
+  };
+}
+
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
 let classicCanvas = document.querySelector('#classic-view');
@@ -1064,7 +1196,8 @@ const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
 const tourButton = document.querySelector('[data-action="tour"]');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
-const buttons = [...document.querySelectorAll('button[disabled]')];
+const recordButton = document.querySelector('[data-action="record"]');
+const buttons = [...document.querySelectorAll('button[disabled]')].filter((button) => button !== recordButton);
 
 const fragmentShader = /* glsl */ `
   varying vec2 vUv;
@@ -1367,6 +1500,15 @@ async function start() {
   let zoomAnimation;
   const pointers = new Map();
   const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
+  const recording = setupRecording(
+    recordButton, document.querySelector('#recording-download'), document.querySelector('#recording-status'),
+    () => ({ width, height }),
+    () => {
+      if (isPattern()) drawPattern();
+      else if (diagram !== 'mandelbrot' || mandelbrotFrameReady) recording.capture(classicCanvas);
+      requestDraw();
+    },
+  );
 
   const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
   function updateOffsets(centerX, centerY) {
@@ -1384,6 +1526,7 @@ async function start() {
   function drawPattern() {
     updateOffsets(x, y);
     renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
+    recording.capture(canvas);
   }
 
   function draw(now) {
@@ -1427,6 +1570,7 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer));
+      if (diagram !== 'mandelbrot') recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
     const zoomPhase = isPattern() ? phase : classicView.phase;
@@ -1859,6 +2003,7 @@ async function start() {
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
+    recording.setReady(enabled);
   }
 
   function discardClassicRenderer() {
@@ -1919,7 +2064,9 @@ async function start() {
       }
       if (!isPattern() && !classicRenderer) {
         classicRenderer = createClassicRenderer(classicCanvas, showFailure, () => {
+          if (diagram !== 'mandelbrot') return;
           mandelbrotFrameReady = true;
+          recording.capture(classicCanvas);
         });
         classicCanvas.addEventListener('contextlost', (event) => {
           if (classicCanvas !== event.currentTarget) return;

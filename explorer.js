@@ -4,6 +4,7 @@ import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes, patternHighlight } from './palettes.js';
 import { createMandelbrotRenderer } from './mandelbrot.js';
 import { decodeSharedView, encodeSharedView } from './shared-view.js';
+import { setupRecording } from './recording.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -20,7 +21,8 @@ const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
 const tourButton = document.querySelector('[data-action="tour"]');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
-const buttons = [...document.querySelectorAll('button[disabled]')];
+const recordButton = document.querySelector('[data-action="record"]');
+const buttons = [...document.querySelectorAll('button[disabled]')].filter((button) => button !== recordButton);
 
 const fragmentShader = /* glsl */ `
   varying vec2 vUv;
@@ -323,6 +325,15 @@ async function start() {
   let zoomAnimation;
   const pointers = new Map();
   const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
+  const recording = setupRecording(
+    recordButton, document.querySelector('#recording-download'), document.querySelector('#recording-status'),
+    () => ({ width, height }),
+    () => {
+      if (isPattern()) drawPattern();
+      else if (diagram !== 'mandelbrot' || mandelbrotFrameReady) recording.capture(classicCanvas);
+      requestDraw();
+    },
+  );
 
   const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
   function updateOffsets(centerX, centerY) {
@@ -340,6 +351,7 @@ async function start() {
   function drawPattern() {
     updateOffsets(x, y);
     renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
+    recording.capture(canvas);
   }
 
   function draw(now) {
@@ -383,6 +395,7 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette, automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer));
+      if (diagram !== 'mandelbrot') recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
     const zoomPhase = isPattern() ? phase : classicView.phase;
@@ -815,6 +828,7 @@ async function start() {
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
     autoSpeedInput.disabled = !enabled;
+    recording.setReady(enabled);
   }
 
   function discardClassicRenderer() {
@@ -875,7 +889,9 @@ async function start() {
       }
       if (!isPattern() && !classicRenderer) {
         classicRenderer = createClassicRenderer(classicCanvas, showFailure, () => {
+          if (diagram !== 'mandelbrot') return;
           mandelbrotFrameReady = true;
+          recording.capture(classicCanvas);
         });
         classicCanvas.addEventListener('contextlost', (event) => {
           if (classicCanvas !== event.currentTarget) return;
