@@ -13,8 +13,17 @@ export function encodeSharedView(diagram, palette, { x, y, level, phase }, optio
     params.set('cy', String(options.y));
     params.set('cl', String(options.level));
   }
+  for (const key of Object.keys(exhibitOptionRanges[diagram] ?? {})) {
+    params.set(key, String(options?.[key]));
+  }
   return `#${params}`;
 }
+
+const exhibitOptionRanges = {
+  dragon: { generation: [3, 13, true], progress: [0, 1] },
+  gosper: { progress: [0, 1] },
+  pythagoras: { angle: [25, 65, true] },
+};
 
 export function decodeSharedView(hash, diagrams, paletteCount) {
   // Keep externally supplied BigInts and shifts within browser memory limits.
@@ -42,6 +51,16 @@ export function decodeSharedView(hash, diagrams, paletteCount) {
     const [cx, cy, cl] = parts.map(BigInt);
     if (cl < -4n || cl > 65536n) return;
     shared.options = { x: cx, y: cy, level: cl };
+  }
+  if (Object.hasOwn(exhibitOptionRanges, diagram)) {
+    shared.options = {};
+    for (const [key, [min, max, integer]] of Object.entries(exhibitOptionRanges[diagram])) {
+      const raw = params.get(key) ?? '';
+      if (!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(raw)) return;
+      const value = Number(raw);
+      if (value < min || value > max || (integer && !Number.isInteger(value))) return;
+      shared.options[key] = value;
+    }
   }
   return shared;
 }

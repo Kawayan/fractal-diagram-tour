@@ -145,6 +145,15 @@
             </select>
             <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
           </div>
+          <div id="path-options" class="group" hidden>
+            <label>描画世代 <input id="path-generation" type="range" min="3" max="13" step="1" value="11" disabled></label>
+            <output id="path-generation-value" aria-hidden="true"></output>
+            <button type="button" data-action="path-play" disabled>線を描き始める</button>
+          </div>
+          <div id="tree-options" class="group" hidden>
+            <label>枝の角度 <input id="tree-angle" type="range" min="25" max="65" step="1" value="45" disabled></label>
+            <output id="tree-angle-value" aria-hidden="true"></output>
+          </div>
         </div>
         <div class="controls">
           <div class="group" role="group" aria-label="配色">
