@@ -626,7 +626,7 @@ async function start() {
     pointers.set(event.pointerId, event);
     const after = gesture();
     const vertical = (after.y - before.y) / height;
-    const invertVertical = diagram === 'menger' && event.pointerType === 'mouse' && !after.distance;
+    const invertVertical = isSolid() && event.pointerType === 'mouse' && !after.distance;
     moveBy((before.x - after.x) / height, invertVertical ? -vertical : vertical, !after.distance);
     if (after.distance) {
       const delta = Math.max(-4, Math.min(4, Math.log2(after.distance / before.distance)));

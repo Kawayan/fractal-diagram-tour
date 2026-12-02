@@ -5921,18 +5921,18 @@ clientY)/2,distance:Math.max(1,Math.hypot(first.clientX-second.clientX,first.cli
 canvas||event.button!==0||pointers.size>=2||unavailable)return;if(exhibitControls.pickingJulia)return;takeControl();pointers.set(event.pointerId,event);canvas.setPointerCapture(
 event.pointerId);canvas.classList.add("dragging")});stage.addEventListener("click",event=>{if(exhibitControls.pickingJulia&&event.target===canvas&&!unavailable){
 exhibitControls.pickJulia(screenPoint(event.clientX,event.clientY))}});stage.addEventListener("pointermove",event=>{if(!pointers.has(event.pointerId))return;const before=gesture();
-pointers.set(event.pointerId,event);const after=gesture();const vertical=(after.y-before.y)/height;const invertVertical=diagram==="menger"&&event.pointerType===
-"mouse"&&!after.distance;moveBy((before.x-after.x)/height,invertVertical?-vertical:vertical,!after.distance);if(after.distance){const delta=Math.max(-4,Math.min(
-4,Math.log2(after.distance/before.distance)));zoomAt(delta,...screenPoint(after.x,after.y))}});for(const type of["pointerup","pointercancel","lostpointercapture"]){
-stage.addEventListener(type,event=>{pointers.delete(event.pointerId);if(!pointers.size)canvas.classList.remove("dragging")})}stage.addEventListener("keydown",event=>{
-if(event.target!==canvas||unavailable)return;if(exhibitControls.pickingJulia&&(event.key==="Enter"||event.key==="Escape")){event.preventDefault();if(event.key===
-"Enter")exhibitControls.pickJulia([0,0]);else exhibitControls.cancelJuliaPicking();return}const direction={ArrowLeft:[-.09,0],ArrowRight:[.09,0],ArrowUp:[0,.09],
-ArrowDown:[0,-.09]}[event.key];if(Array.isArray(direction)){takeControl();moveBy(...direction)}else if(event.key==="+"||event.key==="=")manualZoom(.5);else if(event.
-key==="-")manualZoom(-.5);else if(event.key==="0")resetCamera();else return;event.preventDefault()});document.querySelector('[data-action="in"]').onclick=()=>animateZoom(
-.5);document.querySelector('[data-action="out"]').onclick=()=>animateZoom(-.5);document.querySelector('[data-action="reset"]').onclick=resetCamera;autoButton.onclick=
-()=>setAuto(!automatic);autoSpeedInput.oninput=()=>{const speed=autoSpeedInput.value;autoSpeedReadout.textContent=`${speed}×`;autoSpeedInput.setAttribute("aria\
--valuetext",`標準速度の${speed}倍`)};for(const[index,button]of highlightButtons.entries())button.onclick=()=>startTour(index);tourButton.onclick=()=>{if(!tour)
-return;tour.paused=!tour.paused;tour.start=void 0;if(tour.paused&&!isPattern())classicRenderer.cancel();updateTourControls();requestDraw()};async function selectDiagram(name,shared){
+pointers.set(event.pointerId,event);const after=gesture();const vertical=(after.y-before.y)/height;const invertVertical=isSolid()&&event.pointerType==="mouse"&&
+!after.distance;moveBy((before.x-after.x)/height,invertVertical?-vertical:vertical,!after.distance);if(after.distance){const delta=Math.max(-4,Math.min(4,Math.log2(
+after.distance/before.distance)));zoomAt(delta,...screenPoint(after.x,after.y))}});for(const type of["pointerup","pointercancel","lostpointercapture"]){stage.addEventListener(
+type,event=>{pointers.delete(event.pointerId);if(!pointers.size)canvas.classList.remove("dragging")})}stage.addEventListener("keydown",event=>{if(event.target!==
+canvas||unavailable)return;if(exhibitControls.pickingJulia&&(event.key==="Enter"||event.key==="Escape")){event.preventDefault();if(event.key==="Enter")exhibitControls.
+pickJulia([0,0]);else exhibitControls.cancelJuliaPicking();return}const direction={ArrowLeft:[-.09,0],ArrowRight:[.09,0],ArrowUp:[0,.09],ArrowDown:[0,-.09]}[event.
+key];if(Array.isArray(direction)){takeControl();moveBy(...direction)}else if(event.key==="+"||event.key==="=")manualZoom(.5);else if(event.key==="-")manualZoom(
+-.5);else if(event.key==="0")resetCamera();else return;event.preventDefault()});document.querySelector('[data-action="in"]').onclick=()=>animateZoom(.5);document.
+querySelector('[data-action="out"]').onclick=()=>animateZoom(-.5);document.querySelector('[data-action="reset"]').onclick=resetCamera;autoButton.onclick=()=>setAuto(
+!automatic);autoSpeedInput.oninput=()=>{const speed=autoSpeedInput.value;autoSpeedReadout.textContent=`${speed}×`;autoSpeedInput.setAttribute("aria-valuetext",
+`標準速度の${speed}倍`)};for(const[index,button]of highlightButtons.entries())button.onclick=()=>startTour(index);tourButton.onclick=()=>{if(!tour)return;
+tour.paused=!tour.paused;tour.start=void 0;if(tour.paused&&!isPattern())classicRenderer.cancel();updateTourControls();requestDraw()};async function selectDiagram(name,shared){
 setControlsEnabled(false);if(name!=="julia")mandelbrotReturn=void 0;diagram=name;classicCanvas.hidden=isPattern();const{label,english,detail}=diagrams[diagram];
 document.querySelector("#diagram-name").textContent=label;document.querySelector("#diagram-english").textContent=english;document.querySelector("#diagram-detail").
 textContent=detail;for(const button of diagramButtons)button.setAttribute("aria-pressed",String(button.dataset.diagram===diagram));reset();rasterFrameReady=false;
