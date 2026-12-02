@@ -57,7 +57,7 @@ jobs:
           EDITION: ${{ matrix.edition }}
         run: |
           $chrome = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe').'(default)'
-          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--seconds', '0.5',
+          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5',
             '--diagram', 'gosper', '--diagram', 'penrose', '--diagram', 'tetra', '--diagram', 'bulb', '--diagram', 'julia')
           if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }
           node scripts/benchmark-input.mjs @smokeArgs
