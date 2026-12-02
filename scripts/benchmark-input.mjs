@@ -267,7 +267,8 @@ function installInputRecorder(measureRecording, measurePreview) {
     for (let index = 0; index * 33 < duration; index++) {
       const due = start + index * 33;
       await new Promise((done) => setTimeout(done, Math.max(0, due - performance.now())));
-      lastInput = due;
+      // A timer can fire before its nominal deadline. Compare paints with the actual input time.
+      lastInput = performance.now();
       fullImage = undefined;
       idle = detail = undefined;
       pending.push({ kind, time: due });
