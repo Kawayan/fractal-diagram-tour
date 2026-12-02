@@ -384,18 +384,66 @@ async function verifyPlayback(pattern = false) {
   }
 }
 
+async function stopChrome(chrome) {
+  if (!chrome?.pid || chrome.exitCode !== null || chrome.signalCode !== null) return;
+  const stopped = once(chrome, 'exit');
+  chrome.kill();
+  await Promise.race([stopped, sleep(5000, undefined, { ref: false })]);
+}
+
+async function startChrome(profile) {
+  const failures = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const chromeProfile = await mkdtemp(join(profile, 'chrome-'));
+    const chrome = spawn(options.chrome, [
+      '--headless=new', '--no-first-run', '--disable-extensions', '--remote-debugging-port=0',
+      `--user-data-dir=${chromeProfile}`, '--enable-unsafe-swiftshader',
+      ...(options['software-gl'] ? ['--use-gl=angle', '--use-angle=swiftshader'] : []), 'about:blank',
+    ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    let startupError;
+    let stderr = '';
+    chrome.on('error', (error) => { startupError = error; });
+    chrome.stderr.setEncoding('utf8');
+    chrome.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
+
+    const portFile = join(chromeProfile, 'DevToolsActivePort');
+    const deadline = performance.now() + 30000;
+    let reason = 'DevTools did not respond within 30 seconds';
+    while (performance.now() < deadline) {
+      if (startupError) {
+        reason = startupError.message;
+        break;
+      }
+      if (chrome.exitCode !== null || chrome.signalCode !== null) {
+        reason = `Chrome exited (${chrome.signalCode ?? chrome.exitCode})`;
+        break;
+      }
+      const port = await readFile(portFile, 'utf8').then((file) => file.split('\n')[0].trim(), () => '');
+      if (/^\d+$/.test(port)) {
+        const debugging = `http://127.0.0.1:${port}`;
+        const page = await fetch(`${debugging}/json/list`, { signal: AbortSignal.timeout(1000) })
+          .then(async (response) => (await response.json()).find(({ type }) => type === 'page'))
+          .catch(() => undefined);
+        if (page?.webSocketDebuggerUrl) return { chrome, debugging, page };
+      }
+      await sleep(100);
+    }
+
+    await stopChrome(chrome);
+    const failure = `Attempt ${attempt}: ${reason}${stderr.trim() ? `\n${stderr.trim()}` : ''}`;
+    failures.push(failure);
+    if (!chrome.pid) break;
+    if (attempt === 1) console.warn(`${failure}\nRetrying Chrome with a fresh profile.`);
+  }
+  throw Error(`Chrome did not start its debugging endpoint:\n${failures.join('\n')}`);
+}
+
 const profilePrefix = 'fractal-benchmark-';
 const tempDirectory = await realpath(tmpdir());
 const profile = await mkdtemp(join(tempDirectory, profilePrefix));
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 let url = `http://127.0.0.1:${server.address().port}${pagesPath}`;
-const chrome = spawn(options.chrome, [
-  '--headless=new', '--no-first-run', '--disable-extensions', '--remote-debugging-port=0',
-  `--user-data-dir=${profile}`, '--enable-unsafe-swiftshader',
-  ...(options['software-gl'] ? ['--use-gl=angle', '--use-angle=swiftshader'] : []), 'about:blank',
-], { stdio: 'ignore', windowsHide: true });
-let startupError;
-chrome.on('error', (error) => { startupError = error; });
+let chrome;
 let socket;
 try {
   if (options.standalone) {
@@ -404,17 +452,10 @@ try {
     await writeFile(page, await buildStandalone({ transformSource: instrumentSource }));
     url = pathToFileURL(page).href;
   }
-  const portFile = join(profile, 'DevToolsActivePort');
-  let port;
-  for (let attempt = 0; attempt < 80 && !port; attempt++) {
-    if (startupError) throw startupError;
-    port = await readFile(portFile, 'utf8').then((file) => file.split('\n')[0], () => undefined);
-    if (!port) await sleep(100);
-  }
-  assert(port, 'Chrome did not start its debugging endpoint');
-  const debugging = `http://127.0.0.1:${port}`;
-  const pages = await (await fetch(`${debugging}/json/list`)).json();
-  socket = new WebSocket(pages.find(({ type }) => type === 'page').webSocketDebuggerUrl);
+  const session = await startChrome(profile);
+  chrome = session.chrome;
+  const { debugging, page } = session;
+  socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     socket.addEventListener('open', resolve, { once: true });
     socket.addEventListener('error', reject, { once: true });
@@ -613,11 +654,7 @@ try {
   assert.deepEqual(exceptions, []);
 } finally {
   socket?.close();
-  if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
-    const stopped = once(chrome, 'close');
-    chrome.kill();
-    await Promise.race([stopped, sleep(1000, undefined, { ref: false })]);
-  }
+  await stopChrome(chrome);
   server.closeAllConnections();
   server.close();
   const resolvedProfile = await realpath(profile);
