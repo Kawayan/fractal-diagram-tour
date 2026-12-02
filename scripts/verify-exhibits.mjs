@@ -51,10 +51,15 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await action();
     await waitFor(`(${count(name)}) > ${before}`);
   };
-  const share = async () => {
-    await click('[data-action=share]');
-    return await evaluate('new URL(document.querySelector("#share-link input").value).hash');
-  };
+  const readSharedHash = `(() => {
+    document.querySelector('[data-action=share]').click();
+    return new URL(document.querySelector('#share-link input').value).hash;
+  })()`;
+  const share = () => evaluate(readSharedHash);
+  const waitForSharedView = (condition) => waitFor(`(() => {
+    const view = new URLSearchParams((${readSharedHash}).slice(1));
+    return ${condition};
+  })()`);
   const displayStage = () => evaluate('document.querySelector("#stage").scrollIntoView({ block: "center" })');
   const dragMouseBy = async (dx, dy, captureFrame = false) => {
     await displayStage();
@@ -225,7 +230,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(`#${view}`)};`));
         assert.equal(await evaluate('Number(document.querySelector("#path-playback").value)'), mode);
         await click('[data-action=path-play]');
-        await sleep(400);
+        await waitForSharedView(`Number(view.get('generation')) === ${expected} && Number(view.get('progress')) < 0.99`);
         await click('[data-action=path-play]');
         const paused = new URLSearchParams((await share()).slice(1));
         assert.equal(Number(paused.get('generation')), expected);
@@ -281,8 +286,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     const oldDownload = recording ? await startRecording() : null;
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
     if (diagramCatalog[diagram].options?.progress) {
+      const initialProgress = new URLSearchParams((await share()).slice(1)).get('progress');
       await click('[data-action=path-play]');
-      await sleep(500);
+      await waitForSharedView(`view.get('progress') !== ${JSON.stringify(initialProgress)} &&
+        Number(view.get('progress')) > 0 && Number(view.get('progress')) < 1`);
       await click('[data-action=path-play]');
       const progress = Number(new URLSearchParams((await share()).slice(1)).get('progress'));
       assert(progress > 0 && progress < 1, `${diagram} did not pause midway`);
