@@ -1,11 +1,9 @@
 import { viewUnit } from './classic-view.js';
-import { automatonRows, createDensityOrbit, dlaSeedPoints, exhibitRandom, growDla, renderAutomaton, renderBuddhabrot, renderPointExhibit } from './point-exhibits.js';
-import { harperBands, renderButterfly } from './hofstadter.js';
+import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from './point-exhibits.js';
+import { renderButterfly } from './hofstadter.js';
 
-const deepMandelbrotLevel = 36n;
+export const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
-const mandelbrotWasmUrl = new URL('./native/mandelbrot.wasm', import.meta.url).href;
-let mandelbrotWasm;
 
 export function mandelbrotPixelBudget(level, preview, dragging = false) {
   // Shorter drag jobs let the worker finish a newer view before the next move.
@@ -334,7 +332,7 @@ async function renderMandelbrotWasm(kernel, { view, scale, palette, width, heigh
   }
 }
 
-export async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview }, isCurrent, kernel = mandelbrotWasm) {
+export async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview }, isCurrent, kernel, onKernelError) {
   const quadratic = name === 'mandelbrot' || name === 'julia';
   const deep = quadratic && view.level >= deepMandelbrotLevel;
   const level = Number(view.level);
@@ -352,7 +350,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     try {
       return await renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent);
     } catch {
-      mandelbrotWasm = undefined;
+      onKernelError?.();
       if (!isCurrent()) return;
     }
   }
@@ -445,132 +443,4 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     }
   }
   return pixels.buffer;
-}
-
-function runMandelbrotWorker(wasmUrl) {
-  let current;
-  let ready;
-  self.onmessage = async ({ data: job }) => {
-    current = job;
-    if (!job) return;
-    try {
-      if ((!job.name || job.name === 'mandelbrot') && job.view.level < deepMandelbrotLevel && typeof WebAssembly !== 'undefined') {
-        ready ??= fetch(wasmUrl).then((response) => {
-          if (!response.ok) throw new Error('WebAssembly unavailable');
-          return response.arrayBuffer();
-        }).then((bytes) => WebAssembly.instantiate(bytes)).then(({ instance }) => {
-          mandelbrotWasm = instance.exports;
-        }).catch(() => {});
-        if (!mandelbrotWasm && !job.preview) {
-          await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 24))]);
-          if (current !== job) return;
-        }
-      }
-      const result = await renderMandelbrot(job, () => current === job);
-      if (result && current === job) self.postMessage({ id: job.id, result }, [result]);
-    } catch {
-      if (current === job) self.postMessage({ id: job.id });
-    }
-  };
-}
-
-export function createMandelbrotRenderer(present, onError) {
-  let worker;
-  let pending;
-  let active;
-  let nextId = 0;
-
-  function finish(id, result) {
-    if (active?.id !== id) return;
-    const job = active;
-    active = undefined;
-    try {
-      if (!result) throw new Error('Mandelbrot rendering failed');
-      present(job, new ImageData(new Uint8ClampedArray(result), job.width, job.height));
-      if (pending) send(pending);
-    } catch (error) {
-      pending = undefined;
-      onError(error);
-    }
-  }
-
-  function send(job) {
-    active = job;
-    pending = undefined;
-    if (worker) {
-      worker.postMessage(job);
-    } else {
-      renderMandelbrot(job, () => active === job).then(
-        (result) => finish(job.id, result),
-        () => finish(job.id),
-      );
-    }
-  }
-
-  // The same worker source also runs from the standalone HTML opened from disk.
-  const source = `
-    const viewUnit = ${viewUnit}n;
-    const deepMandelbrotLevel = ${deepMandelbrotLevel}n;
-    const perturbationLimit = ${perturbationLimit}n;
-    let mandelbrotWasm;
-    let cachedDla;
-    const butterflyCache = new Map();
-    const automatonCache = new Map();
-    ${exhibitRandom}
-    ${createDensityOrbit}
-    ${growDla}
-    ${dlaSeedPoints}
-    ${renderPointExhibit}
-    ${harperBands}
-    ${renderButterfly}
-    ${smoothEscape}
-    ${fixedParameter}
-    ${createDeepSampler}
-    ${makeMandelbrotColors}
-    ${shallowViewport}
-    ${createShallowSampler}
-    ${createJuliaSampler}
-    ${createShipSampler}
-    ${createComplexVariant}
-    ${createNewtonSampler}
-    ${renderBuddhabrot}
-    ${automatonRows}
-    ${renderAutomaton}
-    ${renderMandelbrotWasm}
-    ${renderMandelbrot}
-    (${runMandelbrotWorker})(${JSON.stringify(mandelbrotWasmUrl)});
-  `;
-  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-  try {
-    worker = new Worker(url);
-    worker.onmessage = ({ data }) => finish(data.id, data.result);
-    worker.onerror = (event) => {
-      event.preventDefault();
-      worker.terminate();
-      worker = undefined;
-      const latest = pending ?? active;
-      if (latest) send(latest);
-    };
-  } catch {
-    // Some embedded browsers disallow workers. Compute in short slices instead.
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-
-  return {
-    draw(job) {
-      job.id = ++nextId;
-      // Keep the newest view queued while a preview is rendering.
-      if (active?.preview) pending = job;
-      else send(job);
-    },
-    cancel() {
-      active = pending = undefined;
-      worker?.postMessage(null);
-    },
-    dispose() {
-      active = pending = undefined;
-      worker?.terminate();
-    },
-  };
 }

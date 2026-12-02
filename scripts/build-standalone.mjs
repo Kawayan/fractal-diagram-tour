@@ -1,39 +1,63 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { relative, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
 
 const root = new URL('../', import.meta.url);
-const read = (path) => readFileSync(new URL(path, root), 'utf8').replace(/\r\n/g, '\n').trimEnd();
-const page = read('index.html');
-const entry = '  <script type="module" src="./explorer.js"></script>';
-const license = read('vendor/THREE-LICENSE.txt');
-const embedded = ['three-core', 'three-module'].map((id) => {
-  const source = read(`vendor/${id.replace('-', '.')}.min.js`);
-  return `<script type="text/plain" id="${id}">\n${source}\n</script>`;
-}).join('\n');
+const directory = fileURLToPath(root);
+const entryTag = '<script type="module" src="./explorer.js"></script>';
+const normalize = (text) => text.replace(/\r\n/g, '\n');
+const read = (path) => normalize(readFileSync(new URL(path, root), 'utf8'));
 
-const loader = `async function loadEmbeddedThree() {
-  const moduleUrl = (source) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-  const core = moduleUrl(document.querySelector('#three-core').textContent);
-  const main = moduleUrl(document.querySelector('#three-module').textContent.replace('./three.core.min.js', core));
-  try {
-    return await import(main);
-  } finally {
-    URL.revokeObjectURL(main);
-    URL.revokeObjectURL(core);
-  }
-}`;
+async function bundle(entry, format, workerAssets, transformSource) {
+  const { outputFiles: [output] } = await build({
+    absWorkingDir: directory,
+    entryPoints: [entry],
+    bundle: true,
+    format,
+    target: 'es2022',
+    charset: 'utf8',
+    minifyWhitespace: true,
+    lineLimit: 160,
+    write: false,
+    plugins: [{
+      name: 'standalone-sources',
+      setup(buildContext) {
+        buildContext.onLoad({ filter: /\.js$/ }, ({ path }) => {
+          const file = relative(directory, path).split(sep).join('/');
+          if (file === 'raster-worker-assets.js') return { contents: workerAssets };
+          if (transformSource && !file.startsWith('vendor/')) {
+            return { contents: transformSource(file, read(file)) };
+          }
+        });
+      },
+    }],
+  });
+  return output.text.trimEnd();
+}
 
-const modules = [
-  'palettes.js', 'canvas-renderer.js', 'classic-view.js', 'diagram-catalog.js', 'point-exhibits.js', 'hofstadter.js', 'mandelbrot.js',
-  'geometric-exhibits.js', 'menger.js', 'classic-renderer.js', 'shared-view.js', 'recording.js', 'camera-motion.js', 'exhibit-controls.js', 'explorer.js',
-].map((path) => read(path)
-  .replace(/^import .+;\n/gm, '')
-  .replace(/^export /gm, '')
-  .replace("await import('./vendor/three.module.min.js')", 'await loadEmbeddedThree()')
-  .replace("new URL('./native/mandelbrot.wasm', import.meta.url).href", () =>
-    JSON.stringify(`data:application/wasm;base64,${readFileSync(new URL('native/mandelbrot.wasm', root)).toString('base64')}`))
-  .trimStart());
+export async function buildStandalone({ transformSource } = {}) {
+  const page = read('index.html').trimEnd();
+  if (!page.includes(entryTag)) throw new Error('Could not find the explorer module in index.html');
 
-if (!page.includes(entry)) throw new Error('Could not find the explorer module in index.html');
-const script = `<script type="module">\n${[loader, ...modules].join('\n\n')}\n</script>`;
-const standalone = page.replace(entry, () => `<!-- Embedded Three.js license\n${license}\n\n-->\n${embedded}\n${script}`);
-writeFileSync(new URL('fractal-explorer.html', root), `${standalone}\n`);
+  const wasm = readFileSync(new URL('native/mandelbrot.wasm', root)).toString('base64');
+  const workerAssets = `export const mandelbrotWasmUrl = 'data:application/wasm;base64,${wasm}';`;
+  const worker = await bundle('raster-worker.js', 'iife', workerAssets, transformSource);
+  const pageAssets = `export function createRasterWorker() {
+    const url = URL.createObjectURL(new Blob([${JSON.stringify(worker)}], { type: 'text/javascript' }));
+    try {
+      return new Worker(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }`;
+  const app = await bundle('explorer.js', 'esm', pageAssets, transformSource);
+  const script = app.replace(/<\/script/gi, '<\\/script');
+  const license = read('vendor/THREE-LICENSE.txt').trimEnd();
+  return page.replace(entryTag, () => `<!-- Embedded Three.js license\n${license}\n-->\n  <script type="module">\n${script}\n</script>`) + '\n';
+}
+
+const entry = process.argv[1];
+if (entry && pathToFileURL(resolve(entry)).href === import.meta.url) {
+  writeFileSync(new URL('fractal-explorer.html', root), await buildStandalone());
+}

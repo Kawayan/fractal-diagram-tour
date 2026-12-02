@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClassicRenderer } from '../classic-renderer.js';
 import { diagrams } from '../diagram-catalog.js';
-import { createMandelbrotRenderer } from '../mandelbrot.js';
+import { createMandelbrotRenderer } from '../raster-renderer.js';
 import { toViewFixed } from '../classic-view.js';
 import { palettes } from '../palettes.js';
 

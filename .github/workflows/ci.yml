@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Install standalone build dependencies
+        run: npm ci
       - name: Set up the pinned Rust toolchain
         run: rustup show
       - name: Build WebAssembly

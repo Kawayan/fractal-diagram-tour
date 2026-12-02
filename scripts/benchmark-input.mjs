@@ -41,7 +41,7 @@ assert(Number.isFinite(inputDpr) && inputDpr > 0, 'Expected a positive device pi
 assert(!(options.settle && options.record), 'Use --record with the input benchmark');
 assert(!(options.settle && options.preview), 'Choose either --settle or --preview');
 assert(!options.restart || options.preview, 'Use --restart with --preview');
-assert(!options.standalone || ((options.preview || options.exhibits) && !options.ref && !options['js-only']), 'Build the working standalone HTML before using --standalone');
+assert(!options.standalone || ((options.preview || options.exhibits) && !options.ref && !options['js-only']), 'Use --standalone with --preview or --exhibits on the working tree');
 assert(!options.exhibits || (!options.preview && !options.settle && !options.ref && diagrams.every((name) => exhibitNames.includes(name))), 'Use --exhibits with the working expansion figures');
 assert(!options.playback || (options.preview && options.record), 'Use --playback with --preview --record');
 
@@ -56,11 +56,14 @@ if (options.exhibits) {
 if (options.settle || options.preview) {
   hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
     '    previewTimer = setTimeout(() => {\n      globalThis.benchIdle?.();', true]);
-  hooks['mandelbrot.js'] = [
-    ['      const result = await renderMandelbrot(job, () => current === job);',
-      '      const benchmarkStart = performance.now();'],
+  const moduleWorker = !options.ref || Boolean(execFileSync('git', ['ls-tree', options.ref, '--', 'raster-worker.js'], { cwd: root }).length);
+  const workerHooks = [
+    [moduleWorker ? '    const result = await renderMandelbrot(' : '      const result = await renderMandelbrot(',
+      '    const benchmarkStart = performance.now();'],
     ['self.postMessage({ id: job.id, result }, [result]);',
       'self.postMessage({ id: job.id, result, benchmarkMs: performance.now() - benchmarkStart }, [result]);', true],
+  ];
+  const rendererHooks = [
     ['worker.onmessage = ({ data }) => finish(data.id, data.result);',
       'worker.onmessage = ({ data }) => { globalThis.benchReady?.(active, data); finish(data.id, data.result); };', true],
     ['      job.id = ++nextId;',
@@ -68,6 +71,12 @@ if (options.settle || options.preview) {
     ['    active = job;\n    pending = undefined;',
       '    globalThis.benchDispatch?.(job);'],
   ];
+  if (moduleWorker) {
+    hooks['raster-worker.js'] = workerHooks;
+    hooks['raster-renderer.js'] = rendererHooks;
+  } else {
+    hooks['mandelbrot.js'] = [...workerHooks, ...rendererHooks];
+  }
 }
 const files = new Map();
 function instrument(text, entries) {
@@ -374,9 +383,9 @@ chrome.on('error', (error) => { startupError = error; });
 let socket;
 try {
   if (options.standalone) {
-    const raw = await readFile(new URL('fractal-explorer.html', root), 'utf8');
+    const { buildStandalone } = await import('./build-standalone.mjs');
     const page = join(profile, 'fractal-explorer.html');
-    await writeFile(page, instrument(raw.replace(/\r\n/g, '\n'), Object.values(hooks).flat()));
+    await writeFile(page, await buildStandalone({ transformSource: (path, text) => instrument(text, hooks[path] ?? []) }));
     url = pathToFileURL(page).href;
   }
   const portFile = join(profile, 'DevToolsActivePort');

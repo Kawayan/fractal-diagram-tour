@@ -3,7 +3,7 @@ import { createClassicRenderer } from './classic-renderer.js';
 import { classicMinLevel, diagrams, initialExhibitOptions, worldSpan } from './diagram-catalog.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes, patternHighlight } from './palettes.js';
-import { createMandelbrotRenderer } from './mandelbrot.js';
+import { createMandelbrotRenderer } from './raster-renderer.js';
 import { decodeSharedView, encodeSharedView } from './shared-view.js';
 import { setupRecording } from './recording.js';
 import { setupExhibitControls } from './exhibit-controls.js';
