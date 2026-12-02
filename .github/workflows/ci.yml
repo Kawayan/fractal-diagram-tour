@@ -33,3 +33,31 @@ jobs:
         run: node --test
       - name: Verify generated files are current
         run: git diff --exit-code -- native/mandelbrot.wasm fractal-explorer.html
+
+  browser:
+    name: Chrome smoke test (${{ matrix.edition }})
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [standard, standalone]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install standalone build dependencies
+        run: npm ci
+      - name: Check desktop and mobile layouts in Chrome
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          $chrome = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe').'(default)'
+          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--seconds', '0.5',
+            '--diagram', 'gosper', '--diagram', 'penrose', '--diagram', 'tetra', '--diagram', 'bulb', '--diagram', 'julia')
+          if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }
+          node scripts/benchmark-input.mjs @smokeArgs

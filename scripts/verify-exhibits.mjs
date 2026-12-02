@@ -6,6 +6,7 @@ export const exhibitNames = Object.keys(diagramCatalog);
 
 function installExhibitObservers() {
   window.exhibitFrames = {};
+  window.addEventListener('pointerdown', (event) => { window.exhibitPointerId = event.pointerId; }, true);
   window.exhibitPaint = (name, preview) => {
     if (!preview) {
       const frame = window.exhibitFrames[name];
@@ -55,6 +56,33 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     return await evaluate('new URL(document.querySelector("#share-link input").value).hash');
   };
   const displayStage = () => evaluate('document.querySelector("#stage").scrollIntoView({ block: "center" })');
+  const dragMouseBy = async (dx, dy, captureFrame = false) => {
+    await displayStage();
+    await waitFor(`(() => {
+      const canvas = document.querySelector('#view');
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      return document.elementFromPoint(left + width / 2, top + height / 2) === canvas;
+    })()`);
+    const point = await evaluate(`(() => {
+      const { left, top, width, height } = document.querySelector('#view').getBoundingClientRect();
+      return { x: Math.round(left + width / 2), y: Math.round(top + height / 2) };
+    })()`);
+    const moved = { x: point.x + dx, y: point.y + dy };
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
+    try {
+      await waitFor(`document.querySelector('#view').classList.contains('dragging')`);
+      // Match the input benchmark and dispatch the move with the captured pointer ID.
+      return await evaluate(`new Promise((resolve) => {
+        document.querySelector('#view').dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, pointerId: window.exhibitPointerId, pointerType: 'mouse', buttons: 1,
+          clientX: ${moved.x}, clientY: ${moved.y},
+        }));
+        requestAnimationFrame(() => resolve(${captureFrame ? `document.querySelector('#classic-view').toDataURL()` : 'null'}));
+      })`);
+    } finally {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...moved, button: 'left', clickCount: 1 });
+    }
+  };
   const change = (selector, value) => evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(selector)});
     input.value = ${JSON.stringify(value)};
@@ -178,35 +206,8 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         await afterPaint(diagram, () => click('[data-action=reset]'));
         await afterPaint(diagram, () => change('#penrose-mode', mode));
         assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), mode);
-        await displayStage();
-        await waitFor(`(() => {
-          const canvas = document.querySelector('#view');
-          const { left, top, width, height } = canvas.getBoundingClientRect();
-          return document.elementFromPoint(left + width / 2, top + height / 2) === canvas;
-        })()`);
-        const point = await evaluate(`(() => {
-          const { left, top, width, height } = document.querySelector('#view').getBoundingClientRect();
-          return { x: Math.round(left + width / 2), y: Math.round(top + height / 2) };
-        })()`);
-        const moved = { x: point.x + 24, y: point.y + 16 };
         const before = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
-        await evaluate(`window.addEventListener('pointerdown', (event) => {
-          window.penrosePointerId = event.pointerId;
-        }, { capture: true, once: true })`);
-        await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
-        let during;
-        try {
-          await waitFor(`document.querySelector('#view').classList.contains('dragging')`);
-          during = await evaluate(`new Promise((resolve) => {
-            document.querySelector('#view').dispatchEvent(new PointerEvent('pointermove', {
-              bubbles: true, pointerId: window.penrosePointerId, pointerType: 'mouse', buttons: 1,
-              clientX: ${moved.x}, clientY: ${moved.y},
-            }));
-            requestAnimationFrame(() => resolve(document.querySelector('#classic-view').toDataURL()));
-          })`);
-        } finally {
-          await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...moved, button: 'left', clickCount: 1 });
-        }
+        const during = await dragMouseBy(24, 16, true);
         await sleep(120);
         const after = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
         assert(before !== during, `Penrose mode ${mode} did not pan while dragging`);
@@ -254,20 +255,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       const camera = async () => new URLSearchParams((await share()).slice(1));
       const initial = await camera();
       assert.equal(initial.get('depth'), '3');
-      await displayStage();
-      const point = await evaluate(`(() => {
-        const { x, y, width, height } = document.querySelector('#view').getBoundingClientRect();
-        return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
-      })()`);
-      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
-      try {
-        await waitFor('document.querySelector("#view").classList.contains("dragging")');
-        await afterPaint(diagram, () => cdp('Input.dispatchMouseEvent', {
-          type: 'mouseMoved', ...point, y: point.y + 40, buttons: 1,
-        }));
-      } finally {
-        await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, y: point.y + 40, button: 'left', clickCount: 1 });
-      }
+      await afterPaint(diagram, () => dragMouseBy(0, 40));
       const dragged = await camera();
       assert(Number(dragged.get('pitch')) > Number(initial.get('pitch')), `Dragging down should increase the ${diagram} pitch`);
       assert(Math.abs(Number(dragged.get('yaw')) - Number(initial.get('yaw'))) < 1e-12);
