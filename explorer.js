@@ -1,11 +1,13 @@
 import { createCanvasRenderer } from './canvas-renderer.js';
-import { createClassicRenderer, diagrams, initialExhibitOptions, worldSpan } from './classic-renderer.js';
+import { createClassicRenderer } from './classic-renderer.js';
+import { classicMinLevel, diagrams, initialExhibitOptions, worldSpan } from './diagram-catalog.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes, patternHighlight } from './palettes.js';
 import { createMandelbrotRenderer } from './mandelbrot.js';
 import { decodeSharedView, encodeSharedView } from './shared-view.js';
 import { setupRecording } from './recording.js';
-import { curveGenerations, fordCircle } from './geometric-exhibits.js';
+import { fordCircle } from './geometric-exhibits.js';
+import { planTour, smoothMotion } from './camera-motion.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -170,110 +172,6 @@ async function createWebGLRenderer(canvas) {
   };
 }
 
-// Coordinates are in the unzoomed view. Zoom is log2 of the magnification.
-const highlights = {
-  bloom: [['光の分岐', 0.19, -0.12, 4], ['色の波', -0.48, 0.37, 5]],
-  rosette: [['花弁の交点', 0, 0, 4], ['小さな星紋', 0.38, 0.21, 6]],
-  labyrinth: [['回廊の角', 0.25, -0.25, 4], ['斜めの交差点', -0.62, 0.44, 5]],
-  ripples: [['波の重なり', 0, 0, 4], ['波紋のしま', -0.29, 0.53, 5]],
-  koch: [['雪片の枝先', 0, 2 / 3, 4], ['下辺の枝', 0, -2 / 3, 5]],
-  triangle: [['中央の空洞', 0, 0, 2], ['空洞が重なる角', 1 / 8, 1 / 4, 5]],
-  carpet: [['中央の窓', 0, 0, 1.5], ['窓の角', 1 / 6, 1 / 6, 5]],
-  mandelbrot: [['渦の入口', -0.74331, 0.13118, 10.5], ['タツノオトシゴの谷', -0.75, 0.1, 6]],
-  julia: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
-  ship: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
-  newton: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
-  apollonian: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
-  dragon: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
-  pythagoras: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
-  gosper: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
-  hilbert: [['四つの区画', 0, 0, 0], ['折り返しの連なり', -0.55, 0.55, 2]],
-  moore: [['閉じた経路', 0, 0, 0], ['区画をつなぐ線', 0, 0.53, 2]],
-  peano: [['九つの区画', 0, 0, 0], ['中央の折り返し', 0, 0, 2.5]],
-  levy: [['C字の輪郭', 0, 0, 0], ['輪郭の細部', 0.45, 0.20, 1.9]],
-  cantor: [['四隅の島', 0, 0, 0], ['左上の小さな島', -0.91, 0.91, 3.2]],
-  ford: [['1/2の接点', 0, -0.75, 2.5], ['2/5の接点', -0.2, -0.75, 5]],
-  multibrot: [['集合の全体', 0, 0, 0], ['右側の境界', 0.65, 0.05, 1.8]],
-  tricorn: [['三つの角', -0.25, 0, 0], ['左の角の先端', -1.7, 0, 2]],
-  phoenix: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
-  buddha: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
-  dejong: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
-  clifford: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
-  plant: [['株の全体', 0, 0, 0], ['枝の分かれ目', 0, 0.1, 1.6]],
-  automaton: [['256世代の変化', 0, 0, 0], ['三角形の細部', 0, -0.53, 2.15]],
-  penrose: [['模様の全体', 0, 0, 0], ['タイルの接点', 0.3, -0.25, 2]],
-  tetra: [['四面体の全体', 0, 0, 0], ['頂点まわりの穴', 0, 0, 1.25]],
-  bulb: [['正面の隆起', 0, 0, 0], ['側面の細部', 0, 0, 1.15]],
-  fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
-  dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
-  flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
-  butterfly: [['蝶の全体', 0, 0, 0], ['小さな翼', -1.17, 0.7, 2.3]],
-  menger: [['外から立方体を見る', 0, 0, 0], ['穴の内側を見る', 0, 0, 0.6]],
-};
-
-const smooth = (value) => value * value * (3 - 2 * value);
-
-function log2Magnitude(value) {
-  const magnitude = value < 0n ? -value : value;
-  if (magnitude === 0n) return -Infinity;
-  const extra = Math.max(0, magnitude.toString(2).length - 53);
-  return extra + Math.log2(Number(magnitude >> BigInt(extra)));
-}
-
-// Plan a camera move that first zooms out until both ends fit (or the
-// zoom-out limit is reached), then pans, then zooms in. Coordinates are kept
-// in fixed point at a common level so moves that start at deep zoom levels
-// do not lose precision.
-function planTour(from, target, shortSpan, coordinateUnit) {
-  const startZoom = Number(from.level) + from.phase;
-  const targetLevel = BigInt(Math.floor(target.zoom));
-  const work = (from.level > targetLevel ? from.level : targetLevel) + 32n;
-  const toWork = (value, level) => value << (work - level);
-  const startX = toWork(from.x, from.level);
-  const startY = toWork(from.y, from.level);
-  const deltaX = toWork(target.x, 0n) - startX;
-  const deltaY = toWork(target.y, 0n) - startY;
-  const distance = Math.max(log2Magnitude(deltaX), log2Magnitude(deltaY)) - Math.log2(Number(coordinateUnit)) - Number(work);
-  // Above the zoom-out limit, both ends stay inside the shorter side of the
-  // screen while panning.
-  const fitZoom = Math.log2(0.4 * shortSpan) - distance;
-  const middleZoom = Math.max(Math.min(-4, startZoom), Math.min(startZoom, target.zoom, fitZoom));
-  const panScreens = 2 ** (distance + middleZoom) / shortSpan;
-  const durations = [
-    Math.min(2600, Math.max(0, startZoom - middleZoom) * 450),
-    panScreens < 0.002 ? 0 : 700 + 900 * Math.min(1, panScreens / 0.4),
-    Math.min(7000, Math.max(0, target.zoom - middleZoom) * 520),
-  ];
-  const scale = (delta, amount) => delta * BigInt(Math.round(amount * 2 ** 30)) >> 30n;
-
-  function viewAt(x, y, zoom) {
-    const whole = Math.floor(zoom);
-    const level = BigInt(whole);
-    return { x: x >> (work - level), y: y >> (work - level), level, phase: zoom - whole };
-  }
-
-  const duration = durations[0] + durations[1] + durations[2];
-  return {
-    duration,
-    viewAt(elapsed) {
-      if (elapsed >= duration) return viewAt(startX + deltaX, startY + deltaY, target.zoom);
-      if (elapsed <= 0) return { ...from };
-      let time = Math.max(0, elapsed);
-      if (time < durations[0]) {
-        return viewAt(startX, startY, startZoom + (middleZoom - startZoom) * smooth(time / durations[0]));
-      }
-      time -= durations[0];
-      if (time < durations[1]) {
-        const amount = smooth(time / durations[1]);
-        return viewAt(startX + scale(deltaX, amount), startY + scale(deltaY, amount), middleZoom);
-      }
-      time -= durations[1];
-      const amount = durations[2] ? smooth(Math.min(1, time / durations[2])) : 1;
-      return viewAt(startX + deltaX, startY + deltaY, middleZoom + (target.zoom - middleZoom) * amount);
-    },
-  };
-}
-
 function setupFullscreen() {
   const root = document.documentElement;
   const expanded = () => root.classList.contains('explorer-fullscreen');
@@ -351,9 +249,7 @@ async function start() {
   let classicRenderer;
   let classicView;
   let rasterFrameReady = false;
-  const juliaPresets = [[-1, 0], [-0.12256117, 0.74486177], [-0.8, 0.156], [-1.75487767, 0], [0, 1]].map(([x, y]) => ({
-    x: toViewFixed(x), y: toViewFixed(y), level: 0n,
-  }));
+  const juliaPresets = diagrams.julia.presets;
   let diagramOptions;
   let mandelbrotReturn;
   let pickingJulia = false;
@@ -388,8 +284,7 @@ async function start() {
   }
 
   function initialClassicView(name) {
-    const center = name === 'mandelbrot' ? -0.58 : name === 'ship' ? -0.55 : 0;
-    return { x: toViewFixed(center), y: 0n, level: 0n, phase: 0 };
+    return { x: diagrams[name].centerX ?? 0n, y: 0n, level: 0n, phase: 0 };
   }
 
   function drawPattern() {
@@ -429,7 +324,7 @@ async function start() {
     if (zoomAnimation) {
       zoomAnimation.start ??= now;
       const progress = Math.min(1, (now - zoomAnimation.start) / 180);
-      const applied = smooth(progress) * zoomAnimation.delta;
+      const applied = smoothMotion(progress) * zoomAnimation.delta;
       const step = applied - zoomAnimation.applied;
       zoomAnimation.applied = applied;
       if (progress === 1) zoomAnimation = undefined;
@@ -540,12 +435,38 @@ async function start() {
   const spongeDepthValue = document.querySelector('#sponge-depth-value');
   const spongeInside = spongeOptions.querySelector('button');
 
+  const dlaLimits = diagrams.dla.options;
+  const buddhaSamplesRange = diagrams.buddha.options.samples;
+  const fordFraction = diagrams.ford.fraction;
+
+  function setInputRange(input, { min, max }) {
+    input.min = min;
+    input.max = max;
+  }
+
+  function setSelectChoices(select, choices) {
+    select.replaceChildren(...Object.entries(choices).map(([value, label]) => new Option(label, value)));
+  }
+
+  setInputRange(dlaSeed, dlaLimits.seed);
+  setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
+  setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
+  fordNumerator.value = fordFraction.numerator;
+  fordDenominator.value = fordFraction.denominator;
+  setSelectChoices(dlaShape, dlaLimits.shape.choices);
+  setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
+  setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
+  setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
+  setSelectChoices(penroseMode, diagrams.penrose.options.mode.choices);
+  juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
+
   function updateSpongeControls() {
     spongeOptions.hidden = !isSolid();
     canvas.setAttribute('aria-label', isSolid()
       ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
       : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
     if (!isSolid()) return;
+    setInputRange(spongeDepth, diagrams[diagram].options.depth);
     spongeDepth.value = diagramOptions.depth;
     document.querySelector('#solid-depth-label').textContent = diagram === 'bulb' ? '反復数の設定' : '細分化の段階';
     spongeDepthValue.textContent = diagram === 'bulb' ? 5 + 2 * diagramOptions.depth : diagramOptions.depth;
@@ -556,7 +477,9 @@ async function start() {
   }
 
   function aimSponge(inside) {
-    Object.assign(diagramOptions, inside ? { yaw: 0.4, pitch: -0.22, inside: 1 } : { yaw: 0.62, pitch: 0.34, inside: 0 });
+    const { yaw, pitch } = diagrams[diagram].options;
+    Object.assign(diagramOptions, { yaw: inside ? 0.4 : yaw.initial, pitch: inside ? -0.22 : pitch.initial });
+    diagramOptions.inside = Number(inside);
     updateSpongeControls();
   }
 
@@ -579,9 +502,9 @@ async function start() {
   function setDlaPlaying(value) {
     clearTimeout(dlaTimer);
     dlaTimer = value ? setTimeout(() => {
-      diagramOptions.particles = Math.min(3000, diagramOptions.particles + 12);
+      diagramOptions.particles = Math.min(dlaLimits.particles.max, diagramOptions.particles + 12);
       updateDlaCount();
-      setDlaPlaying(diagramOptions.particles < 3000);
+      setDlaPlaying(diagramOptions.particles < dlaLimits.particles.max);
     }, 100) : 0;
     dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
     requestDraw();
@@ -593,7 +516,7 @@ async function start() {
 
   function resetDla() {
     setDlaPlaying(false);
-    diagramOptions.particles = 1;
+    diagramOptions.particles = dlaLimits.particles.min;
     updateDlaCount();
     classicRenderer.cancel();
     rasterFrameReady = false;
@@ -613,12 +536,12 @@ async function start() {
     resetDla();
   };
   dlaPlay.onclick = () => {
-    if (diagramOptions.particles >= 3000) resetDla();
+    if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
     setDlaPlaying(!dlaTimer);
   };
   dlaOptions.querySelector('[data-action="dla-reset"]').onclick = resetDla;
   flamePreset.onchange = () => {
-    diagramOptions.preset = flamePreset.selectedIndex;
+    diagramOptions.preset = Number(flamePreset.value);
     classicRenderer.cancel();
     rasterFrameReady = false;
     previewMotion();
@@ -643,7 +566,7 @@ async function start() {
       dlaShape.value = diagramOptions.shape;
       updateDlaCount();
     }
-    if (diagram === 'flame') flamePreset.selectedIndex = diagramOptions.preset;
+    if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
     plantPreset.parentElement.hidden = diagram !== 'plant';
     if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
     automatonRule.parentElement.hidden = diagram !== 'automaton';
@@ -657,11 +580,11 @@ async function start() {
   }
 
   function updateGeometryControls() {
-    const generation = Object.hasOwn(curveGenerations, diagram) ? curveGenerations[diagram] : undefined;
+    const generation = diagrams[diagram].options?.generation;
     pathOptions.hidden = diagramOptions?.progress === undefined;
     pathGeneration.parentElement.hidden = pathGenerationValue.hidden = !generation;
     if (generation) {
-      [pathGeneration.min, pathGeneration.max] = generation;
+      setInputRange(pathGeneration, generation);
       pathGeneration.value = diagramOptions.generation;
       pathGenerationValue.textContent = diagramOptions.generation;
     }
@@ -670,6 +593,7 @@ async function start() {
     if (diagram === 'penrose') penroseMode.value = diagramOptions.mode;
     treeOptions.hidden = diagram !== 'pythagoras';
     if (diagram === 'pythagoras') {
+      setInputRange(treeAngle, diagrams.pythagoras.options.angle);
       treeAngle.value = diagramOptions.angle;
       treeAngleValue.textContent = `${diagramOptions.angle}°`;
     }
@@ -680,7 +604,7 @@ async function start() {
     event.preventDefault();
     let p = fordNumerator.valueAsNumber;
     let q = fordDenominator.valueAsNumber;
-    if (!Number.isInteger(p) || !Number.isInteger(q) || q < 1 || q > 64 || p < 0 || p > q) {
+    if (!Number.isInteger(p) || !Number.isInteger(q) || q < 1 || q > fordFraction.maxDenominator || p < 0 || p > q) {
       fordNumerator.setCustomValidity('分子は0以上、分母以下の整数にしてください。');
       fordNumerator.reportValidity();
       return;
@@ -698,7 +622,11 @@ async function start() {
     const isNewton = diagram === 'newton';
     degreeOptions.hidden = !isNewton && diagram !== 'multibrot';
     degreeOptions.querySelector('label').textContent = isNewton ? '根の数' : '次数';
-    if (!degreeOptions.hidden) degreeSelect.value = diagramOptions[isNewton ? 'degree' : 'power'];
+    if (!degreeOptions.hidden) {
+      const key = isNewton ? 'degree' : 'power';
+      setSelectChoices(degreeSelect, diagrams[diagram].options[key].choices);
+      degreeSelect.value = diagramOptions[key];
+    }
     buddhaOptions.hidden = diagram !== 'buddha';
     if (!buddhaOptions.hidden) buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
   }
@@ -713,18 +641,18 @@ async function start() {
   function setBuddhaPlaying(value) {
     clearTimeout(buddhaTimer);
     buddhaTimer = value ? setTimeout(() => {
-      diagramOptions.samples = Math.min(144000, diagramOptions.samples + 4000);
+      diagramOptions.samples = Math.min(buddhaSamplesRange.max, diagramOptions.samples + 4000);
       buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
-      setBuddhaPlaying(diagramOptions.samples < 144000);
+      setBuddhaPlaying(diagramOptions.samples < buddhaSamplesRange.max);
     }, 220) : 0;
     buddhaPlay.textContent = value ? '積算を停止' : '積算を再生';
     requestDraw();
   }
 
   buddhaPlay.onclick = () => {
-    if (!buddhaTimer && diagramOptions.samples === 144000) {
-      diagramOptions.samples = 2000;
-      buddhaSamples.textContent = '2000 試行';
+    if (!buddhaTimer && diagramOptions.samples === buddhaSamplesRange.max) {
+      diagramOptions.samples = buddhaSamplesRange.min;
+      buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
     }
     setBuddhaPlaying(!buddhaTimer);
   };
@@ -772,7 +700,7 @@ async function start() {
     canvas.focus();
   };
   juliaPreset.onchange = () => {
-    diagramOptions = juliaPresets[Number(juliaPreset.value)];
+    diagramOptions = { ...juliaPresets[Number(juliaPreset.value)].options };
     rasterFrameReady = false;
     reset();
     updateJuliaControls();
@@ -788,7 +716,7 @@ async function start() {
     juliaOptions.hidden = diagram !== 'julia';
     juliaBack.hidden = !mandelbrotReturn;
     if (diagram !== 'julia') return;
-    const index = juliaPresets.findIndex(({ x, y, level }) =>
+    const index = juliaPresets.findIndex(({ options: { x, y, level } }) =>
       x === diagramOptions.x && y === diagramOptions.y && level === diagramOptions.level);
     juliaPreset.querySelector('[value="custom"]').hidden = index !== -1;
     juliaPreset.value = index === -1 ? 'custom' : String(index);
@@ -796,10 +724,11 @@ async function start() {
 
   function moveBy(screenX, screenY, dragging = false) {
     if (isSolid()) {
-      const turn = 2 * Math.PI;
-      const yaw = diagramOptions.yaw + screenX * 3.8;
-      diagramOptions.yaw = ((yaw + Math.PI) % turn + turn) % turn - Math.PI;
-      diagramOptions.pitch = Math.min(1.5, Math.max(-1.5, diagramOptions.pitch - screenY * 3.8));
+      const { yaw, pitch } = diagrams[diagram].options;
+      const turn = yaw.max - yaw.min;
+      const nextYaw = diagramOptions.yaw + screenX * 3.8;
+      diagramOptions.yaw = ((nextYaw - yaw.min) % turn + turn) % turn + yaw.min;
+      diagramOptions.pitch = Math.min(pitch.max, Math.max(pitch.min, diagramOptions.pitch - screenY * 3.8));
       previewMotion();
       requestDraw();
       return;
@@ -828,7 +757,7 @@ async function start() {
     if (!isPattern()) {
       const view = classicView;
       let next = view.level < 0n
-        ? Math.max(Number(-4n - view.level), view.phase + delta)
+        ? Math.max(Number(classicMinLevel - view.level), view.phase + delta)
         : view.phase + delta;
       const maxLevel = diagrams[diagram].maxLevel;
       if (maxLevel !== undefined) next = Math.min(Number(maxLevel - view.level), next);
@@ -903,7 +832,7 @@ async function start() {
 
   function updateTourControls() {
     for (const [index, button] of highlightButtons.entries()) {
-      button.textContent = highlights[diagram][index][0];
+      button.textContent = diagrams[diagram].highlights[index][0];
       button.setAttribute('aria-pressed', String(tour?.index === index));
     }
     if (!tour && document.activeElement === tourButton) highlightButtons[0].focus();
@@ -920,7 +849,7 @@ async function start() {
     requestDraw();
   }
 
-  function startTour(index, landmark = highlights[diagram][index]) {
+  function startTour(index, landmark = diagrams[diagram].highlights[index]) {
     if (unavailable) return;
     takeControl();
     stopPreview();
@@ -1071,7 +1000,7 @@ async function start() {
     setBuddhaPlaying(false);
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
-    diagramOptions = shared?.options ?? (name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name));
+    diagramOptions = shared?.options ?? initialExhibitOptions(name);
     classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
@@ -1101,16 +1030,9 @@ async function start() {
 
   const diagramList = diagramPicker.querySelector('.diagram-list');
   const diagramFilter = document.querySelector('#diagram-filter');
-  const diagramGroups = {
-    patterns: ['bloom', 'rosette', 'labyrinth', 'ripples'],
-    complex: ['mandelbrot', 'julia', 'ship', 'newton', 'multibrot', 'tricorn', 'phoenix', 'buddha'],
-    geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford', 'penrose'],
-    growth: ['fern', 'dla', 'flame', 'butterfly', 'dejong', 'clifford', 'plant', 'automaton'],
-    solid: ['menger', 'tetra', 'bulb'],
-  };
   diagramFilter.onchange = () => {
-    const group = diagramGroups[diagramFilter.value];
-    for (const button of diagramButtons) button.hidden = Boolean(group && !group.includes(button.dataset.diagram));
+    const group = diagramFilter.value;
+    for (const button of diagramButtons) button.hidden = group !== 'all' && diagrams[button.dataset.diagram].group !== group;
     diagramList.scrollTop = 0;
   };
   let thumbnailsDrawn = false;
@@ -1160,7 +1082,7 @@ async function start() {
           thumbnailRenderer.dispose();
           console.warn('Fractal thumbnail could not be drawn.', error);
         });
-        const options = name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name);
+        const options = initialExhibitOptions(name);
         if (name === 'dla') options.particles = 450;
         thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot',
           view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });

@@ -148,68 +148,60 @@
           <div id="julia-options" class="group" hidden>
             <label for="julia-preset">ジュリア集合の形</label>
             <select id="julia-preset" disabled>
-              <option value="0">バシリカ</option>
-              <option value="1">ウサギ</option>
-              <option value="2">枝の迷路</option>
-              <option value="3">飛行機</option>
-              <option value="4">デンドライト</option>
               <option value="custom" disabled>共有・選択した点</option>
             </select>
             <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
           </div>
           <div id="degree-options" class="group" hidden>
             <label for="iteration-degree">次数</label>
-            <select id="iteration-degree" disabled><option>3</option><option>4</option><option>5</option></select>
+            <select id="iteration-degree" disabled></select>
           </div>
           <div id="buddha-options" class="group" hidden>
             <output id="buddha-samples" aria-label="試行した軌道数"></output>
             <button type="button" data-action="buddha-play" disabled>積算を再生</button>
           </div>
           <div id="path-options" class="group" hidden>
-            <label>描画世代 <input id="path-generation" type="range" min="3" max="13" step="1" value="11" disabled></label>
+            <label>描画世代 <input id="path-generation" type="range" step="1" disabled></label>
             <output id="path-generation-value" aria-hidden="true"></output>
             <button type="button" data-action="path-play" disabled>線を描き始める</button>
           </div>
           <form id="ford-options" class="group" hidden>
-            <label>分子 <input id="ford-numerator" type="number" min="0" max="64" step="1" value="2" required disabled></label>
-            <label>分母 <input id="ford-denominator" type="number" min="1" max="64" step="1" value="5" required disabled></label>
+            <label>分子 <input id="ford-numerator" type="number" step="1" required disabled></label>
+            <label>分母 <input id="ford-denominator" type="number" step="1" required disabled></label>
             <button type="submit" disabled>分数の接点へ移動</button>
           </form>
           <div id="tree-options" class="group" hidden>
-            <label>枝の角度 <input id="tree-angle" type="range" min="25" max="65" step="1" value="45" disabled></label>
+            <label>枝の角度 <input id="tree-angle" type="range" step="1" disabled></label>
             <output id="tree-angle-value" aria-hidden="true"></output>
           </div>
           <div id="dla-options" class="group" hidden>
-            <label>乱数シード <input id="dla-seed" type="number" min="0" max="4294967295" step="1" value="103" disabled></label>
+            <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
             <label for="dla-shape">種の形</label>
-            <select id="dla-shape" disabled><option value="0">点</option><option value="1">直線</option><option value="2">円周</option></select>
+            <select id="dla-shape" disabled></select>
             <output id="dla-particles" aria-label="付着した粒子数"></output>
             <button type="button" data-action="dla-play" disabled>成長を再生</button>
             <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
           </div>
           <div id="plant-options" class="group" hidden>
             <label for="plant-preset">植物</label>
-            <select id="plant-preset" disabled><option value="0">低木</option><option value="1">草</option><option value="2">海藻</option></select>
+            <select id="plant-preset" disabled></select>
           </div>
           <div id="automaton-options" class="group" hidden>
             <label for="automaton-rule">更新ルール</label>
-            <select id="automaton-rule" disabled><option value="90">ルール90</option><option value="150">ルール150</option></select>
+            <select id="automaton-rule" disabled></select>
           </div>
           <div id="flame-options" class="group" hidden>
             <label for="flame-preset">形</label>
-            <select id="flame-preset" disabled>
-              <option value="0">炎</option>
-              <option value="1">花弁</option>
-            </select>
+            <select id="flame-preset" disabled></select>
           </div>
           <div id="sponge-options" class="group" hidden>
-            <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" min="0" max="4" step="1" value="2" disabled></label>
+            <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" step="1" disabled></label>
             <output id="sponge-depth-value" aria-hidden="true"></output>
             <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
           </div>
           <div id="penrose-options" class="group" hidden>
             <label for="penrose-mode">タイルの種類</label>
-            <select id="penrose-mode" disabled><option value="0">ひし形</option><option value="1">凧と矢</option></select>
+            <select id="penrose-mode" disabled></select>
           </div>
         </div>
         <div class="controls">
@@ -513,6 +505,212 @@ function toViewFixed(value) {
 
 function fromViewFixed(value) {
   return Number(value) / Number(viewUnit);
+}
+
+const classicMinLevel = -4n;
+
+const iterationDegree = { initial: 3, choices: { 3: '3', 4: '4', 5: '5' } };
+const curveProgress = { initial: 1, min: 0, max: 1 };
+const solidOptions = {
+  yaw: { initial: 0.62, min: -Math.PI, max: Math.PI },
+  pitch: { initial: 0.34, min: -1.5, max: 1.5 },
+  depth: { initial: 2, min: 0, max: 4, integer: true },
+};
+const juliaPresets = [
+  ['バシリカ', -1, 0],
+  ['ウサギ', -0.12256117, 0.74486177],
+  ['枝の迷路', -0.8, 0.156],
+  ['飛行機', -1.75487767, 0],
+  ['デンドライト', 0, 1],
+].map(([label, x, y]) => ({ label, options: { x: toViewFixed(x), y: toViewFixed(y), level: 0n } }));
+
+const diagrams = {
+  bloom: {
+    group: 'patterns', pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。',
+    highlights: [['光の分岐', 0.19, -0.12, 4], ['色の波', -0.48, 0.37, 5]],
+  },
+  rosette: {
+    group: 'patterns', pattern: 1, label: '星紋', english: 'Star Rosettes', detail: '八つの花弁と輪が重なり、拡大するたびに小さな星紋が現れます。',
+    highlights: [['花弁の交点', 0, 0, 4], ['小さな星紋', 0.38, 0.21, 6]],
+  },
+  labyrinth: {
+    group: 'patterns', pattern: 2, label: '格子回廊', english: 'Lattice Labyrinth', detail: '直角に曲がる回廊と斜めの道が、さまざまな大きさで交差します。',
+    highlights: [['回廊の角', 0.25, -0.25, 4], ['斜めの交差点', -0.62, 0.44, 5]],
+  },
+  ripples: {
+    group: 'patterns', pattern: 3, label: '波紋', english: 'Interference Ripples', detail: '複数の点から広がる波が重なり、明るい筋と暗い筋を作ります。',
+    highlights: [['波の重なり', 0, 0, 4], ['波紋のしま', -0.29, 0.53, 5]],
+  },
+  koch: {
+    group: 'geometry', label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n],
+    highlights: [['雪片の枝先', 0, 2 / 3, 4], ['下辺の枝', 0, -2 / 3, 5]],
+  },
+  triangle: {
+    group: 'geometry', label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n],
+    highlights: [['中央の空洞', 0, 0, 2], ['空洞が重なる角', 1 / 8, 1 / 4, 5]],
+  },
+  carpet: {
+    group: 'geometry', label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n],
+    highlights: [['中央の窓', 0, 0, 1.5], ['窓の角', 1 / 6, 1 / 6, 5]],
+  },
+  mandelbrot: {
+    group: 'complex', raster: true, label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit],
+    highlights: [['渦の入口', -0.74331, 0.13118, 10.5], ['タツノオトシゴの谷', -0.75, 0.1, 6]],
+    centerX: toViewFixed(-0.58), narrowAspect: 0.92,
+  },
+  julia: {
+    group: 'complex', raster: true, label: 'ジュリア集合', english: 'Julia Set', detail: '複素数 c を固定し、点ごとに異なる初期値から z² + c を繰り返します。', span: 3.5, yScale: 1, focus: [viewUnit, 0n],
+    highlights: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
+    presets: juliaPresets,
+  },
+  ship: {
+    group: 'complex', raster: true, maxLevel: 39n, label: 'バーニングシップ', english: 'Burning Ship', detail: '複素数の実部と虚部に絶対値を使うと、船影のような輪郭が現れます。', span: 3.45, yScale: 1, focus: [toViewFixed(-1.755), toViewFixed(0.028)],
+    highlights: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
+    centerX: toViewFixed(-0.55),
+  },
+  newton: {
+    group: 'complex', raster: true, maxLevel: 39n, label: 'ニュートン・フラクタル', english: 'Newton Fractal', detail: '方程式のどの根に収束するかを色で示します。暗い部分は反復上限内に収束しなかった点です。', span: 3.5, yScale: 1, focus: [0n, 0n],
+    highlights: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
+    options: { degree: { ...iterationDegree, legacy: 3 } },
+  },
+  apollonian: {
+    group: 'geometry', maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n],
+    highlights: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
+  },
+  dragon: {
+    group: 'geometry', maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
+    options: { generation: { initial: 11, min: 3, max: 13, integer: true }, progress: curveProgress },
+  },
+  pythagoras: {
+    group: 'geometry', maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n],
+    highlights: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
+    options: { angle: { initial: 45, min: 25, max: 65, integer: true } },
+  },
+  gosper: {
+    group: 'geometry', maxLevel: 6n, label: 'ゴスパー曲線', english: 'Gosper Curve', detail: '60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。', span: 2.65, yScale: 1, focus: [0n, 0n],
+    highlights: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
+    options: { progress: curveProgress },
+  },
+  fern: {
+    group: 'growth', raster: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)],
+    highlights: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
+  },
+  dla: {
+    group: 'growth', raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。', span: 3.25, yScale: 1, focus: [0n, 0n],
+    highlights: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
+    options: {
+      seed: { initial: 103, min: 0, max: 4294967295, integer: true },
+      particles: { initial: 850, min: 1, max: 3000, integer: true },
+      shape: { initial: 0, choices: { 0: '点', 1: '直線', 2: '円周' }, legacy: 0 },
+    },
+  },
+  flame: {
+    group: 'growth', raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)],
+    highlights: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
+    options: { preset: { initial: 0, choices: { 0: '炎', 1: '花弁' } } },
+  },
+  butterfly: {
+    group: 'growth', raster: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n],
+    highlights: [['蝶の全体', 0, 0, 0], ['小さな翼', -1.17, 0.7, 2.3]],
+  },
+  menger: {
+    group: 'solid', solid: true, maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [['外から立方体を見る', 0, 0, 0], ['穴の内側を見る', 0, 0, 0.6]],
+    options: { ...solidOptions, inside: { initial: 0, min: 0, max: 1, integer: true } },
+    validOptions: ({ inside, depth }) => !inside || depth !== 0,
+  },
+  hilbert: {
+    group: 'geometry', maxLevel: 7n, label: 'ヒルベルト曲線', english: 'Hilbert Curve', detail: '正方形を4区画に分け、向きを変えた曲線を一本につなぎます。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['四つの区画', 0, 0, 0], ['折り返しの連なり', -0.55, 0.55, 2]],
+    options: { generation: { initial: 5, min: 1, max: 7, integer: true }, progress: curveProgress },
+  },
+  moore: {
+    group: 'geometry', maxLevel: 7n, label: 'ムーア曲線', english: 'Moore Curve', detail: '4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['閉じた経路', 0, 0, 0], ['区画をつなぐ線', 0, 0.53, 2]],
+    options: { generation: { initial: 5, min: 1, max: 7, integer: true }, progress: curveProgress },
+  },
+  peano: {
+    group: 'geometry', maxLevel: 6n, label: 'ペアノ曲線', english: 'Peano Curve', detail: '正方形を3×3に分け、折り返しながら各区画をたどります。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['九つの区画', 0, 0, 0], ['中央の折り返し', 0, 0, 2.5]],
+    options: { generation: { initial: 3, min: 1, max: 4, integer: true }, progress: curveProgress },
+  },
+  levy: {
+    group: 'geometry', maxLevel: 7n, label: 'レヴィのC曲線', english: 'Lévy C Curve', detail: '各線分を直角に折れる2本の線分に置き換え続けます。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['C字の輪郭', 0, 0, 0], ['輪郭の細部', 0.45, 0.20, 1.9]],
+    options: { generation: { initial: 10, min: 1, max: 13, integer: true }, progress: curveProgress },
+  },
+  cantor: {
+    group: 'geometry', maxLevel: 13n, label: 'カントール・ダスト', english: 'Cantor Dust', detail: '正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。', span: 2.55, yScale: 1, focus: [toViewFixed(-0.9), toViewFixed(0.9)],
+    highlights: [['四隅の島', 0, 0, 0], ['左上の小さな島', -0.91, 0.91, 3.2]],
+  },
+  ford: {
+    group: 'geometry', maxLevel: 13n, label: 'フォード円', english: 'Ford Circles', detail: '既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。', span: 3.3, yScale: 1, focus: [0n, toViewFixed(-0.75)],
+    highlights: [['1/2の接点', 0, -0.75, 2.5], ['2/5の接点', -0.2, -0.75, 5]],
+    fraction: { numerator: 2, denominator: 5, maxDenominator: 64 },
+  },
+  multibrot: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'マルチブロ集合', english: 'Multibrot Set', detail: 'zの累乗を3〜5次に変え、境界の対称性を見比べます。', span: 3.8, yScale: 1, focus: [viewUnit, 0n],
+    highlights: [['集合の全体', 0, 0, 0], ['右側の境界', 0.65, 0.05, 1.8]],
+    options: { power: iterationDegree },
+  },
+  tricorn: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'トライコーン', english: 'Tricorn', detail: '複素共役を取ってから二乗すると、3本の角を持つ形が現れます。', span: 3.9, yScale: 1, focus: [-viewUnit, 0n],
+    highlights: [['三つの角', -0.25, 0, 0], ['左の角の先端', -1.7, 0, 2]],
+  },
+  phoenix: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'フェニックス', english: 'Phoenix Fractal', detail: '二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。', span: 3.45, yScale: 1, focus: [0n, 0n],
+    highlights: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
+  },
+  buddha: {
+    group: 'complex', raster: true, maxLevel: 4n, label: 'ブッダブロ', english: 'Buddhabrot', detail: '発散する軌道が通った位置を数え、光の密度で表示します。', span: 3.8, yScale: 1, focus: [0n, 0n],
+    highlights: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
+    options: { samples: { initial: 36000, min: 2000, max: 144000, integer: true } },
+  },
+  dejong: {
+    group: 'growth', raster: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
+    highlights: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
+  },
+  clifford: {
+    group: 'growth', raster: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
+    highlights: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
+  },
+  plant: {
+    group: 'growth', maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n],
+    highlights: [['株の全体', 0, 0, 0], ['枝の分かれ目', 0, 0.1, 1.6]],
+    options: { preset: { initial: 0, choices: { 0: '低木', 1: '草', 2: '海藻' } } },
+  },
+  automaton: {
+    group: 'growth', raster: true, maxLevel: 7n, label: 'セル・オートマトン', english: 'Cellular Automaton', detail: '一つの点から始め、隣り合う3マスの状態で次の行を決めます。', span: 4.9, yScale: 1, focus: [0n, 0n],
+    highlights: [['256世代の変化', 0, 0, 0], ['三角形の細部', 0, -0.53, 2.15]],
+    options: { rule: { initial: 90, choices: { 90: 'ルール90', 150: 'ルール150' } } },
+  },
+  penrose: {
+    group: 'geometry', maxLevel: 7n, label: 'ペンローズ・タイル', english: 'Penrose Tiling', detail: 'ひし形、または凧と矢の組で、同じ並びが平行移動では繰り返さない模様を作ります。', span: 5.4, yScale: 1, focus: [0n, 0n],
+    highlights: [['模様の全体', 0, 0, 0], ['タイルの接点', 0.3, -0.25, 2]],
+    options: { mode: { initial: 0, choices: { 0: 'ひし形', 1: '凧と矢' } } },
+  },
+  tetra: {
+    group: 'solid', solid: true, maxLevel: 4n, label: 'シェルピンスキーの四面体', english: 'Sierpiński Tetrahedron', detail: '四面体を分割し、4つの頂点に接する小さな四面体を残します。', span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [['四面体の全体', 0, 0, 0], ['頂点まわりの穴', 0, 0, 1.25]],
+    options: solidOptions,
+  },
+  bulb: {
+    group: 'solid', solid: true, maxLevel: 4n, label: 'マンデルバルブ', english: 'Mandelbulb', detail: '球座標の半径と角度に8次の反復を使い、立体の細かい隆起を描きます。', span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [['正面の隆起', 0, 0, 0], ['側面の細部', 0, 0, 1.15]],
+    options: solidOptions,
+  },
+};
+
+function initialExhibitOptions(name) {
+  const { options, presets } = diagrams[name] ?? {};
+  if (presets) return { ...presets[0].options };
+  if (options) return Object.fromEntries(Object.entries(options).map(([key, { initial }]) => [key, initial]));
+}
+
+function worldSpan(name, aspect) {
+  const { span, narrowAspect = 0.80 } = diagrams[name];
+  return span * Math.max(1, narrowAspect / aspect);
 }
 
 function exhibitRandom(seed) {
@@ -1409,14 +1607,6 @@ function createMandelbrotRenderer(present, onError) {
 
 const exhibitPaths = new Map();
 
-const curveGenerations = {
-  dragon: [3, 13, 11],
-  hilbert: [1, 7, 5],
-  moore: [1, 7, 5],
-  peano: [1, 4, 3],
-  levy: [1, 13, 10],
-};
-
 const hilbertRules = { A: '+BF-AFA-FB+', B: '-AF+BFB+FA-' };
 const curveRules = {
   gosper: { start: 'A', angle: Math.PI / 3, rules: { A: 'A-B--B+A++AA+B-', B: '+A-BB--B-A++A+B' }, draw: 'AB' },
@@ -1425,11 +1615,6 @@ const curveRules = {
   peano: { start: 'A', angle: Math.PI / 2, rules: { A: 'AFBFA+F+BFAFB-F-AFBFA', B: 'BFAFB-F-AFBFA+F+BFAFB' }, draw: 'F' },
   levy: { start: 'F', angle: Math.PI / 4, rules: { F: '+F--F+' }, draw: 'F' },
 };
-
-function initialCurveOptions(name) {
-  if (Object.hasOwn(curveGenerations, name)) return { generation: curveGenerations[name][2], progress: 1 };
-  if (name === 'gosper') return { progress: 1 };
-}
 
 function getExhibitPath(name, generation) {
   const key = `${name}:${generation}`;
@@ -1874,65 +2059,6 @@ function createSolidRenderer(name) {
   };
 }
 
-const diagrams = {
-  bloom: { pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。' },
-  rosette: { pattern: 1, label: '星紋', english: 'Star Rosettes', detail: '八つの花弁と輪が重なり、拡大するたびに小さな星紋が現れます。' },
-  labyrinth: { pattern: 2, label: '格子回廊', english: 'Lattice Labyrinth', detail: '直角に曲がる回廊と斜めの道が、さまざまな大きさで交差します。' },
-  ripples: { pattern: 3, label: '波紋', english: 'Interference Ripples', detail: '複数の点から広がる波が重なり、明るい筋と暗い筋を作ります。' },
-  koch: { label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n] },
-  triangle: { label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n] },
-  carpet: { label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n] },
-  mandelbrot: { raster: true, label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit] },
-  julia: { raster: true, label: 'ジュリア集合', english: 'Julia Set', detail: '複素数 c を固定し、点ごとに異なる初期値から z² + c を繰り返します。', span: 3.5, yScale: 1, focus: [viewUnit, 0n] },
-  ship: { raster: true, maxLevel: 39n, label: 'バーニングシップ', english: 'Burning Ship', detail: '複素数の実部と虚部に絶対値を使うと、船影のような輪郭が現れます。', span: 3.45, yScale: 1, focus: [toViewFixed(-1.755), toViewFixed(0.028)] },
-  newton: { raster: true, maxLevel: 39n, label: 'ニュートン・フラクタル', english: 'Newton Fractal', detail: '方程式のどの根に収束するかを色で示します。暗い部分は反復上限内に収束しなかった点です。', span: 3.5, yScale: 1, focus: [0n, 0n] },
-  apollonian: { maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n] },
-  dragon: { maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
-  pythagoras: { maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n] },
-  gosper: { maxLevel: 6n, label: 'ゴスパー曲線', english: 'Gosper Curve', detail: '60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。', span: 2.65, yScale: 1, focus: [0n, 0n] },
-  fern: { raster: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)] },
-  dla: { raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。', span: 3.25, yScale: 1, focus: [0n, 0n] },
-  flame: { raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)] },
-  butterfly: { raster: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n] },
-  menger: { solid: true, maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n] },
-  hilbert: { maxLevel: 7n, label: 'ヒルベルト曲線', english: 'Hilbert Curve', detail: '正方形を4区画に分け、向きを変えた曲線を一本につなぎます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
-  moore: { maxLevel: 7n, label: 'ムーア曲線', english: 'Moore Curve', detail: '4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
-  peano: { maxLevel: 6n, label: 'ペアノ曲線', english: 'Peano Curve', detail: '正方形を3×3に分け、折り返しながら各区画をたどります。', span: 2.55, yScale: 1, focus: [0n, 0n] },
-  levy: { maxLevel: 7n, label: 'レヴィのC曲線', english: 'Lévy C Curve', detail: '各線分を直角に折れる2本の線分に置き換え続けます。', span: 2.55, yScale: 1, focus: [0n, 0n] },
-  cantor: { maxLevel: 13n, label: 'カントール・ダスト', english: 'Cantor Dust', detail: '正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。', span: 2.55, yScale: 1, focus: [toViewFixed(-0.9), toViewFixed(0.9)] },
-  ford: { maxLevel: 13n, label: 'フォード円', english: 'Ford Circles', detail: '既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。', span: 3.3, yScale: 1, focus: [0n, toViewFixed(-0.75)] },
-  multibrot: { raster: true, maxLevel: 35n, label: 'マルチブロ集合', english: 'Multibrot Set', detail: 'zの累乗を3〜5次に変え、境界の対称性を見比べます。', span: 3.8, yScale: 1, focus: [viewUnit, 0n] },
-  tricorn: { raster: true, maxLevel: 35n, label: 'トライコーン', english: 'Tricorn', detail: '複素共役を取ってから二乗すると、3本の角を持つ形が現れます。', span: 3.9, yScale: 1, focus: [-viewUnit, 0n] },
-  phoenix: { raster: true, maxLevel: 35n, label: 'フェニックス', english: 'Phoenix Fractal', detail: '二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。', span: 3.45, yScale: 1, focus: [0n, 0n] },
-  buddha: { raster: true, maxLevel: 4n, label: 'ブッダブロ', english: 'Buddhabrot', detail: '発散する軌道が通った位置を数え、光の密度で表示します。', span: 3.8, yScale: 1, focus: [0n, 0n] },
-  dejong: { raster: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n] },
-  clifford: { raster: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n] },
-  plant: { maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n] },
-  automaton: { raster: true, maxLevel: 7n, label: 'セル・オートマトン', english: 'Cellular Automaton', detail: '一つの点から始め、隣り合う3マスの状態で次の行を決めます。', span: 4.9, yScale: 1, focus: [0n, 0n] },
-  penrose: { maxLevel: 7n, label: 'ペンローズ・タイル', english: 'Penrose Tiling', detail: 'ひし形、または凧と矢の組で、同じ並びが平行移動では繰り返さない模様を作ります。', span: 5.4, yScale: 1, focus: [0n, 0n] },
-  tetra: { solid: true, maxLevel: 4n, label: 'シェルピンスキーの四面体', english: 'Sierpiński Tetrahedron', detail: '四面体を分割し、4つの頂点に接する小さな四面体を残します。', span: 3, yScale: 1, focus: [0n, 0n] },
-  bulb: { solid: true, maxLevel: 4n, label: 'マンデルバルブ', english: 'Mandelbulb', detail: '球座標の半径と角度に8次の反復を使い、立体の細かい隆起を描きます。', span: 3, yScale: 1, focus: [0n, 0n] },
-};
-
-function initialExhibitOptions(name) {
-  if (name === 'newton') return { degree: 3 };
-  if (name === 'multibrot') return { power: 3 };
-  if (name === 'buddha') return { samples: 36000 };
-  if (name === 'plant') return { preset: 0 };
-  if (name === 'automaton') return { rule: 90 };
-  if (name === 'penrose') return { mode: 0 };
-  if (name === 'pythagoras') return { angle: 45 };
-  if (name === 'dla') return { seed: 103, particles: 850, shape: 0 };
-  if (name === 'flame') return { preset: 0 };
-  if (name === 'menger') return { yaw: 0.62, pitch: 0.34, depth: 2, inside: 0 };
-  if (diagrams[name]?.solid) return { yaw: 0.62, pitch: 0.34, depth: 2 };
-  return initialCurveOptions(name);
-}
-
-function worldSpan(name, aspect) {
-  return diagrams[name].span * Math.max(1, (name === 'mandelbrot' ? 0.92 : 0.80) / aspect);
-}
-
 function geometryViewport(view, width, height, factor, yScale) {
   const halfWidth = toViewFixed((width / 2 + 16) / factor);
   const halfHeight = toViewFixed((height / 2 + 16) / (factor * yScale));
@@ -2213,38 +2339,19 @@ function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
     params.set('cy', String(options.y));
     params.set('cl', String(options.level));
   }
-  for (const [key, [, , , legacy]] of Object.entries(exhibitOptionRanges[diagram] ?? {})) {
+  for (const [key, { legacy }] of Object.entries(diagrams[diagram]?.options ?? {})) {
     params.set(key, String(options?.[key] ?? legacy));
   }
   return `#${params}`;
 }
 
-const solidOptionRanges = { yaw: [-Math.PI, Math.PI], pitch: [-1.5, 1.5], depth: [0, 4, true] };
-const exhibitOptionRanges = {
-  newton: { degree: [3, 5, true, 3] },
-  multibrot: { power: [3, 5, true] },
-  buddha: { samples: [2000, 144000, true] },
-  ...Object.fromEntries(Object.entries(curveGenerations).map(([name, [min, max]]) =>
-    [name, { generation: [min, max, true], progress: [0, 1] }])),
-  gosper: { progress: [0, 1] },
-  pythagoras: { angle: [25, 65, true] },
-  dla: { seed: [0, 4294967295, true], particles: [1, 3000, true], shape: [0, 2, true, 0] },
-  plant: { preset: [0, 2, true] },
-  automaton: { rule: [90, 150, true] },
-  flame: { preset: [0, 1, true] },
-  menger: { ...solidOptionRanges, inside: [0, 1, true] },
-  tetra: solidOptionRanges,
-  bulb: solidOptionRanges,
-  penrose: { mode: [0, 1, true] },
-};
-
-function decodeSharedView(hash, diagrams, paletteCount) {
+function decodeSharedView(hash, diagramCatalog, paletteCount) {
   // Keep externally supplied BigInts and shifts within browser memory limits.
   if (hash.length > 65536) return;
   const params = new URLSearchParams(hash.slice(1));
   if (params.get('view') !== '1') return;
   const diagram = params.get('diagram');
-  if (!Object.hasOwn(diagrams, diagram)) return;
+  if (!Object.hasOwn(diagramCatalog, diagram)) return;
   const coordinates = ['x', 'y', 'level'].map((key) => params.get(key) ?? '');
   if (!coordinates.every((value) => /^-?\d+$/.test(value))) return;
   const paletteText = params.get('palette') ?? '';
@@ -2254,28 +2361,31 @@ function decodeSharedView(hash, diagrams, paletteCount) {
   const phase = Number(phaseText);
   if (palette >= paletteCount || phase >= 1) return;
   const [x, y, level] = coordinates.map(BigInt);
-  const minLevel = diagrams[diagram].pattern === undefined ? -4n : -65536n;
-  const maxLevel = diagrams[diagram].maxLevel ?? 65536n;
-  if (level < minLevel || level > maxLevel || (diagrams[diagram].maxLevel === level && phase > 0)) return;
+  const exhibit = diagramCatalog[diagram];
+  const minLevel = exhibit.pattern === undefined ? classicMinLevel : -65536n;
+  const maxLevel = exhibit.maxLevel ?? 65536n;
+  if (level < minLevel || level > maxLevel || (exhibit.maxLevel === level && phase > 0)) return;
   const shared = { diagram, palette, camera: { x, y, level, phase } };
   if (diagram === 'julia') {
     const parts = ['cx', 'cy', 'cl'].map((key) => params.get(key) ?? '');
     if (!parts.every((value) => /^-?\d+$/.test(value))) return;
     const [cx, cy, cl] = parts.map(BigInt);
-    if (cl < -4n || cl > 65536n) return;
+    if (cl < classicMinLevel || cl > 65536n) return;
     shared.options = { x: cx, y: cy, level: cl };
   }
-  if (Object.hasOwn(exhibitOptionRanges, diagram)) {
+  if (exhibit.options) {
     shared.options = {};
-    for (const [key, [min, max, integer, legacy]] of Object.entries(exhibitOptionRanges[diagram])) {
+    for (const [key, { min, max, integer, choices, legacy }] of Object.entries(exhibit.options)) {
+      // Only fields that were absent from older links have a legacy value.
       const raw = params.get(key) ?? (legacy === undefined ? '' : String(legacy));
       if (!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(raw)) return;
       const value = Number(raw);
-      if (value < min || value > max || (integer && !Number.isInteger(value))) return;
+      const valid = choices ? Object.hasOwn(choices, value)
+        : value >= min && value <= max && (!integer || Number.isInteger(value));
+      if (!valid) return;
       shared.options[key] = value;
     }
-    if (diagram === 'menger' && shared.options.inside && shared.options.depth === 0) return;
-    if (diagram === 'automaton' && ![90, 150].includes(shared.options.rule)) return;
+    if (exhibit.validOptions && !exhibit.validOptions(shared.options)) return;
   }
   return shared;
 }
@@ -2431,6 +2541,70 @@ function setupRecording(button, download, status, viewSize, drawFirstFrame) {
     setReady(value) {
       ready = value;
       updateButton();
+    },
+  };
+}
+
+const smoothMotion = (value) => value * value * (3 - 2 * value);
+
+function log2Magnitude(value) {
+  const magnitude = value < 0n ? -value : value;
+  if (magnitude === 0n) return -Infinity;
+  const extra = Math.max(0, magnitude.toString(2).length - 53);
+  return extra + Math.log2(Number(magnitude >> BigInt(extra)));
+}
+
+// The target coordinates are in the unzoomed view. Zoom is log2 of the magnification.
+// Plan a camera move that first zooms out until both ends fit (or the
+// zoom-out limit is reached), then pans, then zooms in. Coordinates are kept
+// in fixed point at a common level so moves that start at deep zoom levels
+// do not lose precision.
+function planTour(from, target, shortSpan, coordinateUnit) {
+  const startZoom = Number(from.level) + from.phase;
+  const targetLevel = BigInt(Math.floor(target.zoom));
+  const work = (from.level > targetLevel ? from.level : targetLevel) + 32n;
+  const toWork = (value, level) => value << (work - level);
+  const startX = toWork(from.x, from.level);
+  const startY = toWork(from.y, from.level);
+  const deltaX = toWork(target.x, 0n) - startX;
+  const deltaY = toWork(target.y, 0n) - startY;
+  const distance = Math.max(log2Magnitude(deltaX), log2Magnitude(deltaY)) - Math.log2(Number(coordinateUnit)) - Number(work);
+  // Above the zoom-out limit, both ends stay inside the shorter side of the
+  // screen while panning.
+  const fitZoom = Math.log2(0.4 * shortSpan) - distance;
+  const middleZoom = Math.max(Math.min(-4, startZoom), Math.min(startZoom, target.zoom, fitZoom));
+  const panScreens = 2 ** (distance + middleZoom) / shortSpan;
+  const durations = [
+    Math.min(2600, Math.max(0, startZoom - middleZoom) * 450),
+    panScreens < 0.002 ? 0 : 700 + 900 * Math.min(1, panScreens / 0.4),
+    Math.min(7000, Math.max(0, target.zoom - middleZoom) * 520),
+  ];
+  const scale = (delta, amount) => delta * BigInt(Math.round(amount * 2 ** 30)) >> 30n;
+
+  function viewAt(x, y, zoom) {
+    const whole = Math.floor(zoom);
+    const level = BigInt(whole);
+    return { x: x >> (work - level), y: y >> (work - level), level, phase: zoom - whole };
+  }
+
+  const duration = durations[0] + durations[1] + durations[2];
+  return {
+    duration,
+    viewAt(elapsed) {
+      if (elapsed >= duration) return viewAt(startX + deltaX, startY + deltaY, target.zoom);
+      if (elapsed <= 0) return { ...from };
+      let time = Math.max(0, elapsed);
+      if (time < durations[0]) {
+        return viewAt(startX, startY, startZoom + (middleZoom - startZoom) * smoothMotion(time / durations[0]));
+      }
+      time -= durations[0];
+      if (time < durations[1]) {
+        const amount = smoothMotion(time / durations[1]);
+        return viewAt(startX + scale(deltaX, amount), startY + scale(deltaY, amount), middleZoom);
+      }
+      time -= durations[1];
+      const amount = durations[2] ? smoothMotion(Math.min(1, time / durations[2])) : 1;
+      return viewAt(startX + deltaX, startY + deltaY, middleZoom + (target.zoom - middleZoom) * amount);
     },
   };
 }
@@ -2598,110 +2772,6 @@ async function createWebGLRenderer(canvas) {
   };
 }
 
-// Coordinates are in the unzoomed view. Zoom is log2 of the magnification.
-const highlights = {
-  bloom: [['光の分岐', 0.19, -0.12, 4], ['色の波', -0.48, 0.37, 5]],
-  rosette: [['花弁の交点', 0, 0, 4], ['小さな星紋', 0.38, 0.21, 6]],
-  labyrinth: [['回廊の角', 0.25, -0.25, 4], ['斜めの交差点', -0.62, 0.44, 5]],
-  ripples: [['波の重なり', 0, 0, 4], ['波紋のしま', -0.29, 0.53, 5]],
-  koch: [['雪片の枝先', 0, 2 / 3, 4], ['下辺の枝', 0, -2 / 3, 5]],
-  triangle: [['中央の空洞', 0, 0, 2], ['空洞が重なる角', 1 / 8, 1 / 4, 5]],
-  carpet: [['中央の窓', 0, 0, 1.5], ['窓の角', 1 / 6, 1 / 6, 5]],
-  mandelbrot: [['渦の入口', -0.74331, 0.13118, 10.5], ['タツノオトシゴの谷', -0.75, 0.1, 6]],
-  julia: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
-  ship: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
-  newton: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
-  apollonian: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
-  dragon: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
-  pythagoras: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
-  gosper: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
-  hilbert: [['四つの区画', 0, 0, 0], ['折り返しの連なり', -0.55, 0.55, 2]],
-  moore: [['閉じた経路', 0, 0, 0], ['区画をつなぐ線', 0, 0.53, 2]],
-  peano: [['九つの区画', 0, 0, 0], ['中央の折り返し', 0, 0, 2.5]],
-  levy: [['C字の輪郭', 0, 0, 0], ['輪郭の細部', 0.45, 0.20, 1.9]],
-  cantor: [['四隅の島', 0, 0, 0], ['左上の小さな島', -0.91, 0.91, 3.2]],
-  ford: [['1/2の接点', 0, -0.75, 2.5], ['2/5の接点', -0.2, -0.75, 5]],
-  multibrot: [['集合の全体', 0, 0, 0], ['右側の境界', 0.65, 0.05, 1.8]],
-  tricorn: [['三つの角', -0.25, 0, 0], ['左の角の先端', -1.7, 0, 2]],
-  phoenix: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
-  buddha: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
-  dejong: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
-  clifford: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
-  plant: [['株の全体', 0, 0, 0], ['枝の分かれ目', 0, 0.1, 1.6]],
-  automaton: [['256世代の変化', 0, 0, 0], ['三角形の細部', 0, -0.53, 2.15]],
-  penrose: [['模様の全体', 0, 0, 0], ['タイルの接点', 0.3, -0.25, 2]],
-  tetra: [['四面体の全体', 0, 0, 0], ['頂点まわりの穴', 0, 0, 1.25]],
-  bulb: [['正面の隆起', 0, 0, 0], ['側面の細部', 0, 0, 1.15]],
-  fern: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
-  dla: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
-  flame: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
-  butterfly: [['蝶の全体', 0, 0, 0], ['小さな翼', -1.17, 0.7, 2.3]],
-  menger: [['外から立方体を見る', 0, 0, 0], ['穴の内側を見る', 0, 0, 0.6]],
-};
-
-const smooth = (value) => value * value * (3 - 2 * value);
-
-function log2Magnitude(value) {
-  const magnitude = value < 0n ? -value : value;
-  if (magnitude === 0n) return -Infinity;
-  const extra = Math.max(0, magnitude.toString(2).length - 53);
-  return extra + Math.log2(Number(magnitude >> BigInt(extra)));
-}
-
-// Plan a camera move that first zooms out until both ends fit (or the
-// zoom-out limit is reached), then pans, then zooms in. Coordinates are kept
-// in fixed point at a common level so moves that start at deep zoom levels
-// do not lose precision.
-function planTour(from, target, shortSpan, coordinateUnit) {
-  const startZoom = Number(from.level) + from.phase;
-  const targetLevel = BigInt(Math.floor(target.zoom));
-  const work = (from.level > targetLevel ? from.level : targetLevel) + 32n;
-  const toWork = (value, level) => value << (work - level);
-  const startX = toWork(from.x, from.level);
-  const startY = toWork(from.y, from.level);
-  const deltaX = toWork(target.x, 0n) - startX;
-  const deltaY = toWork(target.y, 0n) - startY;
-  const distance = Math.max(log2Magnitude(deltaX), log2Magnitude(deltaY)) - Math.log2(Number(coordinateUnit)) - Number(work);
-  // Above the zoom-out limit, both ends stay inside the shorter side of the
-  // screen while panning.
-  const fitZoom = Math.log2(0.4 * shortSpan) - distance;
-  const middleZoom = Math.max(Math.min(-4, startZoom), Math.min(startZoom, target.zoom, fitZoom));
-  const panScreens = 2 ** (distance + middleZoom) / shortSpan;
-  const durations = [
-    Math.min(2600, Math.max(0, startZoom - middleZoom) * 450),
-    panScreens < 0.002 ? 0 : 700 + 900 * Math.min(1, panScreens / 0.4),
-    Math.min(7000, Math.max(0, target.zoom - middleZoom) * 520),
-  ];
-  const scale = (delta, amount) => delta * BigInt(Math.round(amount * 2 ** 30)) >> 30n;
-
-  function viewAt(x, y, zoom) {
-    const whole = Math.floor(zoom);
-    const level = BigInt(whole);
-    return { x: x >> (work - level), y: y >> (work - level), level, phase: zoom - whole };
-  }
-
-  const duration = durations[0] + durations[1] + durations[2];
-  return {
-    duration,
-    viewAt(elapsed) {
-      if (elapsed >= duration) return viewAt(startX + deltaX, startY + deltaY, target.zoom);
-      if (elapsed <= 0) return { ...from };
-      let time = Math.max(0, elapsed);
-      if (time < durations[0]) {
-        return viewAt(startX, startY, startZoom + (middleZoom - startZoom) * smooth(time / durations[0]));
-      }
-      time -= durations[0];
-      if (time < durations[1]) {
-        const amount = smooth(time / durations[1]);
-        return viewAt(startX + scale(deltaX, amount), startY + scale(deltaY, amount), middleZoom);
-      }
-      time -= durations[1];
-      const amount = durations[2] ? smooth(Math.min(1, time / durations[2])) : 1;
-      return viewAt(startX + deltaX, startY + deltaY, middleZoom + (target.zoom - middleZoom) * amount);
-    },
-  };
-}
-
 function setupFullscreen() {
   const root = document.documentElement;
   const expanded = () => root.classList.contains('explorer-fullscreen');
@@ -2779,9 +2849,7 @@ async function start() {
   let classicRenderer;
   let classicView;
   let rasterFrameReady = false;
-  const juliaPresets = [[-1, 0], [-0.12256117, 0.74486177], [-0.8, 0.156], [-1.75487767, 0], [0, 1]].map(([x, y]) => ({
-    x: toViewFixed(x), y: toViewFixed(y), level: 0n,
-  }));
+  const juliaPresets = diagrams.julia.presets;
   let diagramOptions;
   let mandelbrotReturn;
   let pickingJulia = false;
@@ -2816,8 +2884,7 @@ async function start() {
   }
 
   function initialClassicView(name) {
-    const center = name === 'mandelbrot' ? -0.58 : name === 'ship' ? -0.55 : 0;
-    return { x: toViewFixed(center), y: 0n, level: 0n, phase: 0 };
+    return { x: diagrams[name].centerX ?? 0n, y: 0n, level: 0n, phase: 0 };
   }
 
   function drawPattern() {
@@ -2857,7 +2924,7 @@ async function start() {
     if (zoomAnimation) {
       zoomAnimation.start ??= now;
       const progress = Math.min(1, (now - zoomAnimation.start) / 180);
-      const applied = smooth(progress) * zoomAnimation.delta;
+      const applied = smoothMotion(progress) * zoomAnimation.delta;
       const step = applied - zoomAnimation.applied;
       zoomAnimation.applied = applied;
       if (progress === 1) zoomAnimation = undefined;
@@ -2968,12 +3035,38 @@ async function start() {
   const spongeDepthValue = document.querySelector('#sponge-depth-value');
   const spongeInside = spongeOptions.querySelector('button');
 
+  const dlaLimits = diagrams.dla.options;
+  const buddhaSamplesRange = diagrams.buddha.options.samples;
+  const fordFraction = diagrams.ford.fraction;
+
+  function setInputRange(input, { min, max }) {
+    input.min = min;
+    input.max = max;
+  }
+
+  function setSelectChoices(select, choices) {
+    select.replaceChildren(...Object.entries(choices).map(([value, label]) => new Option(label, value)));
+  }
+
+  setInputRange(dlaSeed, dlaLimits.seed);
+  setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
+  setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
+  fordNumerator.value = fordFraction.numerator;
+  fordDenominator.value = fordFraction.denominator;
+  setSelectChoices(dlaShape, dlaLimits.shape.choices);
+  setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
+  setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
+  setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
+  setSelectChoices(penroseMode, diagrams.penrose.options.mode.choices);
+  juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
+
   function updateSpongeControls() {
     spongeOptions.hidden = !isSolid();
     canvas.setAttribute('aria-label', isSolid()
       ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
       : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
     if (!isSolid()) return;
+    setInputRange(spongeDepth, diagrams[diagram].options.depth);
     spongeDepth.value = diagramOptions.depth;
     document.querySelector('#solid-depth-label').textContent = diagram === 'bulb' ? '反復数の設定' : '細分化の段階';
     spongeDepthValue.textContent = diagram === 'bulb' ? 5 + 2 * diagramOptions.depth : diagramOptions.depth;
@@ -2984,7 +3077,9 @@ async function start() {
   }
 
   function aimSponge(inside) {
-    Object.assign(diagramOptions, inside ? { yaw: 0.4, pitch: -0.22, inside: 1 } : { yaw: 0.62, pitch: 0.34, inside: 0 });
+    const { yaw, pitch } = diagrams[diagram].options;
+    Object.assign(diagramOptions, { yaw: inside ? 0.4 : yaw.initial, pitch: inside ? -0.22 : pitch.initial });
+    diagramOptions.inside = Number(inside);
     updateSpongeControls();
   }
 
@@ -3007,9 +3102,9 @@ async function start() {
   function setDlaPlaying(value) {
     clearTimeout(dlaTimer);
     dlaTimer = value ? setTimeout(() => {
-      diagramOptions.particles = Math.min(3000, diagramOptions.particles + 12);
+      diagramOptions.particles = Math.min(dlaLimits.particles.max, diagramOptions.particles + 12);
       updateDlaCount();
-      setDlaPlaying(diagramOptions.particles < 3000);
+      setDlaPlaying(diagramOptions.particles < dlaLimits.particles.max);
     }, 100) : 0;
     dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
     requestDraw();
@@ -3021,7 +3116,7 @@ async function start() {
 
   function resetDla() {
     setDlaPlaying(false);
-    diagramOptions.particles = 1;
+    diagramOptions.particles = dlaLimits.particles.min;
     updateDlaCount();
     classicRenderer.cancel();
     rasterFrameReady = false;
@@ -3041,12 +3136,12 @@ async function start() {
     resetDla();
   };
   dlaPlay.onclick = () => {
-    if (diagramOptions.particles >= 3000) resetDla();
+    if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
     setDlaPlaying(!dlaTimer);
   };
   dlaOptions.querySelector('[data-action="dla-reset"]').onclick = resetDla;
   flamePreset.onchange = () => {
-    diagramOptions.preset = flamePreset.selectedIndex;
+    diagramOptions.preset = Number(flamePreset.value);
     classicRenderer.cancel();
     rasterFrameReady = false;
     previewMotion();
@@ -3071,7 +3166,7 @@ async function start() {
       dlaShape.value = diagramOptions.shape;
       updateDlaCount();
     }
-    if (diagram === 'flame') flamePreset.selectedIndex = diagramOptions.preset;
+    if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
     plantPreset.parentElement.hidden = diagram !== 'plant';
     if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
     automatonRule.parentElement.hidden = diagram !== 'automaton';
@@ -3085,11 +3180,11 @@ async function start() {
   }
 
   function updateGeometryControls() {
-    const generation = Object.hasOwn(curveGenerations, diagram) ? curveGenerations[diagram] : undefined;
+    const generation = diagrams[diagram].options?.generation;
     pathOptions.hidden = diagramOptions?.progress === undefined;
     pathGeneration.parentElement.hidden = pathGenerationValue.hidden = !generation;
     if (generation) {
-      [pathGeneration.min, pathGeneration.max] = generation;
+      setInputRange(pathGeneration, generation);
       pathGeneration.value = diagramOptions.generation;
       pathGenerationValue.textContent = diagramOptions.generation;
     }
@@ -3098,6 +3193,7 @@ async function start() {
     if (diagram === 'penrose') penroseMode.value = diagramOptions.mode;
     treeOptions.hidden = diagram !== 'pythagoras';
     if (diagram === 'pythagoras') {
+      setInputRange(treeAngle, diagrams.pythagoras.options.angle);
       treeAngle.value = diagramOptions.angle;
       treeAngleValue.textContent = `${diagramOptions.angle}°`;
     }
@@ -3108,7 +3204,7 @@ async function start() {
     event.preventDefault();
     let p = fordNumerator.valueAsNumber;
     let q = fordDenominator.valueAsNumber;
-    if (!Number.isInteger(p) || !Number.isInteger(q) || q < 1 || q > 64 || p < 0 || p > q) {
+    if (!Number.isInteger(p) || !Number.isInteger(q) || q < 1 || q > fordFraction.maxDenominator || p < 0 || p > q) {
       fordNumerator.setCustomValidity('分子は0以上、分母以下の整数にしてください。');
       fordNumerator.reportValidity();
       return;
@@ -3126,7 +3222,11 @@ async function start() {
     const isNewton = diagram === 'newton';
     degreeOptions.hidden = !isNewton && diagram !== 'multibrot';
     degreeOptions.querySelector('label').textContent = isNewton ? '根の数' : '次数';
-    if (!degreeOptions.hidden) degreeSelect.value = diagramOptions[isNewton ? 'degree' : 'power'];
+    if (!degreeOptions.hidden) {
+      const key = isNewton ? 'degree' : 'power';
+      setSelectChoices(degreeSelect, diagrams[diagram].options[key].choices);
+      degreeSelect.value = diagramOptions[key];
+    }
     buddhaOptions.hidden = diagram !== 'buddha';
     if (!buddhaOptions.hidden) buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
   }
@@ -3141,18 +3241,18 @@ async function start() {
   function setBuddhaPlaying(value) {
     clearTimeout(buddhaTimer);
     buddhaTimer = value ? setTimeout(() => {
-      diagramOptions.samples = Math.min(144000, diagramOptions.samples + 4000);
+      diagramOptions.samples = Math.min(buddhaSamplesRange.max, diagramOptions.samples + 4000);
       buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
-      setBuddhaPlaying(diagramOptions.samples < 144000);
+      setBuddhaPlaying(diagramOptions.samples < buddhaSamplesRange.max);
     }, 220) : 0;
     buddhaPlay.textContent = value ? '積算を停止' : '積算を再生';
     requestDraw();
   }
 
   buddhaPlay.onclick = () => {
-    if (!buddhaTimer && diagramOptions.samples === 144000) {
-      diagramOptions.samples = 2000;
-      buddhaSamples.textContent = '2000 試行';
+    if (!buddhaTimer && diagramOptions.samples === buddhaSamplesRange.max) {
+      diagramOptions.samples = buddhaSamplesRange.min;
+      buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
     }
     setBuddhaPlaying(!buddhaTimer);
   };
@@ -3200,7 +3300,7 @@ async function start() {
     canvas.focus();
   };
   juliaPreset.onchange = () => {
-    diagramOptions = juliaPresets[Number(juliaPreset.value)];
+    diagramOptions = { ...juliaPresets[Number(juliaPreset.value)].options };
     rasterFrameReady = false;
     reset();
     updateJuliaControls();
@@ -3216,7 +3316,7 @@ async function start() {
     juliaOptions.hidden = diagram !== 'julia';
     juliaBack.hidden = !mandelbrotReturn;
     if (diagram !== 'julia') return;
-    const index = juliaPresets.findIndex(({ x, y, level }) =>
+    const index = juliaPresets.findIndex(({ options: { x, y, level } }) =>
       x === diagramOptions.x && y === diagramOptions.y && level === diagramOptions.level);
     juliaPreset.querySelector('[value="custom"]').hidden = index !== -1;
     juliaPreset.value = index === -1 ? 'custom' : String(index);
@@ -3224,10 +3324,11 @@ async function start() {
 
   function moveBy(screenX, screenY, dragging = false) {
     if (isSolid()) {
-      const turn = 2 * Math.PI;
-      const yaw = diagramOptions.yaw + screenX * 3.8;
-      diagramOptions.yaw = ((yaw + Math.PI) % turn + turn) % turn - Math.PI;
-      diagramOptions.pitch = Math.min(1.5, Math.max(-1.5, diagramOptions.pitch - screenY * 3.8));
+      const { yaw, pitch } = diagrams[diagram].options;
+      const turn = yaw.max - yaw.min;
+      const nextYaw = diagramOptions.yaw + screenX * 3.8;
+      diagramOptions.yaw = ((nextYaw - yaw.min) % turn + turn) % turn + yaw.min;
+      diagramOptions.pitch = Math.min(pitch.max, Math.max(pitch.min, diagramOptions.pitch - screenY * 3.8));
       previewMotion();
       requestDraw();
       return;
@@ -3256,7 +3357,7 @@ async function start() {
     if (!isPattern()) {
       const view = classicView;
       let next = view.level < 0n
-        ? Math.max(Number(-4n - view.level), view.phase + delta)
+        ? Math.max(Number(classicMinLevel - view.level), view.phase + delta)
         : view.phase + delta;
       const maxLevel = diagrams[diagram].maxLevel;
       if (maxLevel !== undefined) next = Math.min(Number(maxLevel - view.level), next);
@@ -3331,7 +3432,7 @@ async function start() {
 
   function updateTourControls() {
     for (const [index, button] of highlightButtons.entries()) {
-      button.textContent = highlights[diagram][index][0];
+      button.textContent = diagrams[diagram].highlights[index][0];
       button.setAttribute('aria-pressed', String(tour?.index === index));
     }
     if (!tour && document.activeElement === tourButton) highlightButtons[0].focus();
@@ -3348,7 +3449,7 @@ async function start() {
     requestDraw();
   }
 
-  function startTour(index, landmark = highlights[diagram][index]) {
+  function startTour(index, landmark = diagrams[diagram].highlights[index]) {
     if (unavailable) return;
     takeControl();
     stopPreview();
@@ -3499,7 +3600,7 @@ async function start() {
     setBuddhaPlaying(false);
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
-    diagramOptions = shared?.options ?? (name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name));
+    diagramOptions = shared?.options ?? initialExhibitOptions(name);
     classicCanvas.hidden = isPattern();
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
@@ -3529,16 +3630,9 @@ async function start() {
 
   const diagramList = diagramPicker.querySelector('.diagram-list');
   const diagramFilter = document.querySelector('#diagram-filter');
-  const diagramGroups = {
-    patterns: ['bloom', 'rosette', 'labyrinth', 'ripples'],
-    complex: ['mandelbrot', 'julia', 'ship', 'newton', 'multibrot', 'tricorn', 'phoenix', 'buddha'],
-    geometry: ['koch', 'triangle', 'carpet', 'apollonian', 'dragon', 'pythagoras', 'gosper', 'hilbert', 'moore', 'peano', 'levy', 'cantor', 'ford', 'penrose'],
-    growth: ['fern', 'dla', 'flame', 'butterfly', 'dejong', 'clifford', 'plant', 'automaton'],
-    solid: ['menger', 'tetra', 'bulb'],
-  };
   diagramFilter.onchange = () => {
-    const group = diagramGroups[diagramFilter.value];
-    for (const button of diagramButtons) button.hidden = Boolean(group && !group.includes(button.dataset.diagram));
+    const group = diagramFilter.value;
+    for (const button of diagramButtons) button.hidden = group !== 'all' && diagrams[button.dataset.diagram].group !== group;
     diagramList.scrollTop = 0;
   };
   let thumbnailsDrawn = false;
@@ -3588,7 +3682,7 @@ async function start() {
           thumbnailRenderer.dispose();
           console.warn('Fractal thumbnail could not be drawn.', error);
         });
-        const options = name === 'julia' ? juliaPresets[0] : initialExhibitOptions(name);
+        const options = initialExhibitOptions(name);
         if (name === 'dla') options.particles = 450;
         thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot',
           view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });

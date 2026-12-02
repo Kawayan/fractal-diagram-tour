@@ -55,6 +55,7 @@
 ## 開発
 
 - `index.html` と `explorer.js` が通常版の画面と操作を担当します。
+- `diagram-catalog.js` に図形の分類、見どころ、初期設定、共有URLで受け付ける設定値を定義しています。
 - `canvas-renderer.js`、`classic-renderer.js`、`mandelbrot.js` が描画を担当します。Three.jsは `vendor/` に同梱しています。
 - マンデルブロ集合の通常倍率は、Web Worker内で `native/mandelbrot.wasm` を使って計算します。WebAssemblyを使えない環境ではJavaScriptの描画に切り替わります。深い倍率ではBigIntの基準軌道と摂動計算を使います。
 - `fractal-explorer.html` は同じ実装と依存ファイルを埋め込んだ単体版です。変更後は `node scripts/build-standalone.mjs` で再生成します。

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diagrams, initialExhibitOptions } from '../classic-renderer.js';
+import { diagrams, initialExhibitOptions } from '../diagram-catalog.js';
 import { harperBands } from '../hofstadter.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../geometric-exhibits.js';
 import { toViewFixed } from '../classic-view.js';
@@ -62,7 +62,7 @@ test('every diagram has a readable default shared view, including new option cho
   assert.equal(Object.keys(diagrams).length, 37);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
-    const options = name === 'julia' ? { x: -1n, y: 0n, level: 0n } : initialExhibitOptions(name);
+    const options = initialExhibitOptions(name);
     const decoded = decodeSharedView(encodeSharedView(name, 0, camera, options), diagrams, palettes.length);
     assert.equal(decoded?.diagram, name);
     assert.deepEqual(decoded?.options, options);

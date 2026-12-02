@@ -1,13 +1,5 @@
 const exhibitPaths = new Map();
 
-export const curveGenerations = {
-  dragon: [3, 13, 11],
-  hilbert: [1, 7, 5],
-  moore: [1, 7, 5],
-  peano: [1, 4, 3],
-  levy: [1, 13, 10],
-};
-
 const hilbertRules = { A: '+BF-AFA-FB+', B: '-AF+BFB+FA-' };
 const curveRules = {
   gosper: { start: 'A', angle: Math.PI / 3, rules: { A: 'A-B--B+A++AA+B-', B: '+A-BB--B-A++A+B' }, draw: 'AB' },
@@ -16,11 +8,6 @@ const curveRules = {
   peano: { start: 'A', angle: Math.PI / 2, rules: { A: 'AFBFA+F+BFAFB-F-AFBFA', B: 'BFAFB-F-AFBFA+F+BFAFB' }, draw: 'F' },
   levy: { start: 'F', angle: Math.PI / 4, rules: { F: '+F--F+' }, draw: 'F' },
 };
-
-export function initialCurveOptions(name) {
-  if (Object.hasOwn(curveGenerations, name)) return { generation: curveGenerations[name][2], progress: 1 };
-  if (name === 'gosper') return { progress: 1 };
-}
 
 export function getExhibitPath(name, generation) {
   const key = `${name}:${generation}`;
