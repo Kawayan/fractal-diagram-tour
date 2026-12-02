@@ -1,10 +1,10 @@
-import { mandelbrotPixelBudget } from './mandelbrot.js';
-import { createMandelbrotRenderer } from './raster-renderer.js';
-import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
+import { mandelbrotPixelBudget } from './raster/mandelbrot.js';
+import { createMandelbrotRenderer } from './raster/raster-renderer.js';
+import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
 import { palettes } from './palettes.js';
-import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from './geometric-exhibits.js';
-import { createSolidRenderer } from './menger.js';
-import { diagrams, initialExhibitOptions, worldSpan } from './diagram-catalog.js';
+import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
+import { createSolidRenderer } from '../diagrams/menger.js';
+import { diagrams, initialExhibitOptions, worldSpan } from '../diagrams/diagram-catalog.js';
 
 function geometryViewport(view, width, height, factor, yScale) {
   const halfWidth = toViewFixed((width / 2 + 16) / factor);

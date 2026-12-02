@@ -1,6 +1,6 @@
-import { viewUnit } from './classic-view.js';
-import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from './point-exhibits.js';
-import { renderButterfly } from './hofstadter.js';
+import { viewUnit } from '../../view/classic-view.js';
+import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../diagrams/point-exhibits.js';
+import { renderButterfly } from '../../diagrams/hofstadter.js';
 
 export const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;

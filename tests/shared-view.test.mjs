@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diagrams } from '../diagram-catalog.js';
-import { palettes } from '../palettes.js';
-import { decodeSharedView, encodeSharedView } from '../shared-view.js';
+import { diagrams } from '../src/diagrams/diagram-catalog.js';
+import { palettes } from '../src/rendering/palettes.js';
+import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
 
 test('a share link preserves deep fixed-point coordinates and fractional zoom', () => {
   const camera = { x: -(3n << 1147n) + 17n, y: (1n << 1130n) - 13n, level: 1100n, phase: 0.3125 };

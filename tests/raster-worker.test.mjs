@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { Worker } from 'node:worker_threads';
-import { toViewFixed } from '../classic-view.js';
-import { palettes } from '../palettes.js';
+import { toViewFixed } from '../src/view/classic-view.js';
+import { palettes } from '../src/rendering/palettes.js';
 
 test('the module worker loads Wasm and returns transferable pixels for multiple raster exhibits', { timeout: 5000 }, async (t) => {
-  const entry = new URL('../raster-worker.js', import.meta.url).href;
+  const entry = new URL('../src/rendering/raster/raster-worker.js', import.meta.url).href;
   // Bridge the browser message and file-fetch APIs to the Node test worker.
   const bridge = `
     import { readFile } from 'node:fs/promises';

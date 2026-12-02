@@ -1,4 +1,4 @@
-import { toViewFixed, viewUnit } from './classic-view.js';
+import { toViewFixed, viewUnit } from '../view/classic-view.js';
 
 export const classicMinLevel = -4n;
 
