@@ -174,8 +174,44 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       assert.equal(new URLSearchParams((await share()).slice(1)).get('rule'), '150');
     }
     if (diagram === 'penrose') {
-      await afterPaint(diagram, () => change('#penrose-mode', '1'));
-      assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), '1');
+      for (const mode of ['0', '1']) {
+        await afterPaint(diagram, () => click('[data-action=reset]'));
+        await afterPaint(diagram, () => change('#penrose-mode', mode));
+        assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), mode);
+        await displayStage();
+        await waitFor(`(() => {
+          const canvas = document.querySelector('#view');
+          const { left, top, width, height } = canvas.getBoundingClientRect();
+          return document.elementFromPoint(left + width / 2, top + height / 2) === canvas;
+        })()`);
+        const point = await evaluate(`(() => {
+          const { left, top, width, height } = document.querySelector('#view').getBoundingClientRect();
+          return { x: Math.round(left + width / 2), y: Math.round(top + height / 2) };
+        })()`);
+        const moved = { x: point.x + 24, y: point.y + 16 };
+        const before = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
+        await evaluate(`window.addEventListener('pointerdown', (event) => {
+          window.penrosePointerId = event.pointerId;
+        }, { capture: true, once: true })`);
+        await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
+        let during;
+        try {
+          await waitFor(`document.querySelector('#view').classList.contains('dragging')`);
+          during = await evaluate(`new Promise((resolve) => {
+            document.querySelector('#view').dispatchEvent(new PointerEvent('pointermove', {
+              bubbles: true, pointerId: window.penrosePointerId, pointerType: 'mouse', buttons: 1,
+              clientX: ${moved.x}, clientY: ${moved.y},
+            }));
+            requestAnimationFrame(() => resolve(document.querySelector('#classic-view').toDataURL()));
+          })`);
+        } finally {
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...moved, button: 'left', clickCount: 1 });
+        }
+        await sleep(120);
+        const after = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
+        assert(before !== during, `Penrose mode ${mode} did not pan while dragging`);
+        assert(during === after, `Penrose mode ${mode} changed its pattern after the drag`);
+      }
     }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
     if (diagram === 'gosper') {

@@ -152,7 +152,7 @@ export function drawPlant(context, preset, project, palette, visible) {
   context.stroke();
 }
 
-export function drawPenrose(context, mode, project, visible, palette, preview) {
+export function drawPenrose(context, mode, project, visible, palette) {
   const golden = 2 / (1 + Math.sqrt(5));
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   const halfAngle = Math.PI / 5;
@@ -174,7 +174,7 @@ export function drawPenrose(context, mode, project, visible, palette, preview) {
     const [pa, pb, pc] = [project(...a), project(...b), project(...c)];
     if (!visible(Math.min(pa[0], pb[0], pc[0]) - 1, Math.min(pa[1], pb[1], pc[1]) - 1,
       Math.max(pa[0], pb[0], pc[0]) + 1, Math.max(pa[1], pb[1], pc[1]) + 1)) continue;
-    if (depth === 0 || (preview && depth <= 2)) {
+    if (depth === 0) {
       const fill = fills[Number(tall)];
       // Use the same winding for both halves, and omit the internal mirror edge.
       fill.moveTo(...pa);

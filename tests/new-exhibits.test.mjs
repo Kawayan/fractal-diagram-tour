@@ -43,15 +43,11 @@ test('Penrose refinement preserves the covered area in both tiling modes', () =>
   };
   try {
     for (const [mode, side] of [[0, 7], [1, 4.4]]) {
-      const area = (preview) => {
-        let sum = 0;
-        drawPenrose({ fill: (path) => { sum += path.area; }, stroke() {} }, mode, (x, y) => [x, y],
-          () => true, ['', '', ''], preview);
-        return sum;
-      };
+      let area = 0;
+      drawPenrose({ fill: (path) => { area += path.area; }, stroke() {} }, mode, (x, y) => [x, y],
+        () => true, ['', '', '']);
       const expected = 2 * side ** 2 * Math.sin(Math.PI / 5) / (1 + Math.sqrt(5));
-      assert(Math.abs(area(true) - expected) < 1e-8);
-      assert(Math.abs(area(false) - expected) < 1e-8);
+      assert(Math.abs(area - expected) < 1e-8);
     }
   } finally {
     globalThis.Path2D = previous;
