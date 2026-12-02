@@ -303,6 +303,9 @@ function connect(socket, exceptions) {
     if (reply.method === 'Runtime.exceptionThrown') {
       exceptions.push(reply.params.exceptionDetails.exception?.description ?? reply.params.exceptionDetails.text);
     }
+    if (reply.method === 'Runtime.consoleAPICalled' && reply.params.type === 'error') {
+      exceptions.push(reply.params.args.map(({ description, value }) => description ?? value).join(' '));
+    }
     if (!reply.id) return;
     const { resolve, reject } = pending.get(reply.id);
     pending.delete(reply.id);
@@ -435,11 +438,17 @@ try {
   }
 
   async function waitFor(expression) {
-    for (let attempt = 0; attempt < 120; attempt++) {
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
       if (await evaluate(expression)) return;
       await sleep(75);
     }
-    throw Error(`Page did not become ready (${expression}): ${exceptions.join('\n')}`);
+    const state = await evaluate(`({
+      diagram: document.querySelector('[data-diagram][aria-pressed="true"]')?.dataset.diagram,
+      message: document.querySelector('#message:not([hidden]) #message-text')?.textContent,
+      frames: window.exhibitFrames,
+    })`);
+    throw Error(`Page did not become ready (${expression}): ${JSON.stringify(state)}\n${exceptions.join('\n')}`);
   }
 
   async function drive(kind) {
