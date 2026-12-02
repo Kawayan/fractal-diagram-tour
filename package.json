@@ -1,0 +1,8 @@
+{
+  "name": "fractal-diagram-tour",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

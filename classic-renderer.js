@@ -1,4 +1,5 @@
-import { createMandelbrotRenderer, mandelbrotPixelBudget } from './mandelbrot.js';
+import { mandelbrotPixelBudget } from './mandelbrot.js';
+import { createMandelbrotRenderer } from './raster-renderer.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from './geometric-exhibits.js';

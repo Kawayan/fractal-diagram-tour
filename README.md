@@ -57,8 +57,8 @@
 - `index.html` と `explorer.js` が通常版の画面と操作を担当します。
 - `diagram-catalog.js` に図形の分類、見どころ、初期設定、共有URLで受け付ける設定値を定義しています。
 - `canvas-renderer.js`、`classic-renderer.js`、`mandelbrot.js` が描画を担当します。Three.jsは `vendor/` に同梱しています。
-- マンデルブロ集合の通常倍率は、Web Worker内で `native/mandelbrot.wasm` を使って計算します。WebAssemblyを使えない環境ではJavaScriptの描画に切り替わります。深い倍率ではBigIntの基準軌道と摂動計算を使います。
-- `fractal-explorer.html` は同じ実装と依存ファイルを埋め込んだ単体版です。変更後は `node scripts/build-standalone.mjs` で再生成します。
+- `raster-renderer.js` が描画要求を管理し、通常版では `raster-worker.js` をモジュールWorkerとして起動します。マンデルブロ集合の通常倍率ではWorkerが `native/mandelbrot.wasm` を読み込みます。Wasmが使えない場合はWorker内でJavaScriptに切り替え、Workerが使えない場合はメインスレッドで描画します。
+- `fractal-explorer.html` は画面とWorkerをそれぞれesbuildでバンドルし、Three.jsとWasmも埋め込んだ単体版です。再生成には初回に `npm ci` を実行し、変更後は `node scripts/build-standalone.mjs` を実行します。
 - Node.js 22以降で `node --test` を実行すると、深いズーム、共有リンク、ニュートン法の根、DLAの再現性、ホフスタッターの蝶のエネルギー帯を検証できます。
 - Chromeをインストールした環境で `node scripts/benchmark-input.mjs` を実行すると、8図形の入力追従を計測できます。Chromeのパスは `--chrome` で指定できます。
 - `node scripts/benchmark-input.mjs --settle` で、マンデルブロ集合の操作終了後に精細画像が表示されるまでの時間と、その内訳を計測できます。
@@ -69,6 +69,7 @@
 RustのバージョンとWebAssemblyターゲットは `rust-toolchain.toml` で指定しています。Rustupを利用できる環境で、次の手順でWebAssemblyと単体版を再生成します。
 
 ```powershell
+npm ci
 node scripts/build-mandelbrot-wasm.mjs
 node scripts/build-standalone.mjs
 node --test
