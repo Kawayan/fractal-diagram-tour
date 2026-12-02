@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planTour } from '../camera-motion.js';
-import { viewUnit } from '../classic-view.js';
+import { planTour } from '../src/view/camera-motion.js';
+import { viewUnit } from '../src/view/classic-view.js';
 
 test('a tour zooms out, pans, then zooms in to its exact destination', () => {
   const unit = 2n ** 44n;

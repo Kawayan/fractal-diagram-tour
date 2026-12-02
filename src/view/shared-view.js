@@ -1,4 +1,4 @@
-import { classicMinLevel, diagrams } from './diagram-catalog.js';
+import { classicMinLevel, diagrams } from '../diagrams/diagram-catalog.js';
 
 export function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
   const params = new URLSearchParams({

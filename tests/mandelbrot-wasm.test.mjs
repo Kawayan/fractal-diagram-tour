@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { toViewFixed } from '../classic-view.js';
-import { renderMandelbrot } from '../mandelbrot.js';
-import { palettes } from '../palettes.js';
+import { toViewFixed } from '../src/view/classic-view.js';
+import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
+import { palettes } from '../src/rendering/palettes.js';
 
 test('the Rust kernel and JavaScript fallback render the same refined view', async () => {
   const bytes = await readFile(new URL('../native/mandelbrot.wasm', import.meta.url));

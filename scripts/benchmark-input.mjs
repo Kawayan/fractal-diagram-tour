@@ -29,6 +29,7 @@ const { values: options } = parseArgs({
   },
 });
 const root = new URL('../', import.meta.url);
+const pagesPath = '/fractal-diagram-tour/';
 const names = ['bloom', 'rosette', 'labyrinth', 'ripples', 'koch', 'triangle', 'carpet', 'mandelbrot'];
 const diagrams = options.diagram ?? (options.exhibits ? exhibitNames : names);
 assert(diagrams.every((name) => [...names, ...exhibitNames].includes(name)), 'Unknown diagram');
@@ -56,7 +57,9 @@ if (options.exhibits) {
 if (options.settle || options.preview) {
   hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
     '    previewTimer = setTimeout(() => {\n      globalThis.benchIdle?.();', true]);
-  const moduleWorker = !options.ref || Boolean(execFileSync('git', ['ls-tree', options.ref, '--', 'raster-worker.js'], { cwd: root }).length);
+  const moduleWorker = !options.ref || Boolean(execFileSync('git', [
+    'ls-tree', '-r', options.ref, '--', 'raster-worker.js', 'src/rendering/raster/raster-worker.js',
+  ], { cwd: root }).length);
   const workerHooks = [
     [moduleWorker ? '    const result = await renderMandelbrot(' : '      const result = await renderMandelbrot(',
       '    const benchmarkStart = performance.now();'],
@@ -87,36 +90,43 @@ function instrument(text, entries) {
   return text;
 }
 
+function instrumentSource(path, text) {
+  return instrument(text.replace(/\r\n/g, '\n'), hooks[basename(path)] ?? []);
+}
+
 async function source(path) {
   if (!files.has(path)) {
     const raw = options.ref
       ? execFileSync('git', ['show', `${options.ref}:${path}`], { cwd: root, encoding: 'utf8', maxBuffer: 4000000 })
       : await readFile(new URL(path, root), 'utf8');
-    files.set(path, instrument(raw.replace(/\r\n/g, '\n'), hooks[path] ?? []));
+    files.set(path, instrumentSource(path, raw));
   }
   return files.get(path);
 }
 
 const server = createServer(async (request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname;
-  if (path === '/favicon.ico') return response.writeHead(204).end();
-  if (path === '/native/mandelbrot.wasm') {
+  const pathname = new URL(request.url, 'http://localhost').pathname;
+  if (pathname === '/favicon.ico') return response.writeHead(204).end();
+  if (!pathname.startsWith(pagesPath)) return response.writeHead(404).end();
+  const path = pathname.slice(pagesPath.length);
+  if (path === 'native/mandelbrot.wasm') {
     if (options['js-only']) return response.writeHead(404).end();
     try {
-      const file = path.slice(1);
       const body = options.ref
-        ? execFileSync('git', ['show', `${options.ref}:${file}`], { cwd: root })
-        : await readFile(new URL(file, root));
+        ? execFileSync('git', ['show', `${options.ref}:${path}`], { cwd: root })
+        : await readFile(new URL(path, root));
       response.writeHead(200, { 'content-type': 'application/wasm' });
       return response.end(body);
     } catch {
       return response.writeHead(404).end();
     }
   }
-  if (!/^\/(?:vendor\/three\.[\w.]+\.js|[a-z-]+\.js)?$/.test(path)) return response.writeHead(404).end();
+  if (path && !/^(?:vendor\/three\.[\w.]+\.js|(?:src\/(?:[a-z-]+\/)*)?[a-z-]+\.js)$/.test(path)) {
+    return response.writeHead(404).end();
+  }
   try {
-    const body = await source(path === '/' ? 'index.html' : path.slice(1));
-    response.writeHead(200, { 'content-type': path === '/' ? 'text/html; charset=utf-8' : 'text/javascript' });
+    const body = await source(path || 'index.html');
+    response.writeHead(200, { 'content-type': path ? 'text/javascript' : 'text/html; charset=utf-8' });
     response.end(body);
   } catch (error) {
     console.error(error.message);
@@ -373,7 +383,7 @@ const profilePrefix = 'fractal-benchmark-';
 const tempDirectory = await realpath(tmpdir());
 const profile = await mkdtemp(join(tempDirectory, profilePrefix));
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
-let url = `http://127.0.0.1:${server.address().port}/`;
+let url = `http://127.0.0.1:${server.address().port}${pagesPath}`;
 const chrome = spawn(options.chrome, [
   '--headless=new', '--no-first-run', '--disable-extensions', '--remote-debugging-port=0',
   `--user-data-dir=${profile}`, '--enable-unsafe-swiftshader', 'about:blank',
@@ -385,7 +395,7 @@ try {
   if (options.standalone) {
     const { buildStandalone } = await import('./build-standalone.mjs');
     const page = join(profile, 'fractal-explorer.html');
-    await writeFile(page, await buildStandalone({ transformSource: (path, text) => instrument(text, hooks[path] ?? []) }));
+    await writeFile(page, await buildStandalone({ transformSource: instrumentSource }));
     url = pathToFileURL(page).href;
   }
   const portFile = join(profile, 'DevToolsActivePort');

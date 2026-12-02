@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { diagrams as diagramCatalog } from '../diagram-catalog.js';
+import { diagrams as diagramCatalog } from '../src/diagrams/diagram-catalog.js';
 
 export const exhibitNames = Object.keys(diagramCatalog);
 
@@ -209,7 +209,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       })()`);
       await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
       try {
-        await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point, y: point.y + 40, buttons: 1 });
+        await waitFor('document.querySelector("#view").classList.contains("dragging")');
+        await afterPaint(diagram, () => cdp('Input.dispatchMouseEvent', {
+          type: 'mouseMoved', ...point, y: point.y + 40, buttons: 1,
+        }));
       } finally {
         await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, y: point.y + 40, button: 'left', clickCount: 1 });
       }

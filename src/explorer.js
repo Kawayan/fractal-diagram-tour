@@ -1,13 +1,13 @@
-import { createCanvasRenderer } from './canvas-renderer.js';
-import { createClassicRenderer } from './classic-renderer.js';
-import { classicMinLevel, diagrams, initialExhibitOptions, worldSpan } from './diagram-catalog.js';
-import { fromViewFixed, toViewFixed, viewUnit } from './classic-view.js';
-import { palettes, patternHighlight } from './palettes.js';
-import { createMandelbrotRenderer } from './raster-renderer.js';
-import { decodeSharedView, encodeSharedView } from './shared-view.js';
-import { setupRecording } from './recording.js';
-import { setupExhibitControls } from './exhibit-controls.js';
-import { planTour, smoothMotion } from './camera-motion.js';
+import { createCanvasRenderer } from './rendering/canvas-renderer.js';
+import { createClassicRenderer } from './rendering/classic-renderer.js';
+import { classicMinLevel, diagrams, initialExhibitOptions, worldSpan } from './diagrams/diagram-catalog.js';
+import { fromViewFixed, toViewFixed, viewUnit } from './view/classic-view.js';
+import { palettes, patternHighlight } from './rendering/palettes.js';
+import { createMandelbrotRenderer } from './rendering/raster/raster-renderer.js';
+import { decodeSharedView, encodeSharedView } from './view/shared-view.js';
+import { setupRecording } from './ui/recording.js';
+import { setupExhibitControls } from './ui/exhibit-controls.js';
+import { planTour, smoothMotion } from './view/camera-motion.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -103,7 +103,7 @@ const fragmentShader = /* glsl */ `
 `;
 
 async function createWebGLRenderer(canvas) {
-  const three = await import('./vendor/three.module.min.js');
+  const three = await import('../vendor/three.module.min.js');
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable');
   const renderer = new three.WebGLRenderer({ canvas, context });

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diagrams, initialExhibitOptions } from '../diagram-catalog.js';
-import { harperBands } from '../hofstadter.js';
-import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../geometric-exhibits.js';
-import { toViewFixed } from '../classic-view.js';
-import { renderMandelbrot } from '../mandelbrot.js';
-import { palettes } from '../palettes.js';
-import { automatonRows, growDla } from '../point-exhibits.js';
-import { decodeSharedView, encodeSharedView } from '../shared-view.js';
+import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
+import { harperBands } from '../src/diagrams/hofstadter.js';
+import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
+import { toViewFixed } from '../src/view/classic-view.js';
+import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
+import { palettes } from '../src/rendering/palettes.js';
+import { automatonRows, growDla } from '../src/diagrams/point-exhibits.js';
+import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
 
 test('space-filling curve generations visit every grid point and Moore closes with one unit step', () => {
   for (const [name, count] of [['hilbert', 64], ['moore', 65], ['peano', 729], ['levy', 9]]) {

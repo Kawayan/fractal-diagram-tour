@@ -1,5 +1,5 @@
-import { diagrams, initialExhibitOptions } from './diagram-catalog.js';
-import { fordCircle } from './geometric-exhibits.js';
+import { diagrams, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
+import { fordCircle } from '../diagrams/geometric-exhibits.js';
 
 export function setupExhibitControls(root, juliaHint, {
   getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,

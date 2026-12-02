@@ -5,7 +5,9 @@ import { build } from 'esbuild';
 
 const root = new URL('../', import.meta.url);
 const directory = fileURLToPath(root);
-const entryTag = '<script type="module" src="./explorer.js"></script>';
+const appEntry = 'src/explorer.js';
+const rasterDirectory = 'src/rendering/raster';
+const entryTag = `<script type="module" src="./${appEntry}"></script>`;
 const normalize = (text) => text.replace(/\r\n/g, '\n');
 const read = (path) => normalize(readFileSync(new URL(path, root), 'utf8'));
 
@@ -25,8 +27,8 @@ async function bundle(entry, format, workerAssets, transformSource) {
       setup(buildContext) {
         buildContext.onLoad({ filter: /\.js$/ }, ({ path }) => {
           const file = relative(directory, path).split(sep).join('/');
-          if (file === 'raster-worker-assets.js') return { contents: workerAssets };
-          if (transformSource && !file.startsWith('vendor/')) {
+          if (file === `${rasterDirectory}/raster-worker-assets.js`) return { contents: workerAssets };
+          if (transformSource && file.startsWith('src/')) {
             return { contents: transformSource(file, read(file)) };
           }
         });
@@ -42,7 +44,7 @@ export async function buildStandalone({ transformSource } = {}) {
 
   const wasm = readFileSync(new URL('native/mandelbrot.wasm', root)).toString('base64');
   const workerAssets = `export const mandelbrotWasmUrl = 'data:application/wasm;base64,${wasm}';`;
-  const worker = await bundle('raster-worker.js', 'iife', workerAssets, transformSource);
+  const worker = await bundle(`${rasterDirectory}/raster-worker.js`, 'iife', workerAssets, transformSource);
   const pageAssets = `export function createRasterWorker() {
     const url = URL.createObjectURL(new Blob([${JSON.stringify(worker)}], { type: 'text/javascript' }));
     try {
@@ -51,7 +53,7 @@ export async function buildStandalone({ transformSource } = {}) {
       URL.revokeObjectURL(url);
     }
   }`;
-  const app = await bundle('explorer.js', 'esm', pageAssets, transformSource);
+  const app = await bundle(appEntry, 'esm', pageAssets, transformSource);
   const script = app.replace(/<\/script/gi, '<\\/script');
   const license = read('vendor/THREE-LICENSE.txt').trimEnd();
   return page.replace(entryTag, () => `<!-- Embedded Three.js license\n${license}\n-->\n  <script type="module">\n${script}\n</script>`) + '\n';

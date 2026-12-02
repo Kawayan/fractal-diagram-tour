@@ -54,10 +54,10 @@
 
 ## 開発
 
-- `index.html` と `explorer.js` が通常版の画面と操作を担当します。
-- `diagram-catalog.js` に図形の分類、見どころ、初期設定、共有URLで受け付ける設定値を定義しています。
-- `canvas-renderer.js`、`classic-renderer.js`、`mandelbrot.js` が描画を担当します。Three.jsは `vendor/` に同梱しています。
-- `raster-renderer.js` が描画要求を管理し、通常版では `raster-worker.js` をモジュールWorkerとして起動します。マンデルブロ集合の通常倍率ではWorkerが `native/mandelbrot.wasm` を読み込みます。Wasmが使えない場合はWorker内でJavaScriptに切り替え、Workerが使えない場合はメインスレッドで描画します。
+- `index.html` が通常版の入口です。`src/explorer.js` が画面の操作と描画をつなぎ、`src/ui/` が図形別のコントロールと録画を担当します。
+- `src/diagrams/` に図形の定義と図形固有の計算があります。`src/view/` は座標、ツアーの経路計算、共有URLを担当します。
+- `src/rendering/` が描画を担当し、`src/rendering/raster/` にピクセル描画、要求の管理、Workerの入口があります。Three.jsは `vendor/` に同梱しています。
+- 通常版は `src/rendering/raster/raster-worker.js` をモジュールWorkerとして起動します。マンデルブロ集合の通常倍率ではWorkerが `native/mandelbrot.wasm` を読み込みます。Wasmが使えない場合はWorker内でJavaScriptに切り替え、Workerが使えない場合はメインスレッドで描画します。
 - `fractal-explorer.html` は画面とWorkerをそれぞれesbuildでバンドルし、Three.jsとWasmも埋め込んだ単体版です。再生成には初回に `npm ci` を実行し、変更後は `node scripts/build-standalone.mjs` を実行します。
 - Node.js 22以降で `node --test` を実行すると、深いズーム、共有リンク、ニュートン法の根、DLAの再現性、ホフスタッターの蝶のエネルギー帯を検証できます。
 - Chromeをインストールした環境で `node scripts/benchmark-input.mjs` を実行すると、8図形の入力追従を計測できます。Chromeのパスは `--chrome` で指定できます。
