@@ -1,6 +1,7 @@
 import { viewUnit } from '../../view/classic-view.js';
 import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../diagrams/point-exhibits.js';
 import { renderButterfly } from '../../diagrams/hofstadter.js';
+import { renderLyapunov } from '../../diagrams/lyapunov.js';
 
 export const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
@@ -343,6 +344,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
+  if (name === 'lyapunov') return renderLyapunov(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   if (name === 'buddha') return renderBuddhabrot(options, shallowViewport(view, scale, width, height), width, height, colors, isCurrent);
   if (name === 'automaton') return renderAutomaton(options.rule, shallowViewport(view, scale, width, height), width, height, colors);
   const julia = name === 'julia' ? options : undefined;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
 import { harperBands } from '../src/diagrams/hofstadter.js';
+import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
 import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
@@ -55,13 +56,28 @@ test('Penrose refinement preserves the covered area in both tiling modes', () =>
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 42);
+  assert.equal(Object.keys(diagrams).length, 43);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);
     const decoded = decodeSharedView(encodeSharedView(name, 0, camera, options), diagrams, palettes.length);
     assert.equal(decoded?.diagram, name);
     assert.deepEqual(decoded?.options, options);
+  }
+});
+
+test('AB logistic map measures the derivative at each step in order', () => {
+  assert(Math.abs(alternatingLyapunov(2.8, 2.8, false) - Math.log(0.8)) < 1e-9);
+  assert.equal(alternatingLyapunov(0, 3.8, false), -Infinity);
+  for (const [a, b] of [[3.31, 3.76], [3.91, 3.73]]) {
+    let x = 0.42;
+    let sum = 0;
+    for (let step = 0; step < 288; step++) {
+      const r = step % 2 === 0 ? a : b;
+      if (step >= 96) sum += Math.log(Math.abs(r * (1 - 2 * x)));
+      x = r * x * (1 - x);
+    }
+    assert(Math.abs(alternatingLyapunov(a, b, false) - sum / 192) < 1e-12);
   }
 });
 
