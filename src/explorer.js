@@ -697,7 +697,7 @@ async function start() {
     exhibitControls.select(name, shared?.options, Boolean(mandelbrotReturn));
     updateTourControls();
     await prepareView();
-    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford'].includes(diagram)) previewMotion();
+    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford', 'lyapunov'].includes(diagram)) previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });

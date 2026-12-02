@@ -190,6 +190,12 @@ export const diagrams = {
     highlights: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
     options: { samples: { initial: 36000, min: 2000, max: 144000, integer: true } },
   },
+  lyapunov: {
+    group: 'growth', raster: true, maxLevel: 8n, label: 'Markus–Lyapunovフラクタル', english: 'Markus–Lyapunov Fractal',
+    detail: '横軸の係数Aと縦軸の係数Bを交互に使い、ロジスティック写像の安定域を明るく、カオス域を暗く描きます。',
+    span: 1.55, yScale: 1, focus: [toViewFixed(3.22), toViewFixed(3.22)], narrowAspect: 0.9,
+    highlights: [['安定域とカオス域', 3.22, 3.22, 0], ['帯が交わる境界', 3.52, 3.57, 2.6]],
+  },
   dejong: {
     group: 'growth', raster: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
     highlights: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
