@@ -186,7 +186,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         else if (name === 'cantor') drawCantorDust(context, projectExhibit, factor * zoom, appearance, visible);
         else if (name === 'ford') drawFordCircles(context, projectExhibit, factor * zoom, appearance, visible);
         else if (name === 'plant') drawPlant(context, options.preset, projectExhibit, appearance, visible);
-        else if (name === 'penrose') drawPenrose(context, options.mode, projectExhibit, visible, appearance, preview);
+        else if (name === 'penrose') drawPenrose(context, options.mode, projectExhibit, visible, appearance);
         else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }

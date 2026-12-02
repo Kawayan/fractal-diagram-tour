@@ -5372,24 +5372,24 @@ walk(next,remaining-1)}else if(symbol==="+")direction+=turn;else if(symbol==="-"
 maxY)/2;const scale=2/Math.max(maxX-minX,maxY-minY);const branches=segments.map(([x1,y1,x22,y22])=>[(x1-centerX)*scale,(y1-centerY)*scale,(x22-centerX)*scale,(y22-
 centerY)*scale]);plantPaths.set(preset,branches);return branches}function drawPlant(context,preset,project,palette,visible){context.strokeStyle=palette[2];context.
 lineWidth=1.5;context.beginPath();for(const[x1,y1,x2,y2]of plantBranches(preset)){const a2=project(x1,y1),b2=project(x2,y2);if(!visible(Math.min(a2[0],b2[0]),Math.
-min(a2[1],b2[1]),Math.max(a2[0],b2[0]),Math.max(a2[1],b2[1])))continue;context.moveTo(...a2);context.lineTo(...b2)}context.stroke()}function drawPenrose(context,mode,project,visible,palette,preview){
+min(a2[1],b2[1]),Math.max(a2[0],b2[0]),Math.max(a2[1],b2[1])))continue;context.moveTo(...a2);context.lineTo(...b2)}context.stroke()}function drawPenrose(context,mode,project,visible,palette){
 const golden=2/(1+Math.sqrt(5));const mix2=(a2,b2,t2)=>[a2[0]+(b2[0]-a2[0])*t2,a2[1]+(b2[1]-a2[1])*t2];const halfAngle=Math.PI/5;const dartSide=4.4;const dartTip=[
 -dartSide*Math.cos(halfAngle)/2,0];const dartCorner=[dartTip[0]+dartSide*Math.cos(halfAngle),dartSide*Math.sin(halfAngle)];const stack=mode?[[false,dartTip,[dartCorner[0],
 -dartCorner[1]],1,7],[false,dartTip,dartCorner,-1,7]]:[[false,[-3.5,0],[3.5,0],-1,7],[false,[-3.5,0],[3.5,0],1,7]];const fills=[new Path2D,new Path2D];const edges=new Path2D;
 while(stack.length){const[tall,a2,b2,side,depth]=stack.pop();const angle=(tall?2:1)*Math.PI/5;const length=tall?1+golden:golden;const dx=b2[0]-a2[0],dy=b2[1]-a2[1];
 const cos=length*Math.cos(angle),sin=side*length*Math.sin(angle);const c2=[a2[0]+dx*cos-dy*sin,a2[1]+dx*sin+dy*cos];const[pa2,pb,pc2]=[project(...a2),project(...b2),
 project(...c2)];if(!visible(Math.min(pa2[0],pb[0],pc2[0])-1,Math.min(pa2[1],pb[1],pc2[1])-1,Math.max(pa2[0],pb[0],pc2[0])+1,Math.max(pa2[1],pb[1],pc2[1])+1))continue;
-if(depth===0||preview&&depth<=2){const fill=fills[Number(tall)];fill.moveTo(...pa2);fill.lineTo(...side>0?pb:pc2);fill.lineTo(...side>0?pc2:pb);fill.closePath();
-edges.moveTo(...mode?pa2:pb);edges.lineTo(...mode?pb:pc2);edges.lineTo(...mode?pc2:pa2)}else if(!mode&&!tall){stack.push([false,mix2(a2,b2,golden),a2,-side,depth-
-1],[false,b2,c2,side,depth-1],[true,c2,mix2(a2,c2,golden),side,depth-1])}else if(!mode){stack.push([false,a2,c2,-side,depth-1],[true,b2,mix2(b2,c2,1-golden),side,
-depth-1])}else if(!tall){stack.push([false,b2,c2,side,depth-1],[true,c2,mix2(a2,b2,golden),-side,depth-1])}else{const split=mix2(c2,a2,golden);stack.push([false,
-c2,split,side,depth-1],[true,split,a2,side,depth-1],[true,split,mix2(b2,c2,golden),-side,depth-1])}}context.fillStyle=palette[1];context.fill(fills[0]);context.
-fillStyle=palette[2];context.fill(fills[1]);context.strokeStyle=palette[0];context.lineWidth=1;context.stroke(edges)}function fordCircle(numerator,denominator){
-const radius=1/denominator**2;return{x:2*numerator/denominator-1,y:radius-.75,radius}}function drawFordCircles(context,project,factor,palette,visible){context.strokeStyle=
-palette[1];context.beginPath();context.moveTo(...project(-2,-.75));context.lineTo(...project(2,-.75));context.stroke();context.strokeStyle=palette[2];context.beginPath();
-const limit=Math.min(128,Math.max(1,Math.floor(Math.sqrt(factor*1.5))));let p2=0,q2=1,r2=1,s2=limit;while(p2<=q2){const circle=fordCircle(p2,q2);const pixels=circle.
-radius*factor;const[x2,y2]=project(circle.x,circle.y);if(visible(x2-pixels,y2-pixels,x2+pixels,y2+pixels)){context.moveTo(x2+pixels,y2);context.arc(x2,y2,pixels,
-0,2*Math.PI)}if(p2===q2)break;const k2=Math.floor((limit+q2)/s2);[p2,q2,r2,s2]=[r2,s2,k2*r2-p2,k2*s2-q2]}context.stroke()}function drawPythagorasTree(context,angle,project,factor,palette,visible,preview){
+if(depth===0){const fill=fills[Number(tall)];fill.moveTo(...pa2);fill.lineTo(...side>0?pb:pc2);fill.lineTo(...side>0?pc2:pb);fill.closePath();edges.moveTo(...mode?
+pa2:pb);edges.lineTo(...mode?pb:pc2);edges.lineTo(...mode?pc2:pa2)}else if(!mode&&!tall){stack.push([false,mix2(a2,b2,golden),a2,-side,depth-1],[false,b2,c2,side,
+depth-1],[true,c2,mix2(a2,c2,golden),side,depth-1])}else if(!mode){stack.push([false,a2,c2,-side,depth-1],[true,b2,mix2(b2,c2,1-golden),side,depth-1])}else if(!tall){
+stack.push([false,b2,c2,side,depth-1],[true,c2,mix2(a2,b2,golden),-side,depth-1])}else{const split=mix2(c2,a2,golden);stack.push([false,c2,split,side,depth-1],[
+true,split,a2,side,depth-1],[true,split,mix2(b2,c2,golden),-side,depth-1])}}context.fillStyle=palette[1];context.fill(fills[0]);context.fillStyle=palette[2];context.
+fill(fills[1]);context.strokeStyle=palette[0];context.lineWidth=1;context.stroke(edges)}function fordCircle(numerator,denominator){const radius=1/denominator**2;
+return{x:2*numerator/denominator-1,y:radius-.75,radius}}function drawFordCircles(context,project,factor,palette,visible){context.strokeStyle=palette[1];context.
+beginPath();context.moveTo(...project(-2,-.75));context.lineTo(...project(2,-.75));context.stroke();context.strokeStyle=palette[2];context.beginPath();const limit=Math.
+min(128,Math.max(1,Math.floor(Math.sqrt(factor*1.5))));let p2=0,q2=1,r2=1,s2=limit;while(p2<=q2){const circle=fordCircle(p2,q2);const pixels=circle.radius*factor;
+const[x2,y2]=project(circle.x,circle.y);if(visible(x2-pixels,y2-pixels,x2+pixels,y2+pixels)){context.moveTo(x2+pixels,y2);context.arc(x2,y2,pixels,0,2*Math.PI)}
+if(p2===q2)break;const k2=Math.floor((limit+q2)/s2);[p2,q2,r2,s2]=[r2,s2,k2*r2-p2,k2*s2-q2]}context.stroke()}function drawPythagorasTree(context,angle,project,factor,palette,visible,preview){
 const theta=angle*Math.PI/180;const cos=Math.cos(theta);const sin=Math.sin(theta);const shrink=Math.max(cos,sin);const stack=[[-.23,-1.05,.46,0,0]];const extraDepth=Math.
 max(0,Math.floor(Math.log2(factor/600)/2));const maxDepth=(preview?8:12)+Math.min(4,extraDepth);context.save();while(stack.length){const[x2,y2,dx,dy,depth]=stack.
 pop();const size=Math.hypot(dx,dy)*factor;if(size<(preview?3:1.2))continue;const[px,py]=project(x2,y2);const reach=2*size/(1-shrink);if(!visible(px-reach,py-reach,
@@ -5634,7 +5634,7 @@ x2*zoom-fromViewFixed(view.x),y2*zoom-fromViewFixed(view.y));const appearance=[b
 options,projectExhibit,appearance,visible);else if(name==="pythagoras")drawPythagorasTree(context,options.angle,projectExhibit,factor*zoom,appearance,visible,preview);else if(name===
 "cantor")drawCantorDust(context,projectExhibit,factor*zoom,appearance,visible);else if(name==="ford")drawFordCircles(context,projectExhibit,factor*zoom,appearance,
 visible);else if(name==="plant")drawPlant(context,options.preset,projectExhibit,appearance,visible);else if(name==="penrose")drawPenrose(context,options.mode,projectExhibit,
-visible,appearance,preview);else drawApollonian(context,projectExhibit,factor*zoom,appearance,visible,preview);return}if(name==="carpet"){let square=function(left,top,size){
+visible,appearance);else drawApollonian(context,projectExhibit,factor*zoom,appearance,visible,preview);return}if(name==="carpet"){let square=function(left,top,size){
 if(!visible(left,top,left+size,top+size))return;if(size<=4){context.rect(left,top,size,size);return}const step=size/3;for(let y2=0;y2<3;y2++){for(let x2=0;x2<3;x2++){
 if(x2!==1||y2!==1)square(left+x2*step,top+y2*step,step)}}};visitTiles(name,view,width,height,factor,yScale,(left,top,size)=>{square(...projectFixed(left,top),fromViewFixed(
 size)*factor)});context.fill()}else if(name==="triangle"){let triangle=function(left,top,size){const altitude=size*Math.sqrt(3)/2;if(!visible(left,top,left+size,
@@ -5901,9 +5901,9 @@ if(!frame&&!unavailable)frame=requestAnimationFrame(draw)}function resize(force=
 max(1,stage.clientHeight);if(!force&&width===nextWidth&&height===nextHeight)return;if(width!==nextWidth||height!==nextHeight){clearPointers();rasterFrameReady=false}
 width=nextWidth;height=nextHeight;try{if(isPattern())renderer.resize(width,height);else classicRenderer.resize(width,height)}catch(error){showFailure(error);return}
 requestDraw()}function stopPreview(){clearTimeout(previewTimer);previewTimer=0;dragPreview=false}function previewMotion(dragging=false){if(!isRaster()&&!isSolid()&&
-!["penrose","apollonian","pythagoras"].includes(diagram)||automatic)return;stopPreview();dragPreview=dragging;previewTimer=setTimeout(()=>{previewTimer=0;dragPreview=
-false;requestDraw()},64)}function screenPoint(clientX,clientY){const rect=canvas.getBoundingClientRect();return[(clientX-rect.left-width/2)/height,(rect.top+height/
-2-clientY)/height]}async function openJulia([screenX,screenY]){const camera={...classicView};const scale=worldSpan(diagram,width/height)*2**-camera.phase;mandelbrotReturn=
+!["apollonian","pythagoras"].includes(diagram)||automatic)return;stopPreview();dragPreview=dragging;previewTimer=setTimeout(()=>{previewTimer=0;dragPreview=false;
+requestDraw()},64)}function screenPoint(clientX,clientY){const rect=canvas.getBoundingClientRect();return[(clientX-rect.left-width/2)/height,(rect.top+height/2-
+clientY)/height]}async function openJulia([screenX,screenY]){const camera={...classicView};const scale=worldSpan(diagram,width/height)*2**-camera.phase;mandelbrotReturn=
 {camera,palette};const options={x:camera.x+toViewFixed(screenX*scale),y:camera.y+toViewFixed(screenY*scale),level:camera.level};await selectDiagram("julia",{camera:initialClassicView(
 "julia"),palette,options})}const exhibitControls=setupExhibitControls(exhibitPanel,document.querySelector("#julia-pick-hint"),{getCanvas:()=>canvas,requestDraw,
 invalidateRaster(){classicRenderer?.cancel();rasterFrameReady=false},previewMotion,resetView(){rasterFrameReady=false;reset()},moveToLandmark:landmark=>startTour(
