@@ -59,7 +59,7 @@ test('Penrose refinement preserves the covered area in both tiling modes', () =>
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 37);
+  assert.equal(Object.keys(diagrams).length, 42);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);
@@ -144,7 +144,7 @@ test('a DLA seed recreates exactly the same cluster prefix and shared state', as
   }
   const camera = { x: 100n, y: -40n, level: 2n, phase: 0.2 };
   for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2 }], ['pythagoras', { angle: 32 }],
-    ['dragon', { generation: 8, progress: 0.25 }], ['flame', { preset: 1 }]]) {
+    ['dragon', { generation: 8, progress: 0.25, playback: 1 }], ['flame', { preset: 1 }]]) {
     const hash = encodeSharedView(diagram, 1, camera, options);
     assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram, palette: 1, camera, options });
   }

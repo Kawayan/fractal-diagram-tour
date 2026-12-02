@@ -7,6 +7,11 @@ const curveRules = {
   moore: { start: 'AFA+F+AFA', angle: Math.PI / 2, rules: { A: '-BF+AFA+FB-', B: '+AF-BFB-FA+' }, draw: 'F', offset: 1, close: true },
   peano: { start: 'A', angle: Math.PI / 2, rules: { A: 'AFBFA+F+BFAFB-F-AFBFA', B: 'BFAFB-F-AFBFA+F+BFAFB' }, draw: 'F' },
   levy: { start: 'F', angle: Math.PI / 4, rules: { F: '+F--F+' }, draw: 'F' },
+  kochline: { start: 'F', angle: Math.PI / 3, rules: { F: 'F+F--F+F' }, draw: 'F' },
+  terdragon: { start: 'F', angle: 2 * Math.PI / 3, rules: { F: 'F+F-F' }, draw: 'F' },
+  arrowhead: { start: 'A', angle: Math.PI / 3, rules: { A: 'B-A-B', B: 'A+B+A' }, draw: 'AB' },
+  minkowski: { start: 'F', angle: Math.PI / 2, rules: { F: 'F+F-F-FF+F+F-F' }, draw: 'F' },
+  kochisland: { start: 'F+F+F+F', angle: Math.PI / 2, rules: { F: 'F-F+F+FFF-F-F+F' }, draw: 'F' },
 };
 
 export function getExhibitPath(name, generation) {
@@ -50,15 +55,18 @@ export function getExhibitPath(name, generation) {
 }
 
 export function drawExhibitPath(context, name, options, project, palette, visible) {
-  const path = getExhibitPath(name, options.generation ?? 5);
-  const end = Math.floor((path.length - 1) * options.progress);
+  const path = getExhibitPath(name, options.generation);
+  const end = (path.length - 1) * options.progress;
   context.lineWidth = 1.25;
   context.strokeStyle = palette[2];
   context.beginPath();
   let penDown = false;
-  for (let i = 1; i <= end; i++) {
+  for (let i = 1; i <= Math.ceil(end); i++) {
     const [x1, y1] = project(...path[i - 1]);
-    const [x2, y2] = project(...path[i]);
+    const [nextX, nextY] = project(...path[i]);
+    const fraction = Math.min(1, end - i + 1);
+    const x2 = x1 + (nextX - x1) * fraction;
+    const y2 = y1 + (nextY - y1) * fraction;
     if (!visible(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2))) {
       penDown = false;
       continue;

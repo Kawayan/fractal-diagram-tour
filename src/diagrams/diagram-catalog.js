@@ -4,6 +4,11 @@ export const classicMinLevel = -4n;
 
 const iterationDegree = { initial: 3, choices: { 3: '3', 4: '4', 5: '5' } };
 const curveProgress = { initial: 1, min: 0, max: 1 };
+export const curvePlaybackModes = { once: 0, repeat: 1, generations: 2 };
+const curveMode = { initial: 0, legacy: 0, choices: { 0: '1回', 1: '繰り返す', 2: '世代を進める' } };
+const curveOptions = (initial, min, max, legacy) => ({
+  generation: { initial, min, max, integer: true, legacy }, progress: curveProgress, playback: curveMode,
+});
 const solidOptions = {
   yaw: { initial: 0.62, min: -Math.PI, max: Math.PI },
   pitch: { initial: 0.34, min: -1.5, max: 1.5 },
@@ -73,7 +78,7 @@ export const diagrams = {
   dragon: {
     group: 'geometry', maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
     highlights: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
-    options: { generation: { initial: 11, min: 3, max: 13, integer: true }, progress: curveProgress },
+    options: curveOptions(11, 3, 13),
   },
   pythagoras: {
     group: 'geometry', maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n],
@@ -83,7 +88,7 @@ export const diagrams = {
   gosper: {
     group: 'geometry', maxLevel: 6n, label: 'ゴスパー曲線', english: 'Gosper Curve', detail: '60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。', span: 2.65, yScale: 1, focus: [0n, 0n],
     highlights: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
-    options: { progress: curveProgress },
+    options: curveOptions(5, 1, 5, 5),
   },
   fern: {
     group: 'growth', raster: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)],
@@ -116,22 +121,47 @@ export const diagrams = {
   hilbert: {
     group: 'geometry', maxLevel: 7n, label: 'ヒルベルト曲線', english: 'Hilbert Curve', detail: '正方形を4区画に分け、向きを変えた曲線を一本につなぎます。', span: 2.55, yScale: 1, focus: [0n, 0n],
     highlights: [['四つの区画', 0, 0, 0], ['折り返しの連なり', -0.55, 0.55, 2]],
-    options: { generation: { initial: 5, min: 1, max: 7, integer: true }, progress: curveProgress },
+    options: curveOptions(5, 1, 7),
   },
   moore: {
     group: 'geometry', maxLevel: 7n, label: 'ムーア曲線', english: 'Moore Curve', detail: '4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。', span: 2.55, yScale: 1, focus: [0n, 0n],
     highlights: [['閉じた経路', 0, 0, 0], ['区画をつなぐ線', 0, 0.53, 2]],
-    options: { generation: { initial: 5, min: 1, max: 7, integer: true }, progress: curveProgress },
+    options: curveOptions(5, 1, 7),
   },
   peano: {
     group: 'geometry', maxLevel: 6n, label: 'ペアノ曲線', english: 'Peano Curve', detail: '正方形を3×3に分け、折り返しながら各区画をたどります。', span: 2.55, yScale: 1, focus: [0n, 0n],
     highlights: [['九つの区画', 0, 0, 0], ['中央の折り返し', 0, 0, 2.5]],
-    options: { generation: { initial: 3, min: 1, max: 4, integer: true }, progress: curveProgress },
+    options: curveOptions(3, 1, 4),
   },
   levy: {
     group: 'geometry', maxLevel: 7n, label: 'レヴィのC曲線', english: 'Lévy C Curve', detail: '各線分を直角に折れる2本の線分に置き換え続けます。', span: 2.55, yScale: 1, focus: [0n, 0n],
     highlights: [['C字の輪郭', 0, 0, 0], ['輪郭の細部', 0.45, 0.20, 1.9]],
-    options: { generation: { initial: 10, min: 1, max: 13, integer: true }, progress: curveProgress },
+    options: curveOptions(10, 1, 13),
+  },
+  kochline: {
+    group: 'geometry', maxLevel: 7n, label: 'コッホ曲線', english: 'Koch Curve', detail: '一本の線を三等分し、中央を山形に置き換え続けます。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['曲線の全体', 0, 0, 0], ['中央の山', 0, 0.24, 2]],
+    options: curveOptions(4, 1, 7),
+  },
+  terdragon: {
+    group: 'geometry', maxLevel: 7n, label: 'ター・ドラゴン曲線', english: 'Terdragon', detail: '各線分を120度で折り返す3本の線分に置き換えます。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['曲線の全体', 0, 0, 0], ['折り目のまとまり', 0, 0, 2]],
+    options: curveOptions(6, 1, 8),
+  },
+  arrowhead: {
+    group: 'geometry', maxLevel: 7n, label: 'シェルピンスキーの矢じり曲線', english: 'Sierpiński Arrowhead', detail: '60度の折り返しを重ねて、三角形のすき間を残す線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['曲線の全体', 0, 0, 0], ['左の三角形', -0.49, -0.2, 2]],
+    options: curveOptions(6, 1, 8),
+  },
+  minkowski: {
+    group: 'geometry', maxLevel: 7n, label: 'ミンコフスキー曲線', english: 'Minkowski Sausage', detail: '直角に折れる8本の線分で、線の両側に細かい凹凸を作ります。', span: 2.55, yScale: 1, focus: [0n, 0n],
+    highlights: [['曲線の全体', 0, 0, 0], ['中央の凹凸', 0, 0, 2]],
+    options: curveOptions(3, 1, 4),
+  },
+  kochisland: {
+    group: 'geometry', maxLevel: 7n, label: '二次コッホ島', english: 'Quadratic Koch Island', detail: '正方形の各辺を直角に折りながら、閉じた海岸線を描きます。', span: 2.65, yScale: 1, focus: [0n, 0n],
+    highlights: [['島の全体', 0, 0, 0], ['海岸線の角', -0.38, 0.37, 1.8]],
+    options: curveOptions(3, 1, 4),
   },
   cantor: {
     group: 'geometry', maxLevel: 13n, label: 'カントール・ダスト', english: 'Cantor Dust', detail: '正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。', span: 2.55, yScale: 1, focus: [toViewFixed(-0.9), toViewFixed(0.9)],
