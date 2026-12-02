@@ -178,6 +178,23 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), '1');
     }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
+    if (diagram === 'gosper') {
+      const { min, max } = diagramCatalog.gosper.options.generation;
+      const view = new URLSearchParams((await share()).slice(1));
+      view.set('generation', max);
+      view.set('progress', '0.99');
+      for (const [mode, expected] of [[1, max], [2, min]]) {
+        view.set('playback', mode);
+        await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(`#${view}`)};`));
+        assert.equal(await evaluate('Number(document.querySelector("#path-playback").value)'), mode);
+        await click('[data-action=path-play]');
+        await sleep(400);
+        await click('[data-action=path-play]');
+        const paused = new URLSearchParams((await share()).slice(1));
+        assert.equal(Number(paused.get('generation')), expected);
+        assert(Number(paused.get('progress')) < 0.99, 'The next pass did not start');
+      }
+    }
     if (['hilbert', 'moore', 'peano', 'levy'].includes(diagram)) {
       await afterPaint(diagram, () => change('#path-generation', '2'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('generation'), '2');
@@ -239,7 +256,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
 
     const oldDownload = recording ? await startRecording() : null;
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
-    if (['dragon', 'gosper', 'hilbert', 'moore', 'peano', 'levy'].includes(diagram)) {
+    if (diagramCatalog[diagram].options?.progress) {
       await click('[data-action=path-play]');
       await sleep(500);
       await click('[data-action=path-play]');

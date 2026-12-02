@@ -165,6 +165,7 @@
             <div id="path-options" class="group" hidden>
               <label>描画世代 <input id="path-generation" type="range" step="1" disabled></label>
               <output id="path-generation-value" aria-hidden="true"></output>
+              <label>再生方法 <select id="path-playback" disabled></select></label>
               <button type="button" data-action="path-play" disabled>線を描き始める</button>
             </div>
             <form id="ford-options" class="group" hidden>
@@ -5345,23 +5346,26 @@ worker.onerror=event=>{event.preventDefault();worker.terminate();worker=void 0;c
 id=++nextId;if(active?.preview)pending=job;else send(job)},cancel(){active=pending=void 0;worker?.postMessage(null)},dispose(){active=pending=void 0;worker?.terminate()}}}var exhibitPaths=new Map;var hilbertRules={A:"+BF-AFA-FB+",B:"-AF+BFB+FA-"};var curveRules={gosper:{start:"A",angle:Math.PI/3,rules:{A:"A-B--B+A++AA+B-",B:"+A-B\
 B--B-A++A+B"},draw:"AB"},hilbert:{start:"A",angle:Math.PI/2,rules:hilbertRules,draw:"F"},moore:{start:"AFA+F+AFA",angle:Math.PI/2,rules:{A:"-BF+AFA+FB-",B:"+AF-\
 BFB-FA+"},draw:"F",offset:1,close:true},peano:{start:"A",angle:Math.PI/2,rules:{A:"AFBFA+F+BFAFB-F-AFBFA",B:"BFAFB-F-AFBFA+F+BFAFB"},draw:"F"},levy:{start:"F",angle:Math.
-PI/4,rules:{F:"+F--F+"},draw:"F"}};function getExhibitPath(name,generation){const key=`${name}:${generation}`;if(exhibitPaths.has(key))return exhibitPaths.get(key);
-const points=[[0,0]];let x2=0;let y2=0;let heading=0;const advance=angle=>{x2+=Math.cos(heading*angle);y2+=Math.sin(heading*angle);points.push([x2,y2])};if(name===
-"dragon"){for(let i2=1;i2<=2**generation;i2++){advance(Math.PI/2);heading+=(i2&-i2)<<1&i2?-1:1}}else{const{start:start2,angle,rules,draw,offset=0,close}=curveRules[name];
-const trace=(letter,depth)=>{if(letter==="+")heading++;else if(letter==="-")heading--;else if(depth&&rules[letter]){for(const next of rules[letter])trace(next,depth-
-1)}else if(draw.includes(letter))advance(angle)};for(const letter of start2)trace(letter,generation-offset);if(close)points.push(points[0])}const xs2=points.map(
-([x3])=>x3);const ys2=points.map(([,y3])=>y3);const bounds=[Math.min(...xs2),Math.max(...xs2),Math.min(...ys2),Math.max(...ys2)];const centerX=(bounds[0]+bounds[1])/
-2;const centerY=(bounds[2]+bounds[3])/2;const span=Math.max(bounds[1]-bounds[0],bounds[3]-bounds[2]);const path=points.map(([x3,y3])=>[2*(x3-centerX)/span,2*(y3-
-centerY)/span]);exhibitPaths.set(key,path);return path}function drawExhibitPath(context,name,options,project,palette,visible){const path=getExhibitPath(name,options.
-generation??5);const end=Math.floor((path.length-1)*options.progress);context.lineWidth=1.25;context.strokeStyle=palette[2];context.beginPath();let penDown=false;
-for(let i2=1;i2<=end;i2++){const[x1,y1]=project(...path[i2-1]);const[x2,y2]=project(...path[i2]);if(!visible(Math.min(x1,x2),Math.min(y1,y2),Math.max(x1,x2),Math.
-max(y1,y2))){penDown=false;continue}if(!penDown)context.moveTo(x1,y1);context.lineTo(x2,y2);penDown=true}context.stroke()}function drawCantorDust(context,project,factor,palette,visible){
-const stack=[[-1,1,2,0]];context.fillStyle=palette[2];context.beginPath();while(stack.length){const[x2,y2,size,depth]=stack.pop();const[left,top]=project(x2,y2);
-const pixels=size*factor;if(!visible(left,top,left+pixels,top+pixels))continue;if(pixels<3||depth===15){context.rect(left,top,Math.max(1,pixels),Math.max(1,pixels));
-continue}const third=size/3;for(const dx of[0,2])for(const dy of[0,2]){stack.push([x2+dx*third,y2-dy*third,third,depth+1])}}context.fill()}var plantPaths=new Map;
-function plantBranches(preset){if(plantPaths.has(preset))return plantPaths.get(preset);const{rules,angle,generation}=[{rules:{X:"F+[[X]-X]-F[-FX]+X",F:"FF"},angle:25,
-generation:5},{rules:{X:"F[+X]F[-X]+X",F:"FF"},angle:17,generation:5},{rules:{X:"F[-X]F[+FX]+X",F:"F+F-"},angle:29,generation:5}][preset];const stack=[];const segments=[];
-let x2=0,y2=0,direction=Math.PI/2;let minX=0,maxX=0,minY=0,maxY=0;const turn=angle*Math.PI/180;const walk=(symbol,remaining)=>{if(remaining&&rules[symbol]){for(const next of rules[symbol])
+PI/4,rules:{F:"+F--F+"},draw:"F"},kochline:{start:"F",angle:Math.PI/3,rules:{F:"F+F--F+F"},draw:"F"},terdragon:{start:"F",angle:2*Math.PI/3,rules:{F:"F+F-F"},draw:"\
+F"},arrowhead:{start:"A",angle:Math.PI/3,rules:{A:"B-A-B",B:"A+B+A"},draw:"AB"},minkowski:{start:"F",angle:Math.PI/2,rules:{F:"F+F-F-FF+F+F-F"},draw:"F"},kochisland:{
+start:"F+F+F+F",angle:Math.PI/2,rules:{F:"F-F+F+FFF-F-F+F"},draw:"F"}};function getExhibitPath(name,generation){const key=`${name}:${generation}`;if(exhibitPaths.
+has(key))return exhibitPaths.get(key);const points=[[0,0]];let x2=0;let y2=0;let heading=0;const advance=angle=>{x2+=Math.cos(heading*angle);y2+=Math.sin(heading*
+angle);points.push([x2,y2])};if(name==="dragon"){for(let i2=1;i2<=2**generation;i2++){advance(Math.PI/2);heading+=(i2&-i2)<<1&i2?-1:1}}else{const{start:start2,angle,
+rules,draw,offset=0,close}=curveRules[name];const trace=(letter,depth)=>{if(letter==="+")heading++;else if(letter==="-")heading--;else if(depth&&rules[letter]){
+for(const next of rules[letter])trace(next,depth-1)}else if(draw.includes(letter))advance(angle)};for(const letter of start2)trace(letter,generation-offset);if(close)
+points.push(points[0])}const xs2=points.map(([x3])=>x3);const ys2=points.map(([,y3])=>y3);const bounds=[Math.min(...xs2),Math.max(...xs2),Math.min(...ys2),Math.
+max(...ys2)];const centerX=(bounds[0]+bounds[1])/2;const centerY=(bounds[2]+bounds[3])/2;const span=Math.max(bounds[1]-bounds[0],bounds[3]-bounds[2]);const path=points.
+map(([x3,y3])=>[2*(x3-centerX)/span,2*(y3-centerY)/span]);exhibitPaths.set(key,path);return path}function drawExhibitPath(context,name,options,project,palette,visible){
+const path=getExhibitPath(name,options.generation);const end=(path.length-1)*options.progress;context.lineWidth=1.25;context.strokeStyle=palette[2];context.beginPath();
+let penDown=false;for(let i2=1;i2<=Math.ceil(end);i2++){const[x1,y1]=project(...path[i2-1]);const[nextX,nextY]=project(...path[i2]);const fraction=Math.min(1,end-
+i2+1);const x2=x1+(nextX-x1)*fraction;const y2=y1+(nextY-y1)*fraction;if(!visible(Math.min(x1,x2),Math.min(y1,y2),Math.max(x1,x2),Math.max(y1,y2))){penDown=false;
+continue}if(!penDown)context.moveTo(x1,y1);context.lineTo(x2,y2);penDown=true}context.stroke()}function drawCantorDust(context,project,factor,palette,visible){const stack=[
+[-1,1,2,0]];context.fillStyle=palette[2];context.beginPath();while(stack.length){const[x2,y2,size,depth]=stack.pop();const[left,top]=project(x2,y2);const pixels=size*
+factor;if(!visible(left,top,left+pixels,top+pixels))continue;if(pixels<3||depth===15){context.rect(left,top,Math.max(1,pixels),Math.max(1,pixels));continue}const third=size/
+3;for(const dx of[0,2])for(const dy of[0,2]){stack.push([x2+dx*third,y2-dy*third,third,depth+1])}}context.fill()}var plantPaths=new Map;function plantBranches(preset){
+if(plantPaths.has(preset))return plantPaths.get(preset);const{rules,angle,generation}=[{rules:{X:"F+[[X]-X]-F[-FX]+X",F:"FF"},angle:25,generation:5},{rules:{X:"\
+F[+X]F[-X]+X",F:"FF"},angle:17,generation:5},{rules:{X:"F[-X]F[+FX]+X",F:"F+F-"},angle:29,generation:5}][preset];const stack=[];const segments=[];let x2=0,y2=0,
+direction=Math.PI/2;let minX=0,maxX=0,minY=0,maxY=0;const turn=angle*Math.PI/180;const walk=(symbol,remaining)=>{if(remaining&&rules[symbol]){for(const next of rules[symbol])
 walk(next,remaining-1)}else if(symbol==="+")direction+=turn;else if(symbol==="-")direction-=turn;else if(symbol==="[")stack.push([x2,y2,direction]);else if(symbol===
 "]")[x2,y2,direction]=stack.pop();else if(symbol==="F"){const nextX=x2+Math.cos(direction),nextY=y2+Math.sin(direction);segments.push([x2,y2,nextX,nextY]);[x2,y2]=
 [nextX,nextY];minX=Math.min(minX,x2);maxX=Math.max(maxX,x2);minY=Math.min(minY,y2);maxY=Math.max(maxY,y2)}};walk("X",generation);const centerX=(minX+maxX)/2,centerY=(minY+
@@ -5501,16 +5505,18 @@ program);gl2.uniform2f(uniforms.resolution,w2,h2);gl2.uniform3fv(uniforms.eye,in
 orbit.map(value=>-value));gl2.uniform3fv(uniforms.right,right);gl2.uniform3fv(uniforms.up,up);const[background,low,mid,high]=palette;gl2.uniform3fv(uniforms.background,
 color(background));gl2.uniform3fv(uniforms.face,color(depth?mid:low));gl2.uniform3fv(uniforms.highlight,color(high));gl2.uniform1f(uniforms.lens,(inside?.86/Math.
 sqrt(zoom):.43)*Math.max(1,.85*h2/w2));gl2.uniform1i(uniforms.depth,depth);gl2.drawArrays(gl2.TRIANGLES,0,3);return surface},dispose(){gl2.deleteProgram(program);
-gl2.getExtension("WEBGL_lose_context")?.loseContext()}}}var classicMinLevel=-4n;var iterationDegree={initial:3,choices:{3:"3",4:"4",5:"5"}};var curveProgress={initial:1,min:0,max:1};var solidOptions={yaw:{initial:.62,
-min:-Math.PI,max:Math.PI},pitch:{initial:.34,min:-1.5,max:1.5},depth:{initial:2,min:0,max:4,integer:true}};var juliaPresets=[["バシリカ",-1,0],["ウサギ",
--.12256117,.74486177],["枝の迷路",-.8,.156],["飛行機",-1.75487767,0],["デンドライト",0,1]].map(([label,x2,y2])=>({label,options:{x:toViewFixed(x2),
-y:toViewFixed(y2),level:0n}}));var diagrams={bloom:{group:"patterns",pattern:0,label:"オーロラ模様",english:"Aurora Pattern",detail:"異なる尺度の模様が重なり、拡大すると細部が\
-現れます。",highlights:[["光の分岐",.19,-.12,4],["色の波",-.48,.37,5]]},rosette:{group:"patterns",pattern:1,label:"星紋",english:"Star Rosettes",detail:"\
-八つの花弁と輪が重なり、拡大するたびに小さな星紋が現れます。",highlights:[["花弁の交点",0,0,4],["小さな星紋",.38,.21,6]]},
-labyrinth:{group:"patterns",pattern:2,label:"格子回廊",english:"Lattice Labyrinth",detail:"直角に曲がる回廊と斜めの道が、さまざまな大きさで交差します。",
-highlights:[["回廊の角",.25,-.25,4],["斜めの交差点",-.62,.44,5]]},ripples:{group:"patterns",pattern:3,label:"波紋",english:"Interference Ripples",detail:"\
-複数の点から広がる波が重なり、明るい筋と暗い筋を作ります。",highlights:[["波の重なり",0,0,4],["波紋のしま",-.29,.53,5]]},
-koch:{group:"geometry",label:"コッホ雪片",english:"Koch Snowflake",detail:"正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。",
+gl2.getExtension("WEBGL_lose_context")?.loseContext()}}}var classicMinLevel=-4n;var iterationDegree={initial:3,choices:{3:"3",4:"4",5:"5"}};var curveProgress={initial:1,min:0,max:1};var curvePlaybackModes={once:0,repeat:1,
+generations:2};var curveMode={initial:0,legacy:0,choices:{0:"1回",1:"繰り返す",2:"世代を進める"}};var curveOptions=(initial,min,max,legacy)=>({generation:{
+initial,min,max,integer:true,legacy},progress:curveProgress,playback:curveMode});var solidOptions={yaw:{initial:.62,min:-Math.PI,max:Math.PI},pitch:{initial:.34,
+min:-1.5,max:1.5},depth:{initial:2,min:0,max:4,integer:true}};var juliaPresets=[["バシリカ",-1,0],["ウサギ",-.12256117,.74486177],["枝の迷路",-.8,.156],
+["飛行機",-1.75487767,0],["デンドライト",0,1]].map(([label,x2,y2])=>({label,options:{x:toViewFixed(x2),y:toViewFixed(y2),level:0n}}));var diagrams={bloom:{
+group:"patterns",pattern:0,label:"オーロラ模様",english:"Aurora Pattern",detail:"異なる尺度の模様が重なり、拡大すると細部が現れます。",
+highlights:[["光の分岐",.19,-.12,4],["色の波",-.48,.37,5]]},rosette:{group:"patterns",pattern:1,label:"星紋",english:"Star Rosettes",detail:"八つの花弁と輪が重な\
+り、拡大するたびに小さな星紋が現れます。",highlights:[["花弁の交点",0,0,4],["小さな星紋",.38,.21,6]]},labyrinth:{group:"patterns",
+pattern:2,label:"格子回廊",english:"Lattice Labyrinth",detail:"直角に曲がる回廊と斜めの道が、さまざまな大きさで交差します。",highlights:[
+["回廊の角",.25,-.25,4],["斜めの交差点",-.62,.44,5]]},ripples:{group:"patterns",pattern:3,label:"波紋",english:"Interference Ripples",detail:"複数の点から\
+広がる波が重なり、明るい筋と暗い筋を作ります。",highlights:[["波の重なり",0,0,4],["波紋のしま",-.29,.53,5]]},koch:{group:"geome\
+try",label:"コッホ雪片",english:"Koch Snowflake",detail:"正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。",
 span:1.5,yScale:Math.sqrt(3)/2,focus:[-viewUnit/6n,-viewUnit/3n],highlights:[["雪片の枝先",0,2/3,4],["下辺の枝",0,-2/3,5]]},triangle:{group:"geometry",
 label:"シェルピンスキーのギャスケット",english:"Sierpiński Triangle",detail:"正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。",
 span:1.5,yScale:Math.sqrt(3)/2,focus:[viewUnit/8n,viewUnit/4n],highlights:[["中央の空洞",0,0,2],["空洞が重なる角",1/8,1/4,5]]},carpet:{group:"geomet\
@@ -5527,35 +5533,43 @@ span:3.45,yScale:1,focus:[toViewFixed(-1.755),toViewFixed(.028)],highlights:[["�
 ...iterationDegree,legacy:3}}},apollonian:{group:"geometry",maxLevel:10n,label:"アポロニウスの円充填",english:"Apollonian Gasket",detail:"円どうしのすき間へ、周囲\
 の3つの円に接する円を加えます。",span:2.6,yScale:1,focus:[0n,0n],highlights:[["中央の接点",0,.03,3],["上の円のすき間",.225,.43,3.5]]},
 dragon:{group:"geometry",maxLevel:7n,label:"ヘイウェイのドラゴン曲線",english:"Heighway Dragon",detail:"紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。",
-span:2.55,yScale:1,focus:[0n,0n],highlights:[["折り目の重なり",-.25,.05,2],["端の連なり",.25,.25,2.5]],options:{generation:{initial:11,min:3,max:13,
-integer:true},progress:curveProgress}},pythagoras:{group:"geometry",maxLevel:8n,label:"ピタゴラスの木",english:"Pythagoras Tree",detail:"正方形の上の直角三角形から、2つ\
-の小さな正方形が枝分かれします。",span:2.7,yScale:1,focus:[0n,viewUnit/2n],highlights:[["幹の分岐",0,-.52,1.6],["右の枝先",.45,.02,2.3]],
-options:{angle:{initial:45,min:25,max:65,integer:true}}},gosper:{group:"geometry",maxLevel:6n,label:"ゴスパー曲線",english:"Gosper Curve",detail:"60度ずつ向きを\
-変える一本の線が、領域を埋めるように伸びます。",span:2.65,yScale:1,focus:[0n,0n],highlights:[["六角形の折り返し",.1,.1,2],["曲線の細部",
--.28,.15,3]],options:{progress:curveProgress}},fern:{group:"growth",raster:true,maxLevel:5n,label:"バーンズリーのシダ",english:"Barnsley Fern",detail:"\
-4種類の変換で点を移動させると、株と似た形の小葉が集まります。",span:2.85,yScale:1,focus:[toViewFixed(.39),toViewFixed(.65)],highlights:[
-["株の全体",.05,0,0],["小葉の繰り返し",.3,.55,2.2]]},dla:{group:"growth",raster:true,maxLevel:6n,label:"拡散律速凝集",english:"Diffusion-Limite\
-d Aggregation",detail:"ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。",span:3.25,yScale:1,focus:[0n,0n],highlights:[
-["結晶の核",0,0,2],["枝の分岐",.18,.18,2.6]],options:{seed:{initial:103,min:0,max:4294967295,integer:true},particles:{initial:850,min:1,max:3e3,integer:true},
-shape:{initial:0,choices:{0:"点",1:"直線",2:"円周"},legacy:0}}},flame:{group:"growth",raster:true,maxLevel:5n,label:"フラクタルフレーム",english:"\
-Fractal Flame",detail:"点を回転させたり曲げたりして、よく通る場所を明るく描きます。",span:3,yScale:1,focus:[toViewFixed(.35),toViewFixed(
-.25)],highlights:[["光の重なり",0,0,1],["輪郭の細い帯",.38,.3,2.1]],options:{preset:{initial:0,choices:{0:"炎",1:"花弁"}}}},butterfly:{group:"grow\
-th",raster:true,maxLevel:5n,label:"ホフスタッターの蝶",english:"Hofstadter Butterfly",detail:"磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。",
-span:9.6,yScale:1,focus:[-viewUnit,0n],highlights:[["蝶の全体",0,0,0],["小さな翼",-1.17,.7,2.3]]},menger:{group:"solid",solid:true,maxLevel:4n,label:"メン\
-ガーのスポンジ",english:"Menger Sponge",detail:"立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。",
-span:3,yScale:1,focus:[0n,0n],highlights:[["外から立方体を見る",0,0,0],["穴の内側を見る",0,0,.6]],options:{...solidOptions,inside:{initial:0,min:0,
-max:1,integer:true}},validOptions:({inside,depth})=>!inside||depth!==0},hilbert:{group:"geometry",maxLevel:7n,label:"ヒルベルト曲線",english:"Hilbert Cur\
-ve",detail:"正方形を4区画に分け、向きを変えた曲線を一本につなぎます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["四つの区画",
-0,0,0],["折り返しの連なり",-.55,.55,2]],options:{generation:{initial:5,min:1,max:7,integer:true},progress:curveProgress}},moore:{group:"geometry",maxLevel:7n,
-label:"ムーア曲線",english:"Moore Curve",detail:"4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。",span:2.55,yScale:1,
-focus:[0n,0n],highlights:[["閉じた経路",0,0,0],["区画をつなぐ線",0,.53,2]],options:{generation:{initial:5,min:1,max:7,integer:true},progress:curveProgress}},
-peano:{group:"geometry",maxLevel:6n,label:"ペアノ曲線",english:"Peano Curve",detail:"正方形を3×3に分け、折り返しながら各区画をたどります。",
-span:2.55,yScale:1,focus:[0n,0n],highlights:[["九つの区画",0,0,0],["中央の折り返し",0,0,2.5]],options:{generation:{initial:3,min:1,max:4,integer:true},
-progress:curveProgress}},levy:{group:"geometry",maxLevel:7n,label:"レヴィのC曲線",english:"Lévy C Curve",detail:"各線分を直角に折れる2本の線分に置き換え続けます。",
-span:2.55,yScale:1,focus:[0n,0n],highlights:[["C字の輪郭",0,0,0],["輪郭の細部",.45,.2,1.9]],options:{generation:{initial:10,min:1,max:13,integer:true},
-progress:curveProgress}},cantor:{group:"geometry",maxLevel:13n,label:"カントール・ダスト",english:"Cantor Dust",detail:"正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します\
-。",span:2.55,yScale:1,focus:[toViewFixed(-.9),toViewFixed(.9)],highlights:[["四隅の島",0,0,0],["左上の小さな島",-.91,.91,3.2]]},ford:{group:"geomet\
-ry",maxLevel:13n,label:"フォード円",english:"Ford Circles",detail:"既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。",
+span:2.55,yScale:1,focus:[0n,0n],highlights:[["折り目の重なり",-.25,.05,2],["端の連なり",.25,.25,2.5]],options:curveOptions(11,3,13)},pythagoras:{group:"\
+geometry",maxLevel:8n,label:"ピタゴラスの木",english:"Pythagoras Tree",detail:"正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。",
+span:2.7,yScale:1,focus:[0n,viewUnit/2n],highlights:[["幹の分岐",0,-.52,1.6],["右の枝先",.45,.02,2.3]],options:{angle:{initial:45,min:25,max:65,integer:true}}},
+gosper:{group:"geometry",maxLevel:6n,label:"ゴスパー曲線",english:"Gosper Curve",detail:"60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。",
+span:2.65,yScale:1,focus:[0n,0n],highlights:[["六角形の折り返し",.1,.1,2],["曲線の細部",-.28,.15,3]],options:curveOptions(5,1,5,5)},fern:{group:"gr\
+owth",raster:true,maxLevel:5n,label:"バーンズリーのシダ",english:"Barnsley Fern",detail:"4種類の変換で点を移動させると、株と似た形の小葉が集まります。",
+span:2.85,yScale:1,focus:[toViewFixed(.39),toViewFixed(.65)],highlights:[["株の全体",.05,0,0],["小葉の繰り返し",.3,.55,2.2]]},dla:{group:"growth",raster:true,
+maxLevel:6n,label:"拡散律速凝集",english:"Diffusion-Limited Aggregation",detail:"ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。",
+span:3.25,yScale:1,focus:[0n,0n],highlights:[["結晶の核",0,0,2],["枝の分岐",.18,.18,2.6]],options:{seed:{initial:103,min:0,max:4294967295,integer:true},
+particles:{initial:850,min:1,max:3e3,integer:true},shape:{initial:0,choices:{0:"点",1:"直線",2:"円周"},legacy:0}}},flame:{group:"growth",raster:true,maxLevel:5n,
+label:"フラクタルフレーム",english:"Fractal Flame",detail:"点を回転させたり曲げたりして、よく通る場所を明るく描きます。",
+span:3,yScale:1,focus:[toViewFixed(.35),toViewFixed(.25)],highlights:[["光の重なり",0,0,1],["輪郭の細い帯",.38,.3,2.1]],options:{preset:{initial:0,choices:{
+0:"炎",1:"花弁"}}}},butterfly:{group:"growth",raster:true,maxLevel:5n,label:"ホフスタッターの蝶",english:"Hofstadter Butterfly",detail:"磁束に対するエネルギー帯\
+を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。",span:9.6,yScale:1,focus:[-viewUnit,0n],highlights:[["蝶の全体",
+0,0,0],["小さな翼",-1.17,.7,2.3]]},menger:{group:"solid",solid:true,maxLevel:4n,label:"メンガーのスポンジ",english:"Menger Sponge",detail:"立方体を27個に\
+分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。",span:3,yScale:1,focus:[0n,0n],highlights:[["外から\
+立方体を見る",0,0,0],["穴の内側を見る",0,0,.6]],options:{...solidOptions,inside:{initial:0,min:0,max:1,integer:true}},validOptions:({inside,depth})=>!inside||
+depth!==0},hilbert:{group:"geometry",maxLevel:7n,label:"ヒルベルト曲線",english:"Hilbert Curve",detail:"正方形を4区画に分け、向きを変えた曲線を一本につなぎます。",
+span:2.55,yScale:1,focus:[0n,0n],highlights:[["四つの区画",0,0,0],["折り返しの連なり",-.55,.55,2]],options:curveOptions(5,1,7)},moore:{group:"geome\
+try",maxLevel:7n,label:"ムーア曲線",english:"Moore Curve",detail:"4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。",
+span:2.55,yScale:1,focus:[0n,0n],highlights:[["閉じた経路",0,0,0],["区画をつなぐ線",0,.53,2]],options:curveOptions(5,1,7)},peano:{group:"geometry",maxLevel:6n,
+label:"ペアノ曲線",english:"Peano Curve",detail:"正方形を3×3に分け、折り返しながら各区画をたどります。",span:2.55,yScale:1,focus:[
+0n,0n],highlights:[["九つの区画",0,0,0],["中央の折り返し",0,0,2.5]],options:curveOptions(3,1,4)},levy:{group:"geometry",maxLevel:7n,label:"レヴィのC曲線",
+english:"Lévy C Curve",detail:"各線分を直角に折れる2本の線分に置き換え続けます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["C字の輪郭",
+0,0,0],["輪郭の細部",.45,.2,1.9]],options:curveOptions(10,1,13)},kochline:{group:"geometry",maxLevel:7n,label:"コッホ曲線",english:"Koch Curve",detail:"\
+一本の線を三等分し、中央を山形に置き換え続けます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",0,0,0],["中央の山",
+0,.24,2]],options:curveOptions(4,1,7)},terdragon:{group:"geometry",maxLevel:7n,label:"ター・ドラゴン曲線",english:"Terdragon",detail:"各線分を120度で折り返す3本の線\
+分に置き換えます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",0,0,0],["折り目のまとまり",0,0,2]],options:curveOptions(6,1,
+8)},arrowhead:{group:"geometry",maxLevel:7n,label:"シェルピンスキーの矢じり曲線",english:"Sierpiński Arrowhead",detail:"60度の折り返しを重ねて、三角形のすき間を残す線を\
+描きます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",0,0,0],["左の三角形",-.49,-.2,2]],options:curveOptions(6,1,8)},minkowski:{
+group:"geometry",maxLevel:7n,label:"ミンコフスキー曲線",english:"Minkowski Sausage",detail:"直角に折れる8本の線分で、線の両側に細かい凹凸を作ります。",
+span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",0,0,0],["中央の凹凸",0,0,2]],options:curveOptions(3,1,4)},kochisland:{group:"geometry",maxLevel:7n,
+label:"二次コッホ島",english:"Quadratic Koch Island",detail:"正方形の各辺を直角に折りながら、閉じた海岸線を描きます。",span:2.65,
+yScale:1,focus:[0n,0n],highlights:[["島の全体",0,0,0],["海岸線の角",-.38,.37,1.8]],options:curveOptions(3,1,4)},cantor:{group:"geometry",maxLevel:13n,label:"\
+カントール・ダスト",english:"Cantor Dust",detail:"正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。",span:2.55,
+yScale:1,focus:[toViewFixed(-.9),toViewFixed(.9)],highlights:[["四隅の島",0,0,0],["左上の小さな島",-.91,.91,3.2]]},ford:{group:"geometry",maxLevel:13n,
+label:"フォード円",english:"Ford Circles",detail:"既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。",
 span:3.3,yScale:1,focus:[0n,toViewFixed(-.75)],highlights:[["1/2の接点",0,-.75,2.5],["2/5の接点",-.2,-.75,5]],fraction:{numerator:2,denominator:5,maxDenominator:64}},
 multibrot:{group:"complex",raster:true,maxLevel:35n,label:"マルチブロ集合",english:"Multibrot Set",detail:"zの累乗を3〜5次に変え、境界の対称性を見比べます。",
 span:3.8,yScale:1,focus:[viewUnit,0n],highlights:[["集合の全体",0,0,0],["右側の境界",.65,.05,1.8]],options:{power:iterationDegree}},tricorn:{group:"co\
@@ -5673,82 +5687,87 @@ chunks.push(data)};recorder.onstop=()=>save(next);recorder.onerror=()=>{next.err
 "";updateButton()}catch(error){console.warn("Could not start recording.",error);if(next){next.error=true;if(next.recorder.state==="recording")next.recorder.stop();
 save(next)}else{for(const track of stream?.getTracks()??[])track.stop()}status.textContent="録画を開始できませんでした。";updateButton()}}if(!supported)
 button.title="このブラウザーでは動画の録画に対応していません。";button.onclick=()=>{if(session)stop();else if(supported&&ready)begin()};
-updateButton();return{capture,setReady(value){ready=value;updateButton()}}}function setupExhibitControls(root,juliaHint,{getCanvas,requestDraw,invalidateRaster,previewMotion,resetView,moveToLandmark,prepareJuliaPicking,openJulia,returnToMandelbrot}){
+updateButton();return{capture,setReady(value){ready=value;updateButton()}}}function advanceCurvePlayback(options,generation,elapsed){if(options.progress===1){if(options.playback===curvePlaybackModes.once)return false;if(options.playback===
+curvePlaybackModes.generations){options.generation=options.generation<generation.max?options.generation+1:generation.min}options.progress=0}options.progress=Math.
+min(1,options.progress+Math.min(100,Math.max(0,elapsed))/4500);return options.progress<1||options.playback!==curvePlaybackModes.once}function setupExhibitControls(root,juliaHint,{getCanvas,requestDraw,invalidateRaster,previewMotion,resetView,moveToLandmark,prepareJuliaPicking,openJulia,returnToMandelbrot}){
 let diagram;let diagramOptions;let pickingJulia=false;let pathPlaying=false;let pathTime;let dlaTimer=0;let buddhaTimer=0;const inputs=[...root.querySelectorAll(
 "button[disabled], input[disabled], select[disabled]")];const juliaPresets2=diagrams.julia.presets;const juliaSource=root.querySelector("#julia-source");const juliaPick=juliaSource.
 querySelector("button");const juliaOptions=root.querySelector("#julia-options");const juliaPreset=root.querySelector("#julia-preset");const juliaBack=juliaOptions.
 querySelector("button");const pathOptions=root.querySelector("#path-options");const pathGeneration=root.querySelector("#path-generation");const pathGenerationValue=root.
-querySelector("#path-generation-value");const pathPlay=pathOptions.querySelector("button");const fordOptions=root.querySelector("#ford-options");const fordNumerator=root.
-querySelector("#ford-numerator");const fordDenominator=root.querySelector("#ford-denominator");const degreeOptions=root.querySelector("#degree-options");const degreeSelect=root.
-querySelector("#iteration-degree");const buddhaOptions=root.querySelector("#buddha-options");const buddhaPlay=buddhaOptions.querySelector("button");const buddhaSamples=root.
-querySelector("#buddha-samples");const treeOptions=root.querySelector("#tree-options");const treeAngle=root.querySelector("#tree-angle");const treeAngleValue=root.
-querySelector("#tree-angle-value");const dlaOptions=root.querySelector("#dla-options");const dlaSeed=root.querySelector("#dla-seed");const dlaShape=root.querySelector(
-"#dla-shape");const dlaParticles=root.querySelector("#dla-particles");const dlaPlay=dlaOptions.querySelector('[data-action="dla-play"]');const flameOptions=root.
-querySelector("#flame-options");const flamePreset=root.querySelector("#flame-preset");const plantPreset=root.querySelector("#plant-preset");const automatonRule=root.
-querySelector("#automaton-rule");const penroseMode=root.querySelector("#penrose-mode");const spongeOptions=root.querySelector("#sponge-options");const spongeDepth=root.
-querySelector("#sponge-depth");const spongeDepthValue=root.querySelector("#sponge-depth-value");const spongeInside=spongeOptions.querySelector("button");const dlaLimits=diagrams.
-dla.options;const buddhaSamplesRange=diagrams.buddha.options.samples;const fordFraction=diagrams.ford.fraction;function setInputRange(input,{min,max}){input.min=
-min;input.max=max}function setSelectChoices(select,choices){select.replaceChildren(...Object.entries(choices).map(([value,label])=>new Option(label,value)))}setInputRange(
-dlaSeed,dlaLimits.seed);setInputRange(fordNumerator,{min:0,max:fordFraction.maxDenominator});setInputRange(fordDenominator,{min:1,max:fordFraction.maxDenominator});
-fordNumerator.value=fordFraction.numerator;fordDenominator.value=fordFraction.denominator;setSelectChoices(dlaShape,dlaLimits.shape.choices);setSelectChoices(flamePreset,
-diagrams.flame.options.preset.choices);setSelectChoices(plantPreset,diagrams.plant.options.preset.choices);setSelectChoices(automatonRule,diagrams.automaton.options.
-rule.choices);setSelectChoices(penroseMode,diagrams.penrose.options.mode.choices);juliaPreset.prepend(...juliaPresets2.map(({label},index)=>new Option(label,String(
-index))));function updateSpongeControls(){const solid=diagrams[diagram].solid;spongeOptions.hidden=!solid;getCanvas().setAttribute("aria-label",solid?`${diagrams[diagram].
-label}。矢印キーで回転、プラス・マイナスキーでズーム`:"フラクタル。矢印キーで移動、プラス・マイナスキーでズーム");
-if(!solid)return;setInputRange(spongeDepth,diagrams[diagram].options.depth);spongeDepth.value=diagramOptions.depth;root.querySelector("#solid-depth-label").textContent=
-diagram==="bulb"?"反復数の設定":"細分化の段階";spongeDepthValue.textContent=diagram==="bulb"?5+2*diagramOptions.depth:diagramOptions.depth;spongeDepth.
-setAttribute("aria-valuetext",spongeDepthValue.textContent);spongeInside.hidden=diagram!=="menger";spongeInside.setAttribute("aria-pressed",String(Boolean(diagramOptions.
-inside)));spongeInside.textContent=diagramOptions.inside?"立方体の外へ戻る":"穴の中に入る"}function aimSponge(inside){const{yaw,pitch}=diagrams[diagram].
-options;Object.assign(diagramOptions,{yaw:inside?.4:yaw.initial,pitch:inside?-.22:pitch.initial});diagramOptions.inside=Number(inside);updateSpongeControls()}spongeDepth.
-oninput=()=>{diagramOptions.depth=spongeDepth.valueAsNumber;updateSpongeControls();if(diagramOptions.depth===0&&diagramOptions.inside)aimSponge(false);requestDraw()};
-penroseMode.onchange=()=>{diagramOptions.mode=Number(penroseMode.value);requestDraw()};spongeInside.onclick=()=>{if(!diagramOptions.inside&&!diagramOptions.depth)
-diagramOptions.depth=1;aimSponge(!diagramOptions.inside);resetView()};function setDlaPlaying(value){clearTimeout(dlaTimer);dlaTimer=value?setTimeout(()=>{diagramOptions.
-particles=Math.min(dlaLimits.particles.max,diagramOptions.particles+12);updateDlaCount();setDlaPlaying(diagramOptions.particles<dlaLimits.particles.max)},100):0;
-dlaPlay.textContent=value?"成長を停止":"成長を再生";requestDraw()}function updateDlaCount(){dlaParticles.textContent=diagramOptions.shape?`追加 ${diagramOptions.
-particles-1} 粒子`:`${diagramOptions.particles} 粒子`}function resetDla(){setDlaPlaying(false);diagramOptions.particles=dlaLimits.particles.min;updateDlaCount();
-invalidateRaster();requestDraw()}dlaSeed.onchange=()=>{if(!dlaSeed.validity.valid||!Number.isInteger(dlaSeed.valueAsNumber)){dlaSeed.value=diagramOptions.seed;return}
-diagramOptions.seed=dlaSeed.valueAsNumber;resetDla()};dlaShape.onchange=()=>{diagramOptions.shape=Number(dlaShape.value);resetDla()};dlaPlay.onclick=()=>{if(diagramOptions.
-particles>=dlaLimits.particles.max)resetDla();setDlaPlaying(!dlaTimer)};dlaOptions.querySelector('[data-action="dla-reset"]').onclick=resetDla;flamePreset.onchange=
-()=>{diagramOptions.preset=Number(flamePreset.value);invalidateRaster();previewMotion();requestDraw()};plantPreset.onchange=()=>{diagramOptions.preset=Number(plantPreset.
-value);requestDraw()};automatonRule.onchange=()=>{diagramOptions.rule=Number(automatonRule.value);invalidateRaster();requestDraw()};function updatePointControls(){
-dlaOptions.hidden=diagram!=="dla";flameOptions.hidden=diagram!=="flame";if(diagram==="dla"){dlaSeed.value=diagramOptions.seed;dlaShape.value=diagramOptions.shape;
-updateDlaCount()}if(diagram==="flame")flamePreset.value=diagramOptions.preset;plantPreset.parentElement.hidden=diagram!=="plant";if(diagram==="plant")plantPreset.
-value=diagramOptions.preset;automatonRule.parentElement.hidden=diagram!=="automaton";if(diagram==="automaton")automatonRule.value=diagramOptions.rule}function setPathPlaying(value){
-pathPlaying=value;pathTime=void 0;pathPlay.textContent=value?"一時停止":diagramOptions?.progress<1?"描画を再開":"線を描き始める"}function updateGeometryControls(){
-const generation=diagrams[diagram].options?.generation;pathOptions.hidden=diagramOptions?.progress===void 0;pathGeneration.parentElement.hidden=pathGenerationValue.
-hidden=!generation;if(generation){setInputRange(pathGeneration,generation);pathGeneration.value=diagramOptions.generation;pathGenerationValue.textContent=diagramOptions.
-generation}fordOptions.hidden=diagram!=="ford";penroseMode.parentElement.hidden=diagram!=="penrose";if(diagram==="penrose")penroseMode.value=diagramOptions.mode;
-treeOptions.hidden=diagram!=="pythagoras";if(diagram==="pythagoras"){setInputRange(treeAngle,diagrams.pythagoras.options.angle);treeAngle.value=diagramOptions.angle;
-treeAngleValue.textContent=`${diagramOptions.angle}°`}setPathPlaying(false)}fordOptions.onsubmit=event=>{event.preventDefault();let p2=fordNumerator.valueAsNumber;
-let q2=fordDenominator.valueAsNumber;if(!Number.isInteger(p2)||!Number.isInteger(q2)||q2<1||q2>fordFraction.maxDenominator||p2<0||p2>q2){fordNumerator.setCustomValidity(
-"分子は0以上、分母以下の整数にしてください。");fordNumerator.reportValidity();return}let a2=p2,b2=q2;while(b2)[a2,b2]=[b2,a2%b2];p2/=a2;q2/=
-a2;const{x:x2}=fordCircle(p2,q2);moveToLandmark([`${p2}/${q2}`,x2,-.75,Math.max(1,Math.log2(q2**2/2))])};fordOptions.oninput=()=>fordNumerator.setCustomValidity(
-"");function updateComplexControls(){const isNewton=diagram==="newton";degreeOptions.hidden=!isNewton&&diagram!=="multibrot";degreeOptions.querySelector("label").
-textContent=isNewton?"根の数":"次数";if(!degreeOptions.hidden){const key=isNewton?"degree":"power";setSelectChoices(degreeSelect,diagrams[diagram].options[key].
-choices);degreeSelect.value=diagramOptions[key]}buddhaOptions.hidden=diagram!=="buddha";if(!buddhaOptions.hidden)buddhaSamples.textContent=`${diagramOptions.samples}\
- 試行`}degreeSelect.onchange=()=>{diagramOptions[diagram==="newton"?"degree":"power"]=Number(degreeSelect.value);invalidateRaster();requestDraw()};function setBuddhaPlaying(value){
-clearTimeout(buddhaTimer);buddhaTimer=value?setTimeout(()=>{diagramOptions.samples=Math.min(buddhaSamplesRange.max,diagramOptions.samples+4e3);buddhaSamples.textContent=
-`${diagramOptions.samples} 試行`;setBuddhaPlaying(diagramOptions.samples<buddhaSamplesRange.max)},220):0;buddhaPlay.textContent=value?"積算を停止":"積算を再生";
-requestDraw()}buddhaPlay.onclick=()=>{if(!buddhaTimer&&diagramOptions.samples===buddhaSamplesRange.max){diagramOptions.samples=buddhaSamplesRange.min;buddhaSamples.
-textContent=`${diagramOptions.samples} 試行`}setBuddhaPlaying(!buddhaTimer)};pathGeneration.oninput=()=>{diagramOptions.generation=pathGeneration.valueAsNumber;
-pathGenerationValue.textContent=pathGeneration.value;requestDraw()};treeAngle.oninput=()=>{diagramOptions.angle=treeAngle.valueAsNumber;treeAngleValue.textContent=
-`${treeAngle.value}°`;requestDraw()};pathPlay.onclick=()=>{if(!pathPlaying&&diagramOptions.progress===1)diagramOptions.progress=0;setPathPlaying(!pathPlaying);
-requestDraw()};function setJuliaPicking(value){pickingJulia=value;getCanvas().classList.toggle("picking",value);juliaPick.setAttribute("aria-pressed",String(value));
-juliaHint.textContent=value?"画面上の点を押してください。Enterで画面の中心を選べます。":""}juliaPick.onclick=()=>{if(pickingJulia){setJuliaPicking(
-false);return}prepareJuliaPicking();setJuliaPicking(true);getCanvas().focus()};juliaPreset.onchange=()=>{diagramOptions={...juliaPresets2[Number(juliaPreset.value)].
-options};resetView();updateJuliaPreset()};juliaBack.onclick=async()=>{await returnToMandelbrot();juliaPick.focus()};function updateJuliaControls(canReturn){juliaSource.
-hidden=diagram!=="mandelbrot";juliaOptions.hidden=diagram!=="julia";juliaBack.hidden=!canReturn;if(diagram==="julia")updateJuliaPreset()}function updateJuliaPreset(){
-const index=juliaPresets2.findIndex(({options:{x:x2,y:y2,level}})=>x2===diagramOptions.x&&y2===diagramOptions.y&&level===diagramOptions.level);juliaPreset.querySelector(
-'[value="custom"]').hidden=index!==-1;juliaPreset.value=index===-1?"custom":String(index)}function stopAnimations(){setBuddhaPlaying(false);setDlaPlaying(false);
-setPathPlaying(false)}return{select(name,options,canReturn){setJuliaPicking(false);stopAnimations();diagram=name;diagramOptions=options??initialExhibitOptions(name);
-updateJuliaControls(canReturn);updateGeometryControls();updateComplexControls();updatePointControls();updateSpongeControls()},setEnabled(enabled){for(const input of inputs)
-input.disabled=!enabled},get options(){return diagramOptions},get pickingJulia(){return pickingJulia},get pathPlaying(){return pathPlaying},get growingDla(){return Boolean(
-dlaTimer)},stopAnimations,async pickJulia(point){await openJulia(point);juliaPreset.focus()},cancelJuliaPicking(){setJuliaPicking(false);juliaPick.focus()},advancePath(now){
-if(pathPlaying){diagramOptions.progress=Math.min(1,diagramOptions.progress+(now-(pathTime??now))/4500);pathTime=now;if(diagramOptions.progress===1)setPathPlaying(
-false)}},resetSolidOrientation(){aimSponge(false)},aimSolidAtHighlight(index){if(diagram==="menger"){if(index===1&&diagramOptions.depth===0)diagramOptions.depth=
-1;aimSponge(index===1)}else{aimSponge(false);if(index===1)Object.assign(diagramOptions,{yaw:-.73,pitch:.12})}},rotateSolid(screenX,screenY){const{yaw,pitch}=diagrams[diagram].
-options;const turn=yaw.max-yaw.min;const nextYaw=diagramOptions.yaw+screenX*3.8;diagramOptions.yaw=((nextYaw-yaw.min)%turn+turn)%turn+yaw.min;diagramOptions.pitch=
-Math.min(pitch.max,Math.max(pitch.min,diagramOptions.pitch-screenY*3.8));previewMotion();requestDraw()}}}var smoothMotion=value=>value*value*(3-2*value);function log2Magnitude(value){const magnitude=value<0n?-value:value;if(magnitude===0n)return-Infinity;const extra=Math.
+querySelector("#path-generation-value");const pathPlay=pathOptions.querySelector("button");const pathPlayback=root.querySelector("#path-playback");const fordOptions=root.
+querySelector("#ford-options");const fordNumerator=root.querySelector("#ford-numerator");const fordDenominator=root.querySelector("#ford-denominator");const degreeOptions=root.
+querySelector("#degree-options");const degreeSelect=root.querySelector("#iteration-degree");const buddhaOptions=root.querySelector("#buddha-options");const buddhaPlay=buddhaOptions.
+querySelector("button");const buddhaSamples=root.querySelector("#buddha-samples");const treeOptions=root.querySelector("#tree-options");const treeAngle=root.querySelector(
+"#tree-angle");const treeAngleValue=root.querySelector("#tree-angle-value");const dlaOptions=root.querySelector("#dla-options");const dlaSeed=root.querySelector(
+"#dla-seed");const dlaShape=root.querySelector("#dla-shape");const dlaParticles=root.querySelector("#dla-particles");const dlaPlay=dlaOptions.querySelector('[da\
+ta-action="dla-play"]');const flameOptions=root.querySelector("#flame-options");const flamePreset=root.querySelector("#flame-preset");const plantPreset=root.querySelector(
+"#plant-preset");const automatonRule=root.querySelector("#automaton-rule");const penroseMode=root.querySelector("#penrose-mode");const spongeOptions=root.querySelector(
+"#sponge-options");const spongeDepth=root.querySelector("#sponge-depth");const spongeDepthValue=root.querySelector("#sponge-depth-value");const spongeInside=spongeOptions.
+querySelector("button");const dlaLimits=diagrams.dla.options;const buddhaSamplesRange=diagrams.buddha.options.samples;const fordFraction=diagrams.ford.fraction;
+function setInputRange(input,{min,max}){input.min=min;input.max=max}function setSelectChoices(select,choices){select.replaceChildren(...Object.entries(choices).
+map(([value,label])=>new Option(label,value)))}setSelectChoices(pathPlayback,diagrams.dragon.options.playback.choices);setInputRange(dlaSeed,dlaLimits.seed);setInputRange(
+fordNumerator,{min:0,max:fordFraction.maxDenominator});setInputRange(fordDenominator,{min:1,max:fordFraction.maxDenominator});fordNumerator.value=fordFraction.numerator;
+fordDenominator.value=fordFraction.denominator;setSelectChoices(dlaShape,dlaLimits.shape.choices);setSelectChoices(flamePreset,diagrams.flame.options.preset.choices);
+setSelectChoices(plantPreset,diagrams.plant.options.preset.choices);setSelectChoices(automatonRule,diagrams.automaton.options.rule.choices);setSelectChoices(penroseMode,
+diagrams.penrose.options.mode.choices);juliaPreset.prepend(...juliaPresets2.map(({label},index)=>new Option(label,String(index))));function updateSpongeControls(){
+const solid=diagrams[diagram].solid;spongeOptions.hidden=!solid;getCanvas().setAttribute("aria-label",solid?`${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`:
+"フラクタル。矢印キーで移動、プラス・マイナスキーでズーム");if(!solid)return;setInputRange(spongeDepth,diagrams[diagram].options.depth);
+spongeDepth.value=diagramOptions.depth;root.querySelector("#solid-depth-label").textContent=diagram==="bulb"?"反復数の設定":"細分化の段階";spongeDepthValue.
+textContent=diagram==="bulb"?5+2*diagramOptions.depth:diagramOptions.depth;spongeDepth.setAttribute("aria-valuetext",spongeDepthValue.textContent);spongeInside.
+hidden=diagram!=="menger";spongeInside.setAttribute("aria-pressed",String(Boolean(diagramOptions.inside)));spongeInside.textContent=diagramOptions.inside?"立方体の外\
+へ戻る":"穴の中に入る"}function aimSponge(inside){const{yaw,pitch}=diagrams[diagram].options;Object.assign(diagramOptions,{yaw:inside?.4:yaw.initial,pitch:inside?
+-.22:pitch.initial});diagramOptions.inside=Number(inside);updateSpongeControls()}spongeDepth.oninput=()=>{diagramOptions.depth=spongeDepth.valueAsNumber;updateSpongeControls();
+if(diagramOptions.depth===0&&diagramOptions.inside)aimSponge(false);requestDraw()};penroseMode.onchange=()=>{diagramOptions.mode=Number(penroseMode.value);requestDraw()};
+spongeInside.onclick=()=>{if(!diagramOptions.inside&&!diagramOptions.depth)diagramOptions.depth=1;aimSponge(!diagramOptions.inside);resetView()};function setDlaPlaying(value){
+clearTimeout(dlaTimer);dlaTimer=value?setTimeout(()=>{diagramOptions.particles=Math.min(dlaLimits.particles.max,diagramOptions.particles+12);updateDlaCount();setDlaPlaying(
+diagramOptions.particles<dlaLimits.particles.max)},100):0;dlaPlay.textContent=value?"成長を停止":"成長を再生";requestDraw()}function updateDlaCount(){
+dlaParticles.textContent=diagramOptions.shape?`追加 ${diagramOptions.particles-1} 粒子`:`${diagramOptions.particles} 粒子`}function resetDla(){setDlaPlaying(
+false);diagramOptions.particles=dlaLimits.particles.min;updateDlaCount();invalidateRaster();requestDraw()}dlaSeed.onchange=()=>{if(!dlaSeed.validity.valid||!Number.
+isInteger(dlaSeed.valueAsNumber)){dlaSeed.value=diagramOptions.seed;return}diagramOptions.seed=dlaSeed.valueAsNumber;resetDla()};dlaShape.onchange=()=>{diagramOptions.
+shape=Number(dlaShape.value);resetDla()};dlaPlay.onclick=()=>{if(diagramOptions.particles>=dlaLimits.particles.max)resetDla();setDlaPlaying(!dlaTimer)};dlaOptions.
+querySelector('[data-action="dla-reset"]').onclick=resetDla;flamePreset.onchange=()=>{diagramOptions.preset=Number(flamePreset.value);invalidateRaster();previewMotion();
+requestDraw()};plantPreset.onchange=()=>{diagramOptions.preset=Number(plantPreset.value);requestDraw()};automatonRule.onchange=()=>{diagramOptions.rule=Number(automatonRule.
+value);invalidateRaster();requestDraw()};function updatePointControls(){dlaOptions.hidden=diagram!=="dla";flameOptions.hidden=diagram!=="flame";if(diagram==="dl\
+a"){dlaSeed.value=diagramOptions.seed;dlaShape.value=diagramOptions.shape;updateDlaCount()}if(diagram==="flame")flamePreset.value=diagramOptions.preset;plantPreset.
+parentElement.hidden=diagram!=="plant";if(diagram==="plant")plantPreset.value=diagramOptions.preset;automatonRule.parentElement.hidden=diagram!=="automaton";if(diagram===
+"automaton")automatonRule.value=diagramOptions.rule}function setPathPlaying(value){pathPlaying=value;pathTime=void 0;pathPlay.textContent=value?"一時停止":diagramOptions?.
+progress<1?"描画を再開":"線を描き始める"}function updateGeometryControls(){const generation=diagrams[diagram].options?.generation;pathOptions.hidden=
+diagramOptions?.progress===void 0;pathGeneration.parentElement.hidden=pathGenerationValue.hidden=!generation;if(generation){setInputRange(pathGeneration,generation);
+pathGeneration.value=diagramOptions.generation;pathGenerationValue.textContent=diagramOptions.generation;pathPlayback.value=diagramOptions.playback}fordOptions.
+hidden=diagram!=="ford";penroseMode.parentElement.hidden=diagram!=="penrose";if(diagram==="penrose")penroseMode.value=diagramOptions.mode;treeOptions.hidden=diagram!==
+"pythagoras";if(diagram==="pythagoras"){setInputRange(treeAngle,diagrams.pythagoras.options.angle);treeAngle.value=diagramOptions.angle;treeAngleValue.textContent=
+`${diagramOptions.angle}°`}setPathPlaying(false)}fordOptions.onsubmit=event=>{event.preventDefault();let p2=fordNumerator.valueAsNumber;let q2=fordDenominator.
+valueAsNumber;if(!Number.isInteger(p2)||!Number.isInteger(q2)||q2<1||q2>fordFraction.maxDenominator||p2<0||p2>q2){fordNumerator.setCustomValidity("分子は0以上、分母以下の整\
+数にしてください。");fordNumerator.reportValidity();return}let a2=p2,b2=q2;while(b2)[a2,b2]=[b2,a2%b2];p2/=a2;q2/=a2;const{x:x2}=fordCircle(p2,q2);moveToLandmark(
+[`${p2}/${q2}`,x2,-.75,Math.max(1,Math.log2(q2**2/2))])};fordOptions.oninput=()=>fordNumerator.setCustomValidity("");function updateComplexControls(){const isNewton=diagram===
+"newton";degreeOptions.hidden=!isNewton&&diagram!=="multibrot";degreeOptions.querySelector("label").textContent=isNewton?"根の数":"次数";if(!degreeOptions.
+hidden){const key=isNewton?"degree":"power";setSelectChoices(degreeSelect,diagrams[diagram].options[key].choices);degreeSelect.value=diagramOptions[key]}buddhaOptions.
+hidden=diagram!=="buddha";if(!buddhaOptions.hidden)buddhaSamples.textContent=`${diagramOptions.samples} 試行`}degreeSelect.onchange=()=>{diagramOptions[diagram===
+"newton"?"degree":"power"]=Number(degreeSelect.value);invalidateRaster();requestDraw()};function setBuddhaPlaying(value){clearTimeout(buddhaTimer);buddhaTimer=value?
+setTimeout(()=>{diagramOptions.samples=Math.min(buddhaSamplesRange.max,diagramOptions.samples+4e3);buddhaSamples.textContent=`${diagramOptions.samples} 試行`;
+setBuddhaPlaying(diagramOptions.samples<buddhaSamplesRange.max)},220):0;buddhaPlay.textContent=value?"積算を停止":"積算を再生";requestDraw()}buddhaPlay.
+onclick=()=>{if(!buddhaTimer&&diagramOptions.samples===buddhaSamplesRange.max){diagramOptions.samples=buddhaSamplesRange.min;buddhaSamples.textContent=`${diagramOptions.
+samples} 試行`}setBuddhaPlaying(!buddhaTimer)};pathGeneration.oninput=()=>{diagramOptions.generation=pathGeneration.valueAsNumber;if(pathPlaying)diagramOptions.
+progress=0;pathGenerationValue.textContent=pathGeneration.value;requestDraw()};pathPlayback.onchange=()=>{diagramOptions.playback=Number(pathPlayback.value)};treeAngle.
+oninput=()=>{diagramOptions.angle=treeAngle.valueAsNumber;treeAngleValue.textContent=`${treeAngle.value}°`;requestDraw()};pathPlay.onclick=()=>{if(!pathPlaying&&
+diagramOptions.progress===1)diagramOptions.progress=0;setPathPlaying(!pathPlaying);requestDraw()};function setJuliaPicking(value){pickingJulia=value;getCanvas().
+classList.toggle("picking",value);juliaPick.setAttribute("aria-pressed",String(value));juliaHint.textContent=value?"画面上の点を押してください。Enterで画面の中心を選べます。":
+""}juliaPick.onclick=()=>{if(pickingJulia){setJuliaPicking(false);return}prepareJuliaPicking();setJuliaPicking(true);getCanvas().focus()};juliaPreset.onchange=()=>{
+diagramOptions={...juliaPresets2[Number(juliaPreset.value)].options};resetView();updateJuliaPreset()};juliaBack.onclick=async()=>{await returnToMandelbrot();juliaPick.
+focus()};function updateJuliaControls(canReturn){juliaSource.hidden=diagram!=="mandelbrot";juliaOptions.hidden=diagram!=="julia";juliaBack.hidden=!canReturn;if(diagram===
+"julia")updateJuliaPreset()}function updateJuliaPreset(){const index=juliaPresets2.findIndex(({options:{x:x2,y:y2,level}})=>x2===diagramOptions.x&&y2===diagramOptions.
+y&&level===diagramOptions.level);juliaPreset.querySelector('[value="custom"]').hidden=index!==-1;juliaPreset.value=index===-1?"custom":String(index)}function stopAnimations(){
+setBuddhaPlaying(false);setDlaPlaying(false);setPathPlaying(false)}return{select(name,options,canReturn){setJuliaPicking(false);stopAnimations();diagram=name;diagramOptions=
+options??initialExhibitOptions(name);updateJuliaControls(canReturn);updateGeometryControls();updateComplexControls();updatePointControls();updateSpongeControls()},
+setEnabled(enabled){for(const input of inputs)input.disabled=!enabled},get options(){return diagramOptions},get pickingJulia(){return pickingJulia},get pathPlaying(){
+return pathPlaying},get growingDla(){return Boolean(dlaTimer)},stopAnimations,async pickJulia(point){await openJulia(point);juliaPreset.focus()},cancelJuliaPicking(){
+setJuliaPicking(false);juliaPick.focus()},advancePath(now){if(pathPlaying){const generation=diagramOptions.generation;const continued=advanceCurvePlayback(diagramOptions,
+diagrams[diagram].options.generation,now-(pathTime??now));pathTime=now;if(diagramOptions.generation!==generation){pathGeneration.value=diagramOptions.generation;
+pathGenerationValue.textContent=diagramOptions.generation}if(!continued)setPathPlaying(false)}},resetSolidOrientation(){aimSponge(false)},aimSolidAtHighlight(index){
+if(diagram==="menger"){if(index===1&&diagramOptions.depth===0)diagramOptions.depth=1;aimSponge(index===1)}else{aimSponge(false);if(index===1)Object.assign(diagramOptions,
+{yaw:-.73,pitch:.12})}},rotateSolid(screenX,screenY){const{yaw,pitch}=diagrams[diagram].options;const turn=yaw.max-yaw.min;const nextYaw=diagramOptions.yaw+screenX*
+3.8;diagramOptions.yaw=((nextYaw-yaw.min)%turn+turn)%turn+yaw.min;diagramOptions.pitch=Math.min(pitch.max,Math.max(pitch.min,diagramOptions.pitch-screenY*3.8));
+previewMotion();requestDraw()}}}var smoothMotion=value=>value*value*(3-2*value);function log2Magnitude(value){const magnitude=value<0n?-value:value;if(magnitude===0n)return-Infinity;const extra=Math.
 max(0,magnitude.toString(2).length-53);return extra+Math.log2(Number(magnitude>>BigInt(extra)))}function planTour(from,target,shortSpan,coordinateUnit){const startZoom=Number(
 from.level)+from.phase;const targetLevel=BigInt(Math.floor(target.zoom));const work=(from.level>targetLevel?from.level:targetLevel)+32n;const toWork=(value,level)=>value<<
 work-level;const startX=toWork(from.x,from.level);const startY=toWork(from.y,from.level);const deltaX=toWork(target.x,0n)-startX;const deltaY=toWork(target.y,0n)-

@@ -1,5 +1,6 @@
 import { diagrams, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
+import { advanceCurvePlayback } from './curve-playback.js';
 
 export function setupExhibitControls(root, juliaHint, {
   getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,
@@ -24,6 +25,7 @@ export function setupExhibitControls(root, juliaHint, {
   const pathGeneration = root.querySelector('#path-generation');
   const pathGenerationValue = root.querySelector('#path-generation-value');
   const pathPlay = pathOptions.querySelector('button');
+  const pathPlayback = root.querySelector('#path-playback');
   const fordOptions = root.querySelector('#ford-options');
   const fordNumerator = root.querySelector('#ford-numerator');
   const fordDenominator = root.querySelector('#ford-denominator');
@@ -63,6 +65,7 @@ export function setupExhibitControls(root, juliaHint, {
     select.replaceChildren(...Object.entries(choices).map(([value, label]) => new Option(label, value)));
   }
 
+  setSelectChoices(pathPlayback, diagrams.dragon.options.playback.choices);
   setInputRange(dlaSeed, dlaLimits.seed);
   setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
   setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
@@ -200,6 +203,7 @@ export function setupExhibitControls(root, juliaHint, {
       setInputRange(pathGeneration, generation);
       pathGeneration.value = diagramOptions.generation;
       pathGenerationValue.textContent = diagramOptions.generation;
+      pathPlayback.value = diagramOptions.playback;
     }
     fordOptions.hidden = diagram !== 'ford';
     penroseMode.parentElement.hidden = diagram !== 'penrose';
@@ -271,8 +275,12 @@ export function setupExhibitControls(root, juliaHint, {
 
   pathGeneration.oninput = () => {
     diagramOptions.generation = pathGeneration.valueAsNumber;
+    if (pathPlaying) diagramOptions.progress = 0;
     pathGenerationValue.textContent = pathGeneration.value;
     requestDraw();
+  };
+  pathPlayback.onchange = () => {
+    diagramOptions.playback = Number(pathPlayback.value);
   };
   treeAngle.oninput = () => {
     diagramOptions.angle = treeAngle.valueAsNumber;
@@ -361,9 +369,14 @@ export function setupExhibitControls(root, juliaHint, {
     },
     advancePath(now) {
       if (pathPlaying) {
-        diagramOptions.progress = Math.min(1, diagramOptions.progress + (now - (pathTime ?? now)) / 4500);
+        const generation = diagramOptions.generation;
+        const continued = advanceCurvePlayback(diagramOptions, diagrams[diagram].options.generation, now - (pathTime ?? now));
         pathTime = now;
-        if (diagramOptions.progress === 1) setPathPlaying(false);
+        if (diagramOptions.generation !== generation) {
+          pathGeneration.value = diagramOptions.generation;
+          pathGenerationValue.textContent = diagramOptions.generation;
+        }
+        if (!continued) setPathPlaying(false);
       }
     },
     resetSolidOrientation() {
