@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diagrams } from '../classic-renderer.js';
+import { diagrams } from '../diagram-catalog.js';
 import { palettes } from '../palettes.js';
 import { decodeSharedView, encodeSharedView } from '../shared-view.js';
 
@@ -28,4 +28,31 @@ test('a Julia link preserves the original fixed-point parameter separately from 
   const hash = encodeSharedView('julia', 2, camera, options);
   assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram: 'julia', palette: 2, camera, options });
   assert.equal(decodeSharedView(hash.replace('cl=500', 'cl=999999'), diagrams, palettes.length), undefined);
+});
+
+test('older Newton and DLA links restore settings with the original missing-field defaults', () => {
+  const camera = { x: 12n, y: -20n, level: 2n, phase: 0.125 };
+  const base = '#view=1&diagram=';
+  const view = '&palette=2&x=12&y=-20&level=2&phase=0.125';
+  for (const [diagram, params, options, added] of [
+    ['newton', '', { degree: 3 }, '&degree=3'],
+    ['dla', '&seed=4294967295&particles=3000', { seed: 4294967295, particles: 3000, shape: 0 }, '&shape=0'],
+  ]) {
+    const hash = `${base}${diagram}${view}${params}`;
+    assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram, palette: 2, camera, options });
+    assert.equal(encodeSharedView(diagram, 2, camera, options), hash + added);
+  }
+});
+
+test('shared settings enforce required fields, discrete choices, ranges, and solid constraints', () => {
+  for (const [diagram, params] of [
+    ['dla', '&seed=1'],
+    ['dla', '&seed=1&particles=3001&shape=0'],
+    ['automaton', '&rule=100'],
+    ['hilbert', '&generation=2.5&progress=1'],
+    ['menger', '&yaw=0&pitch=0&depth=0&inside=1'],
+  ]) {
+    const hash = `#view=1&diagram=${diagram}&palette=0&x=0&y=0&level=0&phase=0${params}`;
+    assert.equal(decodeSharedView(hash, diagrams, palettes.length), undefined, hash);
+  }
 });

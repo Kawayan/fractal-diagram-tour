@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { diagrams as diagramCatalog } from '../classic-renderer.js';
+import { diagrams as diagramCatalog } from '../diagram-catalog.js';
 
 export const exhibitNames = Object.keys(diagramCatalog);
 
@@ -121,6 +121,13 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
       await click('[data-highlight]');
       await waitFor('!document.querySelector("[data-action=tour]").hidden');
+      await click('[data-action=tour]');
+      assert.equal(await evaluate('document.querySelector("[data-action=tour]").textContent'), '移動を再開');
+      const pausedView = await share();
+      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))');
+      assert.equal(await share(), pausedView, 'The camera changed while the tour was paused');
+      await click('[data-action=tour]');
+      assert.equal(await evaluate('document.querySelector("[data-action=tour]").textContent'), '一時停止');
       await displayStage();
       await drive('drag');
       assert(await evaluate('document.querySelector("[data-action=tour]").hidden'), 'Dragging did not interrupt the tour');
