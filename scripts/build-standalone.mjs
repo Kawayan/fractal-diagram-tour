@@ -24,7 +24,7 @@ const loader = `async function loadEmbeddedThree() {
 
 const modules = [
   'palettes.js', 'canvas-renderer.js', 'classic-view.js', 'diagram-catalog.js', 'point-exhibits.js', 'hofstadter.js', 'mandelbrot.js',
-  'geometric-exhibits.js', 'menger.js', 'classic-renderer.js', 'shared-view.js', 'recording.js', 'camera-motion.js', 'explorer.js',
+  'geometric-exhibits.js', 'menger.js', 'classic-renderer.js', 'shared-view.js', 'recording.js', 'camera-motion.js', 'exhibit-controls.js', 'explorer.js',
 ].map((path) => read(path)
   .replace(/^import .+;\n/gm, '')
   .replace(/^export /gm, '')

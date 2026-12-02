@@ -49,6 +49,7 @@
     button:disabled { opacity: 0.5; cursor: default; }
     .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 310px); gap: 18px; align-items: start; }
     .exploration-panel, .controls, .diagram-bar { display: grid; gap: 14px; }
+    #exhibit-controls { display: contents; }
     .panel-toggle { display: none; }
     .diagram-picker summary { cursor: pointer; border: 1px solid #40465e; background: #171b2a; border-radius: 10px; padding: 11px 12px; }
     .diagram-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; max-height: min(56svh, 480px); overflow-y: auto; }
@@ -142,66 +143,68 @@
             <button type="button" data-highlight disabled>色の波</button>
             <button type="button" data-action="tour" hidden disabled>一時停止</button>
           </div>
-          <div id="julia-source" class="group" hidden>
-            <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
-          </div>
-          <div id="julia-options" class="group" hidden>
-            <label for="julia-preset">ジュリア集合の形</label>
-            <select id="julia-preset" disabled>
-              <option value="custom" disabled>共有・選択した点</option>
-            </select>
-            <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
-          </div>
-          <div id="degree-options" class="group" hidden>
-            <label for="iteration-degree">次数</label>
-            <select id="iteration-degree" disabled></select>
-          </div>
-          <div id="buddha-options" class="group" hidden>
-            <output id="buddha-samples" aria-label="試行した軌道数"></output>
-            <button type="button" data-action="buddha-play" disabled>積算を再生</button>
-          </div>
-          <div id="path-options" class="group" hidden>
-            <label>描画世代 <input id="path-generation" type="range" step="1" disabled></label>
-            <output id="path-generation-value" aria-hidden="true"></output>
-            <button type="button" data-action="path-play" disabled>線を描き始める</button>
-          </div>
-          <form id="ford-options" class="group" hidden>
-            <label>分子 <input id="ford-numerator" type="number" step="1" required disabled></label>
-            <label>分母 <input id="ford-denominator" type="number" step="1" required disabled></label>
-            <button type="submit" disabled>分数の接点へ移動</button>
-          </form>
-          <div id="tree-options" class="group" hidden>
-            <label>枝の角度 <input id="tree-angle" type="range" step="1" disabled></label>
-            <output id="tree-angle-value" aria-hidden="true"></output>
-          </div>
-          <div id="dla-options" class="group" hidden>
-            <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
-            <label for="dla-shape">種の形</label>
-            <select id="dla-shape" disabled></select>
-            <output id="dla-particles" aria-label="付着した粒子数"></output>
-            <button type="button" data-action="dla-play" disabled>成長を再生</button>
-            <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
-          </div>
-          <div id="plant-options" class="group" hidden>
-            <label for="plant-preset">植物</label>
-            <select id="plant-preset" disabled></select>
-          </div>
-          <div id="automaton-options" class="group" hidden>
-            <label for="automaton-rule">更新ルール</label>
-            <select id="automaton-rule" disabled></select>
-          </div>
-          <div id="flame-options" class="group" hidden>
-            <label for="flame-preset">形</label>
-            <select id="flame-preset" disabled></select>
-          </div>
-          <div id="sponge-options" class="group" hidden>
-            <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" step="1" disabled></label>
-            <output id="sponge-depth-value" aria-hidden="true"></output>
-            <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
-          </div>
-          <div id="penrose-options" class="group" hidden>
-            <label for="penrose-mode">タイルの種類</label>
-            <select id="penrose-mode" disabled></select>
+          <div id="exhibit-controls">
+            <div id="julia-source" class="group" hidden>
+              <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
+            </div>
+            <div id="julia-options" class="group" hidden>
+              <label for="julia-preset">ジュリア集合の形</label>
+              <select id="julia-preset" disabled>
+                <option value="custom" disabled>共有・選択した点</option>
+              </select>
+              <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
+            </div>
+            <div id="degree-options" class="group" hidden>
+              <label for="iteration-degree">次数</label>
+              <select id="iteration-degree" disabled></select>
+            </div>
+            <div id="buddha-options" class="group" hidden>
+              <output id="buddha-samples" aria-label="試行した軌道数"></output>
+              <button type="button" data-action="buddha-play" disabled>積算を再生</button>
+            </div>
+            <div id="path-options" class="group" hidden>
+              <label>描画世代 <input id="path-generation" type="range" step="1" disabled></label>
+              <output id="path-generation-value" aria-hidden="true"></output>
+              <button type="button" data-action="path-play" disabled>線を描き始める</button>
+            </div>
+            <form id="ford-options" class="group" hidden>
+              <label>分子 <input id="ford-numerator" type="number" step="1" required disabled></label>
+              <label>分母 <input id="ford-denominator" type="number" step="1" required disabled></label>
+              <button type="submit" disabled>分数の接点へ移動</button>
+            </form>
+            <div id="tree-options" class="group" hidden>
+              <label>枝の角度 <input id="tree-angle" type="range" step="1" disabled></label>
+              <output id="tree-angle-value" aria-hidden="true"></output>
+            </div>
+            <div id="dla-options" class="group" hidden>
+              <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
+              <label for="dla-shape">種の形</label>
+              <select id="dla-shape" disabled></select>
+              <output id="dla-particles" aria-label="付着した粒子数"></output>
+              <button type="button" data-action="dla-play" disabled>成長を再生</button>
+              <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
+            </div>
+            <div id="plant-options" class="group" hidden>
+              <label for="plant-preset">植物</label>
+              <select id="plant-preset" disabled></select>
+            </div>
+            <div id="automaton-options" class="group" hidden>
+              <label for="automaton-rule">更新ルール</label>
+              <select id="automaton-rule" disabled></select>
+            </div>
+            <div id="flame-options" class="group" hidden>
+              <label for="flame-preset">形</label>
+              <select id="flame-preset" disabled></select>
+            </div>
+            <div id="sponge-options" class="group" hidden>
+              <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" step="1" disabled></label>
+              <output id="sponge-depth-value" aria-hidden="true"></output>
+              <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
+            </div>
+            <div id="penrose-options" class="group" hidden>
+              <label for="penrose-mode">タイルの種類</label>
+              <select id="penrose-mode" disabled></select>
+            </div>
           </div>
         </div>
         <div class="controls">

@@ -70,6 +70,19 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await afterPaint('mandelbrot', () => select('mandelbrot'));
     await afterPaint('mandelbrot', () => click('[data-highlight]'));
     const original = await share();
+    await click('[data-action=julia-pick]');
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    assert(await evaluate('document.activeElement === document.querySelector("[data-action=julia-pick][aria-pressed=false]")'),
+      'Escape did not cancel Julia picking and restore focus');
+    await afterPaint('julia', async () => {
+      await click('[data-action=julia-pick]');
+      await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    });
+    const centered = new URLSearchParams((await share()).slice(1));
+    const source = new URLSearchParams(original.slice(1));
+    assert.deepEqual(['cx', 'cy', 'cl'].map((key) => centered.get(key)), ['x', 'y', 'level'].map((key) => source.get(key)));
+    await afterPaint('mandelbrot', () => click('[data-action=julia-back]'));
+    assert.equal(await share(), original, 'Returning after keyboard picking changes the Mandelbrot camera');
     await afterPaint('julia', async () => {
       await click('[data-action=julia-pick]');
       await displayStage();

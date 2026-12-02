@@ -1,0 +1,391 @@
+import { diagrams, initialExhibitOptions } from './diagram-catalog.js';
+import { fordCircle } from './geometric-exhibits.js';
+
+export function setupExhibitControls(root, juliaHint, {
+  getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,
+  prepareJuliaPicking, openJulia, returnToMandelbrot,
+}) {
+  let diagram;
+  let diagramOptions;
+  let pickingJulia = false;
+  let pathPlaying = false;
+  let pathTime;
+  let dlaTimer = 0;
+  let buddhaTimer = 0;
+
+  const inputs = [...root.querySelectorAll('button[disabled], input[disabled], select[disabled]')];
+  const juliaPresets = diagrams.julia.presets;
+  const juliaSource = root.querySelector('#julia-source');
+  const juliaPick = juliaSource.querySelector('button');
+  const juliaOptions = root.querySelector('#julia-options');
+  const juliaPreset = root.querySelector('#julia-preset');
+  const juliaBack = juliaOptions.querySelector('button');
+  const pathOptions = root.querySelector('#path-options');
+  const pathGeneration = root.querySelector('#path-generation');
+  const pathGenerationValue = root.querySelector('#path-generation-value');
+  const pathPlay = pathOptions.querySelector('button');
+  const fordOptions = root.querySelector('#ford-options');
+  const fordNumerator = root.querySelector('#ford-numerator');
+  const fordDenominator = root.querySelector('#ford-denominator');
+  const degreeOptions = root.querySelector('#degree-options');
+  const degreeSelect = root.querySelector('#iteration-degree');
+  const buddhaOptions = root.querySelector('#buddha-options');
+  const buddhaPlay = buddhaOptions.querySelector('button');
+  const buddhaSamples = root.querySelector('#buddha-samples');
+  const treeOptions = root.querySelector('#tree-options');
+  const treeAngle = root.querySelector('#tree-angle');
+  const treeAngleValue = root.querySelector('#tree-angle-value');
+  const dlaOptions = root.querySelector('#dla-options');
+  const dlaSeed = root.querySelector('#dla-seed');
+  const dlaShape = root.querySelector('#dla-shape');
+  const dlaParticles = root.querySelector('#dla-particles');
+  const dlaPlay = dlaOptions.querySelector('[data-action="dla-play"]');
+  const flameOptions = root.querySelector('#flame-options');
+  const flamePreset = root.querySelector('#flame-preset');
+  const plantPreset = root.querySelector('#plant-preset');
+  const automatonRule = root.querySelector('#automaton-rule');
+  const penroseMode = root.querySelector('#penrose-mode');
+  const spongeOptions = root.querySelector('#sponge-options');
+  const spongeDepth = root.querySelector('#sponge-depth');
+  const spongeDepthValue = root.querySelector('#sponge-depth-value');
+  const spongeInside = spongeOptions.querySelector('button');
+
+  const dlaLimits = diagrams.dla.options;
+  const buddhaSamplesRange = diagrams.buddha.options.samples;
+  const fordFraction = diagrams.ford.fraction;
+
+  function setInputRange(input, { min, max }) {
+    input.min = min;
+    input.max = max;
+  }
+
+  function setSelectChoices(select, choices) {
+    select.replaceChildren(...Object.entries(choices).map(([value, label]) => new Option(label, value)));
+  }
+
+  setInputRange(dlaSeed, dlaLimits.seed);
+  setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
+  setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
+  fordNumerator.value = fordFraction.numerator;
+  fordDenominator.value = fordFraction.denominator;
+  setSelectChoices(dlaShape, dlaLimits.shape.choices);
+  setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
+  setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
+  setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
+  setSelectChoices(penroseMode, diagrams.penrose.options.mode.choices);
+  juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
+
+  function updateSpongeControls() {
+    const solid = diagrams[diagram].solid;
+    spongeOptions.hidden = !solid;
+    getCanvas().setAttribute('aria-label', solid
+      ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
+      : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
+    if (!solid) return;
+    setInputRange(spongeDepth, diagrams[diagram].options.depth);
+    spongeDepth.value = diagramOptions.depth;
+    root.querySelector('#solid-depth-label').textContent = diagram === 'bulb' ? '反復数の設定' : '細分化の段階';
+    spongeDepthValue.textContent = diagram === 'bulb' ? 5 + 2 * diagramOptions.depth : diagramOptions.depth;
+    spongeDepth.setAttribute('aria-valuetext', spongeDepthValue.textContent);
+    spongeInside.hidden = diagram !== 'menger';
+    spongeInside.setAttribute('aria-pressed', String(Boolean(diagramOptions.inside)));
+    spongeInside.textContent = diagramOptions.inside ? '立方体の外へ戻る' : '穴の中に入る';
+  }
+
+  function aimSponge(inside) {
+    const { yaw, pitch } = diagrams[diagram].options;
+    Object.assign(diagramOptions, { yaw: inside ? 0.4 : yaw.initial, pitch: inside ? -0.22 : pitch.initial });
+    diagramOptions.inside = Number(inside);
+    updateSpongeControls();
+  }
+
+  spongeDepth.oninput = () => {
+    diagramOptions.depth = spongeDepth.valueAsNumber;
+    updateSpongeControls();
+    if (diagramOptions.depth === 0 && diagramOptions.inside) aimSponge(false);
+    requestDraw();
+  };
+  penroseMode.onchange = () => {
+    diagramOptions.mode = Number(penroseMode.value);
+    requestDraw();
+  };
+  spongeInside.onclick = () => {
+    if (!diagramOptions.inside && !diagramOptions.depth) diagramOptions.depth = 1;
+    aimSponge(!diagramOptions.inside);
+    resetView();
+  };
+
+  function setDlaPlaying(value) {
+    clearTimeout(dlaTimer);
+    dlaTimer = value ? setTimeout(() => {
+      diagramOptions.particles = Math.min(dlaLimits.particles.max, diagramOptions.particles + 12);
+      updateDlaCount();
+      setDlaPlaying(diagramOptions.particles < dlaLimits.particles.max);
+    }, 100) : 0;
+    dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
+    requestDraw();
+  }
+
+  function updateDlaCount() {
+    dlaParticles.textContent = diagramOptions.shape ? `追加 ${diagramOptions.particles - 1} 粒子` : `${diagramOptions.particles} 粒子`;
+  }
+
+  function resetDla() {
+    setDlaPlaying(false);
+    diagramOptions.particles = dlaLimits.particles.min;
+    updateDlaCount();
+    invalidateRaster();
+    requestDraw();
+  }
+
+  dlaSeed.onchange = () => {
+    if (!dlaSeed.validity.valid || !Number.isInteger(dlaSeed.valueAsNumber)) {
+      dlaSeed.value = diagramOptions.seed;
+      return;
+    }
+    diagramOptions.seed = dlaSeed.valueAsNumber;
+    resetDla();
+  };
+  dlaShape.onchange = () => {
+    diagramOptions.shape = Number(dlaShape.value);
+    resetDla();
+  };
+  dlaPlay.onclick = () => {
+    if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
+    setDlaPlaying(!dlaTimer);
+  };
+  dlaOptions.querySelector('[data-action="dla-reset"]').onclick = resetDla;
+  flamePreset.onchange = () => {
+    diagramOptions.preset = Number(flamePreset.value);
+    invalidateRaster();
+    previewMotion();
+    requestDraw();
+  };
+  plantPreset.onchange = () => {
+    diagramOptions.preset = Number(plantPreset.value);
+    requestDraw();
+  };
+  automatonRule.onchange = () => {
+    diagramOptions.rule = Number(automatonRule.value);
+    invalidateRaster();
+    requestDraw();
+  };
+
+  function updatePointControls() {
+    dlaOptions.hidden = diagram !== 'dla';
+    flameOptions.hidden = diagram !== 'flame';
+    if (diagram === 'dla') {
+      dlaSeed.value = diagramOptions.seed;
+      dlaShape.value = diagramOptions.shape;
+      updateDlaCount();
+    }
+    if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
+    plantPreset.parentElement.hidden = diagram !== 'plant';
+    if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
+    automatonRule.parentElement.hidden = diagram !== 'automaton';
+    if (diagram === 'automaton') automatonRule.value = diagramOptions.rule;
+  }
+
+  function setPathPlaying(value) {
+    pathPlaying = value;
+    pathTime = undefined;
+    pathPlay.textContent = value ? '一時停止' : diagramOptions?.progress < 1 ? '描画を再開' : '線を描き始める';
+  }
+
+  function updateGeometryControls() {
+    const generation = diagrams[diagram].options?.generation;
+    pathOptions.hidden = diagramOptions?.progress === undefined;
+    pathGeneration.parentElement.hidden = pathGenerationValue.hidden = !generation;
+    if (generation) {
+      setInputRange(pathGeneration, generation);
+      pathGeneration.value = diagramOptions.generation;
+      pathGenerationValue.textContent = diagramOptions.generation;
+    }
+    fordOptions.hidden = diagram !== 'ford';
+    penroseMode.parentElement.hidden = diagram !== 'penrose';
+    if (diagram === 'penrose') penroseMode.value = diagramOptions.mode;
+    treeOptions.hidden = diagram !== 'pythagoras';
+    if (diagram === 'pythagoras') {
+      setInputRange(treeAngle, diagrams.pythagoras.options.angle);
+      treeAngle.value = diagramOptions.angle;
+      treeAngleValue.textContent = `${diagramOptions.angle}°`;
+    }
+    setPathPlaying(false);
+  }
+
+  fordOptions.onsubmit = (event) => {
+    event.preventDefault();
+    let p = fordNumerator.valueAsNumber;
+    let q = fordDenominator.valueAsNumber;
+    if (!Number.isInteger(p) || !Number.isInteger(q) || q < 1 || q > fordFraction.maxDenominator || p < 0 || p > q) {
+      fordNumerator.setCustomValidity('分子は0以上、分母以下の整数にしてください。');
+      fordNumerator.reportValidity();
+      return;
+    }
+    let a = p, b = q;
+    while (b) [a, b] = [b, a % b];
+    p /= a;
+    q /= a;
+    const { x } = fordCircle(p, q);
+    moveToLandmark([`${p}/${q}`, x, -0.75, Math.max(1, Math.log2(q ** 2 / 2))]);
+  };
+  fordOptions.oninput = () => fordNumerator.setCustomValidity('');
+
+  function updateComplexControls() {
+    const isNewton = diagram === 'newton';
+    degreeOptions.hidden = !isNewton && diagram !== 'multibrot';
+    degreeOptions.querySelector('label').textContent = isNewton ? '根の数' : '次数';
+    if (!degreeOptions.hidden) {
+      const key = isNewton ? 'degree' : 'power';
+      setSelectChoices(degreeSelect, diagrams[diagram].options[key].choices);
+      degreeSelect.value = diagramOptions[key];
+    }
+    buddhaOptions.hidden = diagram !== 'buddha';
+    if (!buddhaOptions.hidden) buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
+  }
+
+  degreeSelect.onchange = () => {
+    diagramOptions[diagram === 'newton' ? 'degree' : 'power'] = Number(degreeSelect.value);
+    invalidateRaster();
+    requestDraw();
+  };
+
+  function setBuddhaPlaying(value) {
+    clearTimeout(buddhaTimer);
+    buddhaTimer = value ? setTimeout(() => {
+      diagramOptions.samples = Math.min(buddhaSamplesRange.max, diagramOptions.samples + 4000);
+      buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
+      setBuddhaPlaying(diagramOptions.samples < buddhaSamplesRange.max);
+    }, 220) : 0;
+    buddhaPlay.textContent = value ? '積算を停止' : '積算を再生';
+    requestDraw();
+  }
+
+  buddhaPlay.onclick = () => {
+    if (!buddhaTimer && diagramOptions.samples === buddhaSamplesRange.max) {
+      diagramOptions.samples = buddhaSamplesRange.min;
+      buddhaSamples.textContent = `${diagramOptions.samples} 試行`;
+    }
+    setBuddhaPlaying(!buddhaTimer);
+  };
+
+  pathGeneration.oninput = () => {
+    diagramOptions.generation = pathGeneration.valueAsNumber;
+    pathGenerationValue.textContent = pathGeneration.value;
+    requestDraw();
+  };
+  treeAngle.oninput = () => {
+    diagramOptions.angle = treeAngle.valueAsNumber;
+    treeAngleValue.textContent = `${treeAngle.value}°`;
+    requestDraw();
+  };
+  pathPlay.onclick = () => {
+    if (!pathPlaying && diagramOptions.progress === 1) diagramOptions.progress = 0;
+    setPathPlaying(!pathPlaying);
+    requestDraw();
+  };
+
+  function setJuliaPicking(value) {
+    pickingJulia = value;
+    getCanvas().classList.toggle('picking', value);
+    juliaPick.setAttribute('aria-pressed', String(value));
+    juliaHint.textContent = value ? '画面上の点を押してください。Enterで画面の中心を選べます。' : '';
+  }
+
+  juliaPick.onclick = () => {
+    if (pickingJulia) {
+      setJuliaPicking(false);
+      return;
+    }
+    prepareJuliaPicking();
+    setJuliaPicking(true);
+    getCanvas().focus();
+  };
+  juliaPreset.onchange = () => {
+    diagramOptions = { ...juliaPresets[Number(juliaPreset.value)].options };
+    resetView();
+    updateJuliaPreset();
+  };
+  juliaBack.onclick = async () => {
+    await returnToMandelbrot();
+    juliaPick.focus();
+  };
+
+  function updateJuliaControls(canReturn) {
+    juliaSource.hidden = diagram !== 'mandelbrot';
+    juliaOptions.hidden = diagram !== 'julia';
+    juliaBack.hidden = !canReturn;
+    if (diagram === 'julia') updateJuliaPreset();
+  }
+
+  function updateJuliaPreset() {
+    const index = juliaPresets.findIndex(({ options: { x, y, level } }) =>
+      x === diagramOptions.x && y === diagramOptions.y && level === diagramOptions.level);
+    juliaPreset.querySelector('[value="custom"]').hidden = index !== -1;
+    juliaPreset.value = index === -1 ? 'custom' : String(index);
+  }
+
+  function stopAnimations() {
+    setBuddhaPlaying(false);
+    setDlaPlaying(false);
+    setPathPlaying(false);
+  }
+
+  return {
+    select(name, options, canReturn) {
+      setJuliaPicking(false);
+      stopAnimations();
+      diagram = name;
+      diagramOptions = options ?? initialExhibitOptions(name);
+      updateJuliaControls(canReturn);
+      updateGeometryControls();
+      updateComplexControls();
+      updatePointControls();
+      updateSpongeControls();
+    },
+    setEnabled(enabled) {
+      for (const input of inputs) input.disabled = !enabled;
+    },
+    get options() { return diagramOptions; },
+    get pickingJulia() { return pickingJulia; },
+    get pathPlaying() { return pathPlaying; },
+    get growingDla() { return Boolean(dlaTimer); },
+    stopAnimations,
+    async pickJulia(point) {
+      await openJulia(point);
+      juliaPreset.focus();
+    },
+    cancelJuliaPicking() {
+      setJuliaPicking(false);
+      juliaPick.focus();
+    },
+    advancePath(now) {
+      if (pathPlaying) {
+        diagramOptions.progress = Math.min(1, diagramOptions.progress + (now - (pathTime ?? now)) / 4500);
+        pathTime = now;
+        if (diagramOptions.progress === 1) setPathPlaying(false);
+      }
+    },
+    resetSolidOrientation() {
+      aimSponge(false);
+    },
+    aimSolidAtHighlight(index) {
+      if (diagram === 'menger') {
+        if (index === 1 && diagramOptions.depth === 0) diagramOptions.depth = 1;
+        aimSponge(index === 1);
+      } else {
+        aimSponge(false);
+        if (index === 1) Object.assign(diagramOptions, { yaw: -0.73, pitch: 0.12 });
+      }
+    },
+    rotateSolid(screenX, screenY) {
+      const { yaw, pitch } = diagrams[diagram].options;
+      const turn = yaw.max - yaw.min;
+      const nextYaw = diagramOptions.yaw + screenX * 3.8;
+      diagramOptions.yaw = ((nextYaw - yaw.min) % turn + turn) % turn + yaw.min;
+      diagramOptions.pitch = Math.min(pitch.max, Math.max(pitch.min, diagramOptions.pitch - screenY * 3.8));
+      previewMotion();
+      requestDraw();
+    },
+  };
+}
