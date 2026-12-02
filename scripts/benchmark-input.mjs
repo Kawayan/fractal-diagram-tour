@@ -13,6 +13,7 @@ import { exhibitNames, runExhibitSmoke, verifySolidFallback } from './verify-exh
 const { values: options } = parseArgs({
   options: {
     chrome: { type: 'string', default: 'C:/Program Files/Google/Chrome/Application/chrome.exe' },
+    'software-gl': { type: 'boolean', default: false },
     ref: { type: 'string' },
     diagram: { type: 'string', multiple: true },
     seconds: { type: 'string' },
@@ -291,7 +292,7 @@ function installInputRecorder(measureRecording, measurePreview) {
   };
 }
 
-function connect(socket, exceptions) {
+function connect(socket, exceptions, consoleErrors) {
   const pending = new Map();
   let nextId = 0;
   socket.addEventListener('close', () => {
@@ -304,7 +305,7 @@ function connect(socket, exceptions) {
       exceptions.push(reply.params.exceptionDetails.exception?.description ?? reply.params.exceptionDetails.text);
     }
     if (reply.method === 'Runtime.consoleAPICalled' && reply.params.type === 'error') {
-      exceptions.push(reply.params.args.map(({ description, value }) => description ?? value).join(' '));
+      consoleErrors.push(reply.params.args.map(({ description, value }) => description ?? value).join(' '));
     }
     if (!reply.id) return;
     const { resolve, reject } = pending.get(reply.id);
@@ -390,7 +391,8 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 let url = `http://127.0.0.1:${server.address().port}${pagesPath}`;
 const chrome = spawn(options.chrome, [
   '--headless=new', '--no-first-run', '--disable-extensions', '--remote-debugging-port=0',
-  `--user-data-dir=${profile}`, '--enable-unsafe-swiftshader', 'about:blank',
+  `--user-data-dir=${profile}`, '--enable-unsafe-swiftshader',
+  ...(options['software-gl'] ? ['--use-gl=angle', '--use-angle=swiftshader'] : []), 'about:blank',
 ], { stdio: 'ignore', windowsHide: true });
 let startupError;
 chrome.on('error', (error) => { startupError = error; });
@@ -418,7 +420,8 @@ try {
     socket.addEventListener('error', reject, { once: true });
   });
   const exceptions = [];
-  const cdp = connect(socket, exceptions);
+  const consoleErrors = [];
+  const cdp = connect(socket, exceptions, consoleErrors);
   await cdp('Page.enable');
   await cdp('Runtime.enable');
   if (options.standalone) {
@@ -438,8 +441,7 @@ try {
   }
 
   async function waitFor(expression) {
-    const deadline = Date.now() + 30_000;
-    while (Date.now() < deadline) {
+    for (let attempt = 0; attempt < 120; attempt++) {
       if (await evaluate(expression)) return;
       await sleep(75);
     }
@@ -448,7 +450,8 @@ try {
       message: document.querySelector('#message:not([hidden]) #message-text')?.textContent,
       frames: window.exhibitFrames,
     })`);
-    throw Error(`Page did not become ready (${expression}): ${JSON.stringify(state)}\n${exceptions.join('\n')}`);
+    const diagnostics = [...exceptions, ...consoleErrors].join('\n');
+    throw Error(`Page did not become ready (${expression}): ${JSON.stringify(state)}\n${diagnostics}`);
   }
 
   async function drive(kind) {
