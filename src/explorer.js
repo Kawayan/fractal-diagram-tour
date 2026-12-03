@@ -9,6 +9,8 @@ import { dlaComparing, dlaPanels } from './view/dla-layout.js';
 import { setupRecording } from './ui/recording.js';
 import { setupExhibitControls } from './ui/exhibit-controls.js';
 import { planTour, smoothMotion } from './view/camera-motion.js';
+import { kleinianScale, kleinianSliceChoice } from './diagrams/kleinian.js';
+import { insideMaskitSlice, maskitCenter } from './diagrams/maskit.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -420,6 +422,25 @@ async function start() {
     await selectDiagram('julia', { camera: initialClassicView('julia'), palette, options });
   }
 
+  // Opens the limit set of the Maskit group at the chosen μ, if μ lies inside the slice.
+  async function openLimitSet([screenX, screenY]) {
+    const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
+    const zoom = 2 ** Number(classicView.level);
+    const x = (fromViewFixed(classicView.x) + screenX * scale) / zoom;
+    const y = (fromViewFixed(classicView.y) + screenY * scale) / zoom + maskitCenter;
+    if (!insideMaskitSlice([x, y])) return false;
+    // The slice repeats with period 2 in Re μ, so keep Re μ within (−1, 1].
+    const re = x - 2 * Math.round(x / 2);
+    const { mx, my } = diagrams.kleinian.options;
+    const options = {
+      preset: kleinianSliceChoice,
+      mx: Math.max(mx.min, Math.min(mx.max, Math.round(re * kleinianScale))),
+      my: Math.max(my.min, Math.min(my.max, Math.round(y * kleinianScale))),
+    };
+    await selectDiagram('kleinian', { camera: initialClassicView('kleinian'), palette, options });
+    return true;
+  }
+
   const exhibitControls = setupExhibitControls(exhibitPanel, document.querySelector('#julia-pick-hint'), {
     getCanvas: () => canvas,
     requestDraw,
@@ -438,6 +459,7 @@ async function start() {
       clearPointers();
     },
     openJulia,
+    openLimitSet,
     returnToMandelbrot: () => selectDiagram('mandelbrot', mandelbrotReturn),
   });
 

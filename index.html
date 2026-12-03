@@ -116,7 +116,7 @@
   <main class="shell">
     <header>
       <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.8</span></div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.9</span></div>
         <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
       </div>
       <div class="zoom-readout">
@@ -171,6 +171,9 @@
           <div id="exhibit-controls">
             <div id="julia-source" class="group" hidden>
               <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
+            </div>
+            <div id="maskit-source" class="group" hidden>
+              <button type="button" data-action="maskit-pick" aria-pressed="false" disabled>点を選んで極限集合を開く</button>
             </div>
             <div id="julia-options" class="group" hidden>
               <label for="julia-preset">ジュリア集合の形</label>
@@ -258,6 +261,10 @@
             <div id="kleinian-options" class="group" hidden>
               <label for="kleinian-preset">群</label>
               <select id="kleinian-preset" disabled></select>
+            </div>
+            <div id="hyperbolic-options" class="group" hidden>
+              <label for="hyperbolic-tiling">タイルの形</label>
+              <select id="hyperbolic-tiling" disabled></select>
             </div>
             <div id="automaton-options" class="group" hidden>
               <label for="automaton-rule">更新ルール</label>

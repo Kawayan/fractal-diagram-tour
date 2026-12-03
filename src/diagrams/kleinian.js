@@ -5,6 +5,8 @@
 // whose infinite tails start after k, and the arc is replaced by a polyline through three
 // of its points once those points are closer than the drawing tolerance.
 
+import { maskitTraces } from './maskit.js';
+
 // Complex numbers are [re, im] pairs; a Möbius map is [a, b, c, d] for (az + b) / (cz + d).
 const add = ([a, b], [c, d]) => [a + c, b + d];
 const sub = ([a, b], [c, d]) => [a - c, b - d];
@@ -80,21 +82,34 @@ function arcAnchors(generators) {
   ]);
 }
 
+// The choice after the presets is a group picked on the Maskit slice; mx and my hold
+// Re μ and Im μ in millionths.
+export const kleinianSliceChoice = kleinianPresets.length;
+export const kleinianScale = 1e6;
+
 const limitCache = new Map();
 
-export function kleinianGroup(preset) {
-  if (!limitCache.has(preset)) {
-    const { ta, tb, sign } = kleinianPresets[preset];
+// group is a preset index, or exhibit options with preset, mx and my.
+export function kleinianGroup(group) {
+  const options = typeof group === 'number' ? { preset: group } : group;
+  const custom = options.preset === kleinianSliceChoice;
+  const key = custom ? `${options.mx},${options.my}` : options.preset;
+  if (!limitCache.has(key)) {
+    const { ta, tb, sign } = custom
+      ? maskitTraces([options.mx / kleinianScale, options.my / kleinianScale])
+      : kleinianPresets[options.preset];
     const generators = grandmaGenerators(ta, tb, sign);
-    limitCache.set(preset, { generators, anchors: arcAnchors(generators) });
+    // Keep only the latest picked group besides the presets.
+    if (custom) for (const cached of limitCache.keys()) if (typeof cached === 'string') limitCache.delete(cached);
+    limitCache.set(key, { generators, anchors: arcAnchors(generators) });
   }
-  return limitCache.get(preset);
+  return limitCache.get(key);
 }
 
 // Calls segment(points, depth, first) for each finished arc, where first is the word's first letter. tolerance is in world units;
 // skip(points) can prune arcs that cannot reach the view. Returns the number of arcs.
-export function traceLimitSet(preset, tolerance, segment, { maxDepth = 60, maxArcs = 400000, skip } = {}) {
-  const { generators, anchors } = kleinianGroup(preset);
+export function traceLimitSet(group, tolerance, segment, { maxDepth = 60, maxArcs = 400000, skip } = {}) {
+  const { generators, anchors } = kleinianGroup(group);
   let arcs = 0;
   const stack = [];
   // Roots in reverse so that the first letter is traced first.
@@ -117,9 +132,9 @@ export function traceLimitSet(preset, tolerance, segment, { maxDepth = 60, maxAr
   return arcs;
 }
 
-// Draws the limit set of the chosen preset. Arcs are refined to about one pixel, or a
+// Draws the limit set of the chosen group. Arcs are refined to about one pixel, or a
 // few pixels while the view moves, and arcs whose anchors lie far outside it are skipped.
-export function drawKleinian(context, project, factor, palette, visible, preview, preset) {
+export function drawKleinian(context, project, factor, palette, visible, preview, group) {
   const paths = [new Path2D(), new Path2D(), new Path2D()];
   const screen = (points) => points.map(([x, y]) => project(x, y));
   const skip = (points) => {
@@ -130,7 +145,7 @@ export function drawKleinian(context, project, factor, palette, visible, preview
     const margin = 2 * Math.max(right - left, bottom - top) + 4;
     return Number.isFinite(margin) && !visible(left - margin, top - margin, right + margin, bottom + margin);
   };
-  traceLimitSet(preset, (preview ? 2.4 : 0.9) / factor, (points, depth, first) => {
+  traceLimitSet(group, (preview ? 2.4 : 0.9) / factor, (points, depth, first) => {
     const [[x0, y0], [x1, y1], [x2, y2]] = screen(points);
     if (![x0, y0, x1, y1, x2, y2].every(Number.isFinite)) return;
     const path = paths[first % 3];

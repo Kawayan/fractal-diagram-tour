@@ -104,6 +104,29 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await change('#diagram-filter', 'all');
   }
 
+  if (diagrams.includes('maskit')) {
+    await afterPaint('maskit', () => select('maskit'));
+    const clickStage = async (fraction) => {
+      await displayStage();
+      const point = await evaluate(`(() => {
+        const { left, top, width, height } = document.querySelector('#view').getBoundingClientRect();
+        return { x: left + width * 0.5, y: top + height * ${fraction} };
+      })()`);
+      await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
+    };
+    // A point below the boundary keeps picking, and a point inside opens its limit set.
+    await click('[data-action=maskit-pick]');
+    await clickStage(0.9);
+    assert(await evaluate('document.querySelector("[data-action=maskit-pick]").ariaPressed === "true" && document.querySelector("#julia-pick-hint").textContent.includes("境界より上")'),
+      'Picking below the Maskit boundary should ask for another point');
+    await afterPaint('kleinian', () => clickStage(0.15));
+    const picked = new URLSearchParams((await share()).slice(1));
+    assert.equal(picked.get('diagram'), 'kleinian');
+    assert.equal(picked.get('preset'), '3');
+    assert(Number(picked.get('my')) > 2000000, `The picked μ should lie high in the slice: ${picked.get('my')}`);
+  }
+
   if (diagrams.includes('julia')) {
     await afterPaint('mandelbrot', () => select('mandelbrot'));
     await afterPaint('mandelbrot', () => click('[data-highlight]'));
@@ -257,6 +280,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     }
     if (diagram === 'pythagoras') await afterPaint(diagram, () => change('#tree-angle', '37'));
     if (diagram === 'flame') await afterPaint(diagram, () => change('#flame-preset', '1'));
+    if (diagram === 'hyperbolic') {
+      await afterPaint(diagram, () => change('#hyperbolic-tiling', '2'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('tiling'), '2');
+    }
     if (diagram === 'kleinian') {
       for (const preset of ['1', '2']) await afterPaint(diagram, () => change('#kleinian-preset', preset));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('preset'), '2');
