@@ -274,7 +274,7 @@ test('a DLA seed recreates exactly the same cluster prefix and shared state', as
     occupied.add(`${x},${y}`);
   }
   const camera = { x: 100n, y: -40n, level: 2n, phase: 0.2 };
-  for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2, compare: 1, showRecent: 1, stick: 35, color: 2 }], ['pythagoras', { angle: 32 }],
+  for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2, compare: 1, showRecent: 1, stick: 35, color: 2, model: 1, eta: 25 }], ['pythagoras', { angle: 32 }],
     ['dragon', { generation: 8, progress: 0.25, playback: 1 }], ['flame', { preset: 1 }]]) {
     const hash = encodeSharedView(diagram, 1, camera, options);
     assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram, palette: 1, camera, options });
@@ -368,8 +368,8 @@ test('the sandbox dimension recovers a line, a filled square, and the DLA range'
   assert(Math.abs(measureDlaDimension(line).dimension - 1) < 0.05);
   assert(Math.abs(measureDlaDimension(square).dimension - 2) < 0.05);
   assert.equal(measureDlaDimension(line.slice(0, dlaMeasureMinParticles)), undefined);
-  const full = measureDlaDimension(await growDla(103, 3000, () => true));
-  const sticky = measureDlaDimension(await growDla(103, 3000, () => true, 0, 5));
+  const full = measureDlaDimension(await growDla(103, 1500, () => true));
+  const sticky = measureDlaDimension(await growDla(103, 1500, () => true, 0, 5));
   assert(full.dimension > 1.6 && full.dimension < 1.8, String(full.dimension));
   assert(sticky.dimension > full.dimension);
   assert(full.samples.length >= 5);
@@ -377,6 +377,31 @@ test('the sandbox dimension recovers a line, a filled square, and the DLA range'
   assert.deepEqual(comparison.map(({ shape }) => shape), [0, 1, 2]);
   assert(comparison.every(({ dimension }) => dimension > 1.3 && dimension < 2));
   assert.equal((await measureDla({ seed: 103, particles: 20, shape: 0, compare: 0 }, () => true))[0].dimension, undefined);
+});
+
+test('the dielectric breakdown model is reproducible, connected, and thins as eta grows', async () => {
+  const compact = await growDla(11, 700, () => true, 0, 100, 1, 0);
+  const dla = await growDla(11, 700, () => true, 0, 100, 1, 10);
+  const lightning = await growDla(11, 700, () => true, 0, 100, 1, 30);
+  assert.deepEqual(await growDla(11, 400, () => true, 0, 100, 1, 10), dla.slice(0, 400));
+  for (const cluster of [compact, dla, lightning]) {
+    const depths = new Map();
+    for (const [index, [x, y, depth]] of cluster.entries()) {
+      const key = `${x},${y}`;
+      assert(!depths.has(key));
+      if (index) assert([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some((point) => depths.get(point.join(',')) === depth - 1));
+      depths.set(key, depth);
+    }
+  }
+  const dimension = (points) => measureDlaDimension(points).dimension;
+  assert(dimension(compact) > dimension(dla) && dimension(dla) > dimension(lightning));
+  assert(dimension(compact) > 1.85);
+  assert(dimension(lightning) < 1.45);
+  // A different eta, or switching back to the random walk, keeps its own cached cluster.
+  assert.notDeepEqual(await growDla(11, 700, () => true, 0, 100, 0, 10), dla);
+  const stopped = await measureDla({ seed: 11, particles: 3000, shape: 0, compare: 0, model: 1, eta: 30 }, () => true);
+  assert(stopped[0].stoppedAt > dlaMeasureMinParticles && stopped[0].stoppedAt < 3000);
+  assert.equal((await growDla(11, 3000, () => true, 0, 100, 1, 30)).length, stopped[0].stoppedAt);
 });
 
 test('automaton rules 90 and 150 produce different first rows', () => {

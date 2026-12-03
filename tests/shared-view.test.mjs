@@ -37,7 +37,7 @@ test('older Newton and DLA links restore settings with the original missing-fiel
   for (const [diagram, params, options, added] of [
     ['newton', '', { degree: 3 }, '&degree=3'],
     ['dla', '&seed=4294967295&particles=3000', { seed: 4294967295, particles: 3000, shape: 0, compare: 0, showRecent: 0,
-      stick: 100, color: 0 }, '&shape=0&compare=0&showRecent=0&stick=100&color=0'],
+      stick: 100, color: 0, model: 0, eta: 20 }, '&shape=0&compare=0&showRecent=0&stick=100&color=0&model=0&eta=20'],
   ]) {
     const hash = `${base}${diagram}${view}${params}`;
     assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram, palette: 2, camera, options });
@@ -53,6 +53,8 @@ test('shared settings enforce required fields, discrete choices, ranges, and sol
     ['dla', '&seed=1&particles=100&stick=4'],
     ['dla', '&seed=1&particles=100&stick=50.5'],
     ['dla', '&seed=1&particles=100&color=3'],
+    ['dla', '&seed=1&particles=100&model=2'],
+    ['dla', '&seed=1&particles=100&model=1&eta=31'],
     ['automaton', '&rule=100'],
     ['hilbert', '&generation=2.5&progress=1'],
     ['menger', '&yaw=0&pitch=0&depth=0&inside=1'],

@@ -66,6 +66,13 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaStick = root.querySelector('#dla-stick');
   const dlaStickValue = root.querySelector('#dla-stick-value');
   const dlaColor = root.querySelector('#dla-color');
+  const dlaModel = root.querySelector('#dla-model');
+  const dlaStickControl = root.querySelector('#dla-stick-control');
+  const dlaEtaControl = root.querySelector('#dla-eta-control');
+  const dlaEta = root.querySelector('#dla-eta');
+  const dlaEtaValue = root.querySelector('#dla-eta-value');
+  const dlaModelHint = root.querySelector('#dla-model-hint');
+  const dlaStopped = root.querySelector('#dla-stopped');
   const dlaDimension = root.querySelector('#dla-dimension');
   const dlaDimensionPlot = root.querySelector('#dla-dimension-plot');
   const dlaDimensionSummary = root.querySelector('#dla-dimension-summary');
@@ -96,12 +103,14 @@ export function setupExhibitControls(root, juliaHint, {
   setInputRange(dlaSeed, dlaLimits.seed);
   setInputRange(dlaTimeline, dlaLimits.particles);
   setInputRange(dlaStick, dlaLimits.stick);
+  setInputRange(dlaEta, dlaLimits.eta);
   setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
   setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
   fordNumerator.value = fordFraction.numerator;
   fordDenominator.value = fordFraction.denominator;
   setSelectChoices(dlaShape, dlaLimits.shape.choices);
   setSelectChoices(dlaColor, dlaLimits.color.choices);
+  setSelectChoices(dlaModel, dlaLimits.model.choices);
   setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
   setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
@@ -152,6 +161,13 @@ export function setupExhibitControls(root, juliaHint, {
 
   function showDlaMeasure(measures) {
     const shapeLabels = dlaLimits.shape.choices;
+    const stopped = measures.filter(({ stoppedAt }) => stoppedAt !== undefined);
+    dlaStopped.hidden = !stopped.length;
+    dlaStopped.textContent = stopped.length
+      ? `枝が計算範囲の端に届いたため、${stopped.map(({ shape, stoppedAt }) =>
+        `${measures.length > 1 ? `${shapeLabels[shape]}は` : ''}${stoppedAt}粒子`).join('、')}で成長を止めました。`
+      : '';
+    if (dlaTimer && stopped.length === measures.length) setDlaPlaying(false);
     const measured = measures.filter(({ dimension }) => dimension !== undefined);
     const waitingText = `付着した粒子が${dlaMeasureMinParticles}個以上になると計測します`;
     const single = measures.length === 1;
@@ -279,6 +295,30 @@ export function setupExhibitControls(root, juliaHint, {
     invalidateRaster();
     requestDraw();
   };
+  function updateDlaModel() {
+    const dbm = diagramOptions.model === 1;
+    dlaModel.value = diagramOptions.model;
+    dlaStickControl.hidden = dbm;
+    dlaEtaControl.hidden = dlaModelHint.hidden = !dbm;
+    dlaEta.value = diagramOptions.eta;
+    dlaEtaValue.textContent = (diagramOptions.eta / 10).toFixed(1);
+    dlaEta.setAttribute('aria-valuetext', `η ${dlaEtaValue.textContent}`);
+  }
+  // Switching the model or eta regrows the same seed up to the current particle count.
+  dlaModel.onchange = () => {
+    diagramOptions.model = Number(dlaModel.value);
+    updateDlaModel();
+    clearDlaHighlight();
+    invalidateRaster();
+    requestDraw();
+  };
+  dlaEta.oninput = () => {
+    diagramOptions.eta = dlaEta.valueAsNumber;
+    updateDlaModel();
+    clearDlaHighlight();
+    invalidateRaster();
+    requestDraw();
+  };
   dlaColor.onchange = () => {
     diagramOptions.color = Number(dlaColor.value);
     invalidateRaster();
@@ -335,7 +375,9 @@ export function setupExhibitControls(root, juliaHint, {
       dlaCompare.checked = Boolean(diagramOptions.compare);
       dlaRecent.checked = Boolean(diagramOptions.showRecent);
       dlaColor.value = diagramOptions.color;
+      dlaStopped.hidden = true;
       updateDlaStick();
+      updateDlaModel();
       dlaShape.hidden = dlaShape.labels[0].hidden = dlaCompare.checked;
       updateDlaCount();
     }

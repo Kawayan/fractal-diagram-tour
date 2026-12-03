@@ -1,3 +1,4 @@
+import { createDbmState, stepDbm } from './dbm.js';
 import { measureDlaDimension } from './dla-dimension.js';
 
 export function exhibitRandom(seed) {
@@ -126,7 +127,7 @@ export function createDensityOrbit(name, preset) {
 
 let cachedDlaSeed;
 const cachedDlaStates = new Map();
-const dlaStateLimit = 8;
+const dlaStateLimit = 6;
 
 export function dlaSeedPoints(shape) {
   if (shape === 0) return [[0, 0, 0]];
@@ -140,25 +141,44 @@ export function dlaSeedPoints(shape) {
 }
 
 // Each point is [x, y, depth], where depth counts attachments back to the seed.
-export async function growDla(seed, count, isCurrent, shape = 0, stick = 100) {
+// model 0 is the random-walk DLA; model 1 is the dielectric breakdown model with
+// exponent eta / 10. The DBM can stop early when a branch reaches its lattice edge,
+// so the returned cluster may hold fewer points than requested.
+export async function growDla(seed, count, isCurrent, shape = 0, stick = 100, model = 0, eta = 20) {
   if (cachedDlaSeed !== seed) {
     cachedDlaSeed = seed;
     cachedDlaStates.clear();
   }
-  const key = `${shape}:${stick}`;
+  const key = model ? `${shape}:dbm:${eta}` : `${shape}:${stick}`;
   if (!cachedDlaStates.has(key)) {
     if (cachedDlaStates.size >= dlaStateLimit) cachedDlaStates.delete(cachedDlaStates.keys().next().value);
     const row = 16384;
     const points = dlaSeedPoints(shape);
-    cachedDlaStates.set(key, { row, points, initialCount: points.length,
-      occupied: new Map(points.map(([x, y], index) => [x + y * row, index])),
-      random: exhibitRandom(seed), reach: shape ? 8.4 : 1 });
+    const random = exhibitRandom(seed);
+    if (model) {
+      const dbm = createDbmState(points, random, eta / 10);
+      cachedDlaStates.set(key, { dbm, points: dbm.points, initialCount: points.length });
+    } else {
+      cachedDlaStates.set(key, { row, points, initialCount: points.length,
+        occupied: new Map(points.map(([x, y], index) => [x + y * row, index])),
+        random, reach: shape ? 8.4 : 1 });
+    }
   }
   const state = cachedDlaStates.get(key);
-  const { occupied, random, points, row } = state;
-  const probability = stick / 100;
   const total = count + state.initialCount - 1;
   let slice = performance.now();
+  if (state.dbm) {
+    while (state.points.length < total && stepDbm(state.dbm)) {
+      if (performance.now() - slice > 8) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!isCurrent()) return;
+        slice = performance.now();
+      }
+    }
+    return state.points.slice(0, total);
+  }
+  const { occupied, random, points, row } = state;
+  const probability = stick / 100;
   while (points.length < total) {
     const launch = state.reach + 6;
     const kill = (launch * 2 + 8) ** 2;
@@ -191,14 +211,20 @@ export async function growDla(seed, count, isCurrent, shape = 0, stick = 100) {
   return points.slice(0, total);
 }
 
+function dlaGrowthArguments(options, shape) {
+  return [shape, options.stick ?? 100, options.model ?? 0, options.eta ?? 20];
+}
+
 // Measures each displayed cluster after rendering; the grown clusters are already cached.
 export async function measureDla(options, isCurrent) {
   const shapes = options.compare ? [0, 1, 2] : [options.shape];
   const measures = [];
   for (const shape of shapes) {
-    const points = await growDla(options.seed, options.particles, isCurrent, shape, options.stick ?? 100);
+    const points = await growDla(options.seed, options.particles, isCurrent, ...dlaGrowthArguments(options, shape));
     if (!points) return;
-    measures.push({ shape, ...measureDlaDimension(points) });
+    // Report the particle count when the cluster stopped short of the request.
+    const grown = points.length - dlaSeedPoints(shape).length + 1;
+    measures.push({ shape, ...measureDlaDimension(points), stoppedAt: grown < options.particles ? grown : undefined });
   }
   return measures;
 }
@@ -218,7 +244,7 @@ function dlaColorValue(mode, points) {
 export async function renderDla(options, panels, width, height, colors, isCurrent) {
   const pixels = new Uint32Array(width * height).fill(colors.at(-1));
   for (const panel of panels) {
-    const points = await growDla(options.seed, options.particles, isCurrent, panel.shape, options.stick ?? 100);
+    const points = await growDla(options.seed, options.particles, isCurrent, ...dlaGrowthArguments(options, panel.shape));
     if (!points || !isCurrent()) return;
     const { left, top, step } = panel.viewport;
     const size = 1 / 74;
