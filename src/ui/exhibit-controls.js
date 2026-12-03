@@ -3,7 +3,6 @@ import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { dlaComparing } from '../view/dla-layout.js';
 import { advanceCurvePlayback } from './curve-playback.js';
-import { drawDimensionPlot } from './dla-dimension-plot.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
@@ -71,8 +70,7 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaCcaHint = root.querySelector('#dla-cca-hint');
   const dlaCcaStatus = root.querySelector('#dla-cca-status');
   const dlaDimension = root.querySelector('#dla-dimension');
-  const dlaDimensionPlot = root.querySelector('#dla-dimension-plot');
-  const dlaDimensionSummary = root.querySelector('#dla-dimension-summary');
+  const dlaDimensionNote = root.querySelector('#dla-dimension-note');
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
@@ -176,11 +174,10 @@ export function setupExhibitControls(root, juliaHint, {
       span.textContent = single ? value : `${shapeLabels[shape]} ${value}`;
       return span;
     }));
-    dlaDimensionSummary.textContent = measured.length
-      ? `log r と log N の両対数グラフ。${measured.map(({ shape, dimension }) =>
-        `${single ? '' : shapeLabels[shape]}傾き ${dimension.toFixed(2)}`).join('、')}`
+    // The dimension is shown as a number only; see the design policy in README.md.
+    dlaDimensionNote.textContent = measured.length
+      ? '正方形の窓の幅 r と、その中の粒子数 N の関係 N ∝ r^D から次元 D を求めます。平面のDLAでは約1.71です。'
       : waitingText;
-    drawDimensionPlot(dlaDimensionPlot, measured, dlaSeriesColors, waitingText);
   }
 
   function setDlaPlaying(value) {

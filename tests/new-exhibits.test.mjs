@@ -373,7 +373,6 @@ test('the sandbox dimension recovers a line, a filled square, and the DLA range'
   const sticky = measureDlaDimension(await growDla({ seed: 103, particles: 1500, stick: 5 }, () => true));
   assert(full.dimension > 1.6 && full.dimension < 1.8, String(full.dimension));
   assert(sticky.dimension > full.dimension);
-  assert(full.samples.length >= 5);
   const comparison = await measureDla({ seed: 103, particles: 600, shape: 0, compare: 1, stick: 100 }, () => true);
   assert.deepEqual(comparison.map(({ shape }) => shape), [0, 1, 2]);
   assert(comparison.every(({ dimension }) => dimension > 1.3 && dimension < 2));

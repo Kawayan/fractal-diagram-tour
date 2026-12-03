@@ -61,5 +61,5 @@ export function measureDlaDimension(points) {
   }
   const dimension = covariance / variance;
   if (!Number.isFinite(dimension)) return;
-  return { dimension, intercept: meanY - dimension * meanX, samples };
+  return { dimension };
 }
