@@ -35,7 +35,8 @@ export function projectTribonacci(length) {
   return { word, coordinates };
 }
 
-const previewPoints = 32000;
+const thumbnailPoints = 32000;
+const previewPoints = 128000;
 const detailPoints = 480000;
 let coarseCloud;
 let detailCloud;
@@ -55,28 +56,27 @@ function regionColors(palette) {
   return colors;
 }
 
-export async function renderRauzy({ left, top, step }, width, height, preview, palette, isCurrent) {
-  if (preview && !detailCloud) coarseCloud ??= projectTribonacci(previewPoints);
+export async function renderRauzy({ left, top, step }, width, height, preview, palette, isCurrent, thumbnail = false) {
+  const count = thumbnail ? thumbnailPoints : preview ? previewPoints : detailPoints;
+  if (preview && !detailCloud && (coarseCloud?.word.length ?? 0) < count) coarseCloud = projectTribonacci(count);
   if (!preview) detailCloud ??= projectTribonacci(detailPoints);
   const { word, coordinates } = detailCloud ?? coarseCloud;
-  const coverage = new Uint8Array(width * height);
-  const count = preview ? previewPoints : detailPoints;
-  // Widen the detailed footprint as the projected spacing between points grows.
-  const padding = preview ? 0 : Math.min(3, Math.ceil(0.0015 / step));
+  // Use wider footprints while moving to cover the spacing in the smaller point cloud.
+  const padding = thumbnail ? 0 : Math.min(24, Math.ceil((preview ? 0.005 : 0.0027) / step));
   const reach = Math.max(1, padding);
-  const centering = preview ? 0 : 0.5;
+  const centering = thumbnail ? 0 : 0.5;
+  const stride = Math.ceil(width / 4) * 4;
+  const horizontal = new Uint8Array(stride * (height + reach + padding));
   let sliceStart = performance.now();
   for (let index = 0; index < count; index++) {
     const column = Math.floor((coordinates[2 * index] - left) / step + centering);
     const row = Math.floor((top - coordinates[2 * index + 1]) / step + centering);
     if (column >= -reach && column < width + padding && row >= -reach && row < height + padding) {
       const region = 1 << word[index];
-      const firstX = Math.max(0, column - padding), lastX = Math.min(width - 1, column + reach);
-      const firstY = Math.max(0, row - padding), lastY = Math.min(height - 1, row + reach);
-      for (let y = firstY; y <= lastY; y++) {
-        const offset = y * width;
-        for (let x = firstX; x <= lastX; x++) coverage[offset + x] |= region;
-      }
+      const offset = (row + reach) * stride;
+      const first = offset + Math.max(0, column - padding);
+      const last = offset + Math.min(width - 1, column + reach);
+      for (let pixel = first; pixel <= last; pixel++) horizontal[pixel] |= region;
     }
     if ((index & 8191) === 0 && performance.now() - sliceStart >= 8) {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -85,7 +85,27 @@ export async function renderRauzy({ left, top, step }, width, height, preview, p
     }
   }
   const colors = regionColors(palette);
-  const pixels = new Uint32Array(coverage.length);
-  for (let i = 0; i < coverage.length; i++) pixels[i] = colors[coverage[i]];
+  const pixels = new Uint32Array(width * height);
+  // A square footprint is a horizontal span followed by a vertical span.
+  // Each word joins four independent region masks at once.
+  const words = new Uint32Array(horizontal.buffer);
+  const rowMasks = new Uint8Array(stride);
+  const rowWords = new Uint32Array(rowMasks.buffer);
+  const wordStride = rowWords.length;
+  for (let y = 0; y < height; y++) {
+    const start = y * wordStride;
+    rowWords.set(words.subarray(start, start + wordStride));
+    for (let dy = 1; dy <= reach + padding; dy++) {
+      const source = start + dy * wordStride;
+      for (let x = 0; x < wordStride; x++) rowWords[x] |= words[source + x];
+    }
+    const offset = y * width;
+    for (let x = 0; x < width; x++) pixels[offset + x] = colors[rowMasks[x]];
+    if ((y & 31) === 0 && performance.now() - sliceStart >= 8) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (!isCurrent()) return;
+      sliceStart = performance.now();
+    }
+  }
   return pixels.buffer;
 }

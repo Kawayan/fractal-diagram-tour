@@ -335,8 +335,8 @@ async function renderMandelbrotWasm(kernel, { view, scale, palette, width, heigh
   }
 }
 
-export async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview }, isCurrent, kernel, onKernelError) {
-  if (name === 'rauzy') return renderRauzy(shallowViewport(view, scale, width, height), width, height, preview, palette, isCurrent);
+export async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview, thumbnail }, isCurrent, kernel, onKernelError) {
+  if (name === 'rauzy') return renderRauzy(shallowViewport(view, scale, width, height), width, height, preview, palette, isCurrent, thumbnail);
   const quadratic = name === 'mandelbrot' || name === 'julia';
   const deep = quadratic && view.level >= deepMandelbrotLevel;
   const level = Number(view.level);
