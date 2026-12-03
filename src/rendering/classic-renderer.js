@@ -1,6 +1,7 @@
 import { mandelbrotPixelBudget } from './raster/mandelbrot.js';
 import { createMandelbrotRenderer } from './raster/raster-renderer.js';
 import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
+import { dlaPanels } from '../view/dla-layout.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
 import { createSolidRenderer } from '../diagrams/menger.js';
@@ -87,6 +88,8 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
   let mandelbrot;
   let buffer;
   let bufferContext;
+  let dlaComparisonSurface;
+  let dlaComparisonContext;
   const solids = new Map();
 
   function drawButterflyAxes() {
@@ -98,11 +101,50 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     context.fillText('磁束 →', fontSize, height - fontSize);
   }
 
+  function drawDlaLabels(context, width, height) {
+    const fontSize = Math.round(Math.max(12, Math.min(width, height) / 26));
+    const labels = diagrams.dla.options.shape.choices;
+    context.save();
+    context.font = `600 ${fontSize}px system-ui, sans-serif`;
+    context.textAlign = 'center';
+    context.textBaseline = 'top';
+    for (const panel of dlaPanels(width, height)) {
+      const center = panel.x + panel.width / 2;
+      const label = labels[panel.shape];
+      const labelWidth = context.measureText(label).width + fontSize;
+      context.fillStyle = '#151827';
+      context.fillRect(center - labelWidth / 2, panel.y + fontSize * 0.5, labelWidth, fontSize * 1.6);
+      context.fillStyle = '#f0f2fc';
+      context.fillText(label, center, panel.y + fontSize * 0.75);
+      context.fillStyle = '#626b8b';
+      if (panel.x && panel.shape) context.fillRect(panel.x, 0, 1, height);
+      if (panel.y && panel.shape) context.fillRect(0, panel.y, width, 1);
+    }
+    context.restore();
+  }
+
   function present(job, image) {
     if (job.width === canvas.width && job.height === canvas.height) {
-      context.putImageData(image, 0, 0);
+      let source = canvas;
+      if (job.name === 'dla' && job.options.compare) {
+        if (!dlaComparisonSurface) {
+          dlaComparisonSurface = document.createElement('canvas');
+          dlaComparisonContext = dlaComparisonSurface.getContext('2d', { alpha: false, willReadFrequently: true });
+          if (!dlaComparisonContext) throw new Error('Canvas 2D unavailable');
+        }
+        const { width, height } = canvas;
+        if (dlaComparisonSurface.width !== width) dlaComparisonSurface.width = width;
+        if (dlaComparisonSurface.height !== height) dlaComparisonSurface.height = height;
+        // Share the composed pixels with the recorder before the display upload.
+        dlaComparisonContext.putImageData(image, 0, 0);
+        drawDlaLabels(dlaComparisonContext, width, height);
+        source = dlaComparisonSurface;
+        context.drawImage(source, 0, 0);
+      } else {
+        context.putImageData(image, 0, 0);
+      }
       if (job.name === 'butterfly') drawButterflyAxes();
-      onMandelbrotFrame?.();
+      onMandelbrotFrame?.(source);
       return;
     }
     if (buffer.width !== job.width || buffer.height !== job.height) {
@@ -153,7 +195,8 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const pixelBudget = name === 'rauzy' ? (preview ? 18000 : 180000)
+        const pixelBudget = name === 'dla' ? canvas.width * canvas.height
+          : name === 'rauzy' ? (preview ? 18000 : 180000)
           : name === 'lyapunov' ? (preview ? 18000 : 240000)
           : name === 'mandelbrot' ? mandelbrotPixelBudget(view.level, preview, dragging)
           : Math.min(mandelbrotPixelBudget(view.level, preview, dragging), preview ? 28000 : 280000);

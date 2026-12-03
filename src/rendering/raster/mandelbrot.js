@@ -1,5 +1,6 @@
 import { viewUnit } from '../../view/classic-view.js';
-import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../diagrams/point-exhibits.js';
+import { renderAutomaton, renderBuddhabrot, renderDla, renderPointExhibit } from '../../diagrams/point-exhibits.js';
+import { dlaPanels } from '../../view/dla-layout.js';
 import { renderButterfly } from '../../diagrams/hofstadter.js';
 import { renderLyapunov } from '../../diagrams/lyapunov.js';
 import { renderRauzy } from '../../diagrams/rauzy.js';
@@ -342,7 +343,16 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
   const newtonDegree = options?.degree ?? 3;
   const colors = makeMandelbrotColors(palette);
-  if (['fern', 'dla', 'flame', 'dejong', 'clifford'].includes(name)) {
+  if (name === 'dla') {
+    const compare = options.compare && Math.max(width, height) >= 3;
+    const panels = compare ? dlaPanels(width, height) : [{ shape: options.shape, x: 0, y: 0, width, height }];
+    for (const panel of panels) {
+      const panelScale = compare ? scale * panel.height / Math.min(panel.width, panel.height) : scale;
+      panel.viewport = shallowViewport(view, panelScale, panel.width, panel.height);
+    }
+    return renderDla(options, panels, width, height, colors, isCurrent);
+  }
+  if (['fern', 'flame', 'dejong', 'clifford'].includes(name)) {
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);

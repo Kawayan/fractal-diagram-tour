@@ -35,6 +35,7 @@ const root = new URL('../', import.meta.url);
 const pagesPath = '/fractal-diagram-tour/';
 const names = ['bloom', 'rosette', 'labyrinth', 'ripples', 'koch', 'triangle', 'carpet', 'mandelbrot'];
 const diagrams = options.diagram ?? (options.exhibits ? exhibitNames : names);
+const profileDla = Boolean(options.exhibits && diagrams.includes('dla'));
 assert(diagrams.every((name) => [...names, ...exhibitNames].includes(name)), 'Unknown diagram');
 const duration = Number(options.seconds ?? (options.settle ? '0.5' : options.preview || options.exhibits ? '1' : '5')) * 1000;
 assert(Number.isFinite(duration) && duration > 0, 'Expected a positive number of seconds per gesture');
@@ -55,13 +56,13 @@ assert(!options.playback || (options.preview && options.record), 'Use --playback
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
-  'classic-renderer.js': [['onMandelbrotFrame?.();', 'globalThis.benchImage?.(job);']],
+  'classic-renderer.js': [['onMandelbrotFrame?.', 'globalThis.benchImage?.(job);']],
 };
 if (options.exhibits) {
   hooks['explorer.js'].push(['    const zoomLevel = isPattern()', '    if (!isRaster()) globalThis.exhibitPaint?.(diagram, false);']);
-  hooks['classic-renderer.js'].push(['onMandelbrotFrame?.();', 'globalThis.exhibitPaint?.(job.name, job.preview);']);
+  hooks['classic-renderer.js'].push(['onMandelbrotFrame?.', 'globalThis.exhibitPaint?.(job.name, job.preview, job);']);
 }
-if (options.settle || options.preview) {
+if (options.settle || options.preview || profileDla) {
   hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
     '    previewTimer = setTimeout(() => {\n      globalThis.benchIdle?.();', true]);
   const moduleWorker = !options.ref || Boolean(execFileSync('git', [
@@ -141,7 +142,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
+function installInputRecorder(measureRecording, measurePreview, wheelDelta, profileDla) {
   const pending = [];
   let lastInput = 0;
   let measuring = false;
@@ -162,12 +163,15 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
   let previewGaps;
   let finalViewMatches;
   let staleFullFrames;
+  let dlaZoom;
+  let zoomMeasuring;
   if (measureRecording) {
     const outputs = new WeakSet();
     const staging = new WeakSet();
     const captureStream = HTMLCanvasElement.prototype.captureStream;
     HTMLCanvasElement.prototype.captureStream = function (...args) {
       outputs.add(this);
+      window.benchRecordingSize = { width: this.width, height: this.height };
       return captureStream.apply(this, args);
     };
     const drawImage = CanvasRenderingContext2D.prototype.drawImage;
@@ -182,6 +186,10 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
         const before = performance.now();
         const result = drawImage.call(this, source, ...args);
         if (measurePreview) copyTimes.push(performance.now() - before);
+        if (zoomMeasuring) {
+          dlaZoom.copy.push(performance.now() - before);
+          dlaZoom.capture.push(before);
+        }
         return result;
       }
       return drawImage.call(this, source, ...args);
@@ -191,7 +199,13 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
   window.benchDraw = () => {
     if (!measuring) return;
     const now = performance.now();
-    for (const { kind, time } of pending.splice(0)) samples[kind].push(now - time);
+    for (const { kind, time, dispatched } of pending.splice(0)) {
+      samples[kind].push(now - time);
+      if (profileDla && kind === 'zoom') {
+        dlaZoom.input.push(dispatched - time);
+        dlaZoom.drawWait.push(now - dispatched);
+      }
+    }
   };
   window.benchIdle = () => { idle = performance.now(); };
   window.benchSubmit = (job) => {
@@ -204,6 +218,19 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
   };
   window.benchImage = (job) => {
     const times = timing.get(job);
+    if (zoomMeasuring && job.name === 'dla') {
+      const surface = document.querySelector('#classic-view');
+      dlaZoom.nativeResolution &&= job.width === surface.width && job.height === surface.height;
+      if (times?.ready) {
+        dlaZoom.compute.push(times.compute);
+        dlaZoom.handoff.push(times.ready - times.dispatched - times.compute);
+        dlaZoom.paint.push(performance.now() - times.ready);
+      }
+      if (times?.input && times.input !== drawnInput) {
+        dlaZoom.frame.push(performance.now() - times.input.time);
+        drawnInput = times.input;
+      }
+    }
     if (job.preview) {
       if (!measurePreview || !measuring || !times?.input || times.input === drawnInput) return;
       const drawn = performance.now();
@@ -258,13 +285,17 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
     previewGaps = [];
     staleFullFrames = 0;
     samples = { drag: [], zoom: [] };
+    dlaZoom = { input: [], drawWait: [], frame: [], compute: [], handoff: [], paint: [], copy: [], capture: [], nativeResolution: true };
+    zoomMeasuring = false;
   };
   window.endBench = () => {
     measuring = false;
-    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches, staleFullFrames,
+    zoomMeasuring = false;
+    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches, staleFullFrames, dlaZoom,
       lastInputPreviewed: Boolean(matchingInput && matchingInput === drawnInput) };
   };
   window.sendBench = async (kind, duration) => {
+    zoomMeasuring = profileDla && kind === 'zoom';
     const surface = document.querySelector('#view');
     const bounds = surface.getBoundingClientRect();
     const x = bounds.x + bounds.width / 2;
@@ -278,7 +309,7 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
       lastInput = performance.now();
       fullImage = undefined;
       idle = detail = undefined;
-      pending.push({ kind, time: due });
+      pending.push({ kind, time: due, dispatched: lastInput });
       if (kind === 'drag') {
         if (measurePreview) {
           matchingInput = { time: performance.now() };
@@ -289,6 +320,7 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta) {
           clientY: y + Math.cos(index / 12) * 24, bubbles: true,
         }));
       } else {
+        if (zoomMeasuring) matchingInput = { time: lastInput };
         surface.dispatchEvent(new WheelEvent('wheel', {
           deltaY: Math.floor(index / 12) % 2 ? wheelDelta : -wheelDelta,
           clientX: x, clientY: y, bubbles: true, cancelable: true,
@@ -342,7 +374,7 @@ function mandelbrotHash(location) {
 async function verifyPlayback(pattern = false) {
   const video = document.createElement('video');
   video.muted = true;
-  video.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none';
+  video.style.cssText = 'position:fixed;top:0;left:0;width:96px;height:64px;pointer-events:none';
   document.body.append(video);
   const canvas = document.createElement('canvas');
   canvas.width = 96;
@@ -360,30 +392,47 @@ async function verifyPlayback(pattern = false) {
   const load = on('loadeddata');
   video.src = document.querySelector('#recording-download').href;
   let timeout;
+  let callback;
+  let callbacks = 0;
+  const frames = [];
+  function sampleFrame(_, { mediaTime }) {
+    callbacks++;
+    const pixels = snapshot(video);
+    if (pixels[3] === 255) frames.push({ mediaTime, pixels });
+    callback = video.requestVideoFrameCallback(sampleFrame);
+  }
   try {
     return await Promise.race([new Promise((_, reject) => {
       timeout = setTimeout(() => reject(Error('Saved video did not play to completion')), 12000);
-      video.onerror = () => reject(Error('Saved video could not be decoded'));
+      video.onerror = () => reject(Error(`Saved video could not be decoded: ${video.error?.message}`));
     }), (async () => {
       await load;
       const ended = on('ended');
+      callback = video.requestVideoFrameCallback(sampleFrame);
       await video.play();
       await ended;
       const seconds = video.currentTime;
-      const frameAt = async (time) => {
-        const seeked = on('seeked');
-        video.currentTime = time;
-        await seeked;
-        const frame = snapshot(video);
-        if (frame[3] !== 255) throw Error('Saved video frame was not decoded');
-        return frame;
-      };
-      const earlier = await frameAt(seconds * 0.25);
-      const last = await frameAt(seconds * 0.96);
-      return { seconds, motion: difference(earlier, last), finalError: difference(expected, last), earlierError: difference(expected, earlier) };
+      // MediaRecorder WebM can lack seek metadata. Inspect frames during sequential playback.
+      if (frames.length < 2) {
+        throw Error(`Saved video presented only ${frames.length} readable frames in ${seconds}s (${callbacks} callbacks, ${video.getVideoPlaybackQuality().totalVideoFrames} video frames)`);
+      }
+      const { width, height } = window.benchRecordingSize;
+      if (video.videoWidth !== width || video.videoHeight !== height) {
+        throw Error(`Saved video is ${video.videoWidth}×${video.videoHeight}, expected ${width}×${height}`);
+      }
+      const earlier = (frames.find(({ mediaTime }) => mediaTime >= seconds * 0.25) ?? frames[0]).pixels;
+      const last = frames.at(-1).pixels;
+      const frameIntervals = frames.slice(1)
+        .map(({ mediaTime }, index) => mediaTime - frames[index].mediaTime)
+        .filter((interval) => interval > 0).sort((a, b) => a - b);
+      return { seconds, width: video.videoWidth, height: video.videoHeight,
+        decodedFrames: video.getVideoPlaybackQuality().totalVideoFrames,
+        medianFps: frameIntervals.length ? 1 / frameIntervals[Math.floor(frameIntervals.length / 2)] : 0,
+        motion: difference(earlier, last), finalError: difference(expected, last), earlierError: difference(expected, earlier) };
     })()]);
   } finally {
     clearTimeout(timeout);
+    if (callback !== undefined) video.cancelVideoFrameCallback(callback);
     video.remove();
     video.removeAttribute('src');
     video.load();
@@ -476,7 +525,7 @@ try {
     await cdp('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
   }
   await cdp('Page.addScriptToEvaluateOnNewDocument', {
-    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta})`,
+    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta}, ${profileDla})`,
   });
   const chromeInfo = await (await fetch(`${debugging}/json/version`)).json();
   console.log(chromeInfo.Browser);

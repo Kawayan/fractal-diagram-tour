@@ -113,6 +113,8 @@ export const diagrams = {
       seed: { initial: 103, min: 0, max: 4294967295, integer: true },
       particles: { initial: 850, min: 1, max: 3000, integer: true },
       shape: { initial: 0, choices: { 0: '点', 1: '直線', 2: '円周' }, legacy: 0 },
+      compare: { initial: 0, choices: { 0: '単体', 1: '比較' }, legacy: 0 },
+      showRecent: { initial: 0, choices: { 0: 'オフ', 1: 'オン' }, legacy: 0 },
     },
   },
   flame: {
