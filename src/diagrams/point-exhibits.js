@@ -122,7 +122,8 @@ export function createDensityOrbit(name, preset) {
   };
 }
 
-let cachedDla;
+let cachedDlaSeed;
+const cachedDlaShapes = new Map();
 
 export function dlaSeedPoints(shape) {
   if (shape === 0) return [[0, 0]];
@@ -136,13 +137,17 @@ export function dlaSeedPoints(shape) {
 }
 
 export async function growDla(seed, count, isCurrent, shape = 0) {
-  if (cachedDla?.seed !== seed || cachedDla.shape !== shape) {
+  if (cachedDlaSeed !== seed) {
+    cachedDlaSeed = seed;
+    cachedDlaShapes.clear();
+  }
+  if (!cachedDlaShapes.has(shape)) {
     const row = 16384;
     const points = dlaSeedPoints(shape);
-    cachedDla = { seed, shape, row, points, initialCount: points.length,
-      occupied: new Set(points.map(([x, y]) => x + y * row)), random: exhibitRandom(seed), reach: shape ? 8.4 : 1 };
+    cachedDlaShapes.set(shape, { row, points, initialCount: points.length,
+      occupied: new Set(points.map(([x, y]) => x + y * row)), random: exhibitRandom(seed), reach: shape ? 8.4 : 1 });
   }
-  const state = cachedDla;
+  const state = cachedDlaShapes.get(shape);
   const { occupied, random, points, row } = state;
   const total = count + state.initialCount - 1;
   let slice = performance.now();
@@ -174,31 +179,42 @@ export async function growDla(seed, count, isCurrent, shape = 0) {
   return points.slice(0, total);
 }
 
+export async function renderDla(options, panels, width, height, colors, isCurrent) {
+  const pixels = new Uint32Array(width * height).fill(colors.at(-1));
+  for (const panel of panels) {
+    const points = await growDla(options.seed, options.particles, isCurrent, panel.shape);
+    if (!points || !isCurrent()) return;
+    const { left, top, step } = panel.viewport;
+    const size = 1 / 74;
+    const radius = Math.max(1, 0.64 * size / step);
+    const recentStart = options.highlightFrom === undefined
+      ? points.length
+      : points.length - (options.particles - options.highlightFrom);
+    for (const [index, [x, y]] of points.entries()) {
+      const px = panel.x + (x * size - left) / step;
+      const py = panel.y + (top - y * size) / step;
+      const recent = index >= recentStart;
+      const color = recent ? 0xff72edff : colors[Math.floor((colors.length - 2) * (0.18 + 0.32 * index / points.length))];
+      const drawRadius = recent ? Math.max(1.6, radius * 1.2) : radius;
+      if (px + drawRadius < panel.x || px - drawRadius > panel.x + panel.width - 1) continue;
+      const lowY = Math.max(panel.y, Math.ceil(py - drawRadius));
+      const highY = Math.min(panel.y + panel.height - 1, Math.floor(py + drawRadius));
+      const radiusSquared = drawRadius ** 2;
+      // Each row of a disk is a contiguous span of native-resolution pixels.
+      for (let row = lowY; row <= highY; row++) {
+        const halfSpan = Math.sqrt(Math.max(0, radiusSquared - (row - py) ** 2));
+        const lowX = Math.max(panel.x, Math.ceil(px - halfSpan));
+        const highX = Math.min(panel.x + panel.width - 1, Math.floor(px + halfSpan));
+        if (lowX <= highX) pixels.fill(color, row * width + lowX, row * width + highX + 1);
+      }
+    }
+  }
+  return pixels.buffer;
+}
+
 export async function renderPointExhibit(name, options, viewport, width, height, preview, colors, isCurrent) {
   const { left, top, step } = viewport;
   const pixels = new Uint32Array(width * height).fill(colors.at(-1));
-  if (name === 'dla') {
-    const points = await growDla(options.seed, options.particles, isCurrent, options.shape);
-    if (!points || !isCurrent()) return;
-    const size = 1 / 74;
-    const radius = Math.max(1, 0.64 * size / step);
-    for (const [index, [x, y]] of points.entries()) {
-      const px = (x * size - left) / step;
-      const py = (top - y * size) / step;
-      const color = colors[Math.floor((colors.length - 2) * (0.18 + 0.32 * index / points.length))];
-      const lowY = Math.max(0, Math.ceil(py - radius));
-      const highY = Math.min(height - 1, Math.floor(py + radius));
-      const lowX = Math.max(0, Math.ceil(px - radius));
-      const highX = Math.min(width - 1, Math.floor(px + radius));
-      for (let row = lowY; row <= highY; row++) {
-        for (let column = lowX; column <= highX; column++) {
-          if ((column - px) ** 2 + (row - py) ** 2 <= radius ** 2) pixels[row * width + column] = color;
-        }
-      }
-    }
-    return pixels.buffer;
-  }
-
   const density = new Uint32Array(pixels.length);
   const tints = new Float32Array(pixels.length);
   const orbit = createDensityOrbit(name, options?.preset);

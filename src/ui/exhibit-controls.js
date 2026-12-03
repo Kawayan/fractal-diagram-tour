@@ -2,6 +2,9 @@ import { diagrams, initialExhibitOptions } from '../diagrams/diagram-catalog.js'
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { advanceCurvePlayback } from './curve-playback.js';
 
+const dlaTickMs = 100;
+const dlaHighlightMs = 450;
+
 export function setupExhibitControls(root, juliaHint, {
   getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,
   prepareJuliaPicking, openJulia, returnToMandelbrot,
@@ -12,6 +15,8 @@ export function setupExhibitControls(root, juliaHint, {
   let pathPlaying = false;
   let pathTime;
   let dlaTimer = 0;
+  let dlaHighlightTimer = 0;
+  let dlaHighlightFrom;
   let buddhaTimer = 0;
 
   const inputs = [...root.querySelectorAll('button[disabled], input[disabled], select[disabled]')];
@@ -42,6 +47,13 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaShape = root.querySelector('#dla-shape');
   const dlaParticles = root.querySelector('#dla-particles');
   const dlaPlay = dlaOptions.querySelector('[data-action="dla-play"]');
+  const dlaSpeed = root.querySelector('#dla-speed');
+  const dlaSpeedValue = root.querySelector('#dla-speed-value');
+  const dlaTimeline = root.querySelector('#dla-timeline');
+  const dlaBack = dlaOptions.querySelector('[data-action="dla-back"]');
+  const dlaStep = dlaOptions.querySelector('[data-action="dla-step"]');
+  const dlaRecent = root.querySelector('#dla-recent');
+  const dlaCompare = root.querySelector('#dla-compare');
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
@@ -67,6 +79,7 @@ export function setupExhibitControls(root, juliaHint, {
 
   setSelectChoices(pathPlayback, diagrams.dragon.options.playback.choices);
   setInputRange(dlaSeed, dlaLimits.seed);
+  setInputRange(dlaTimeline, dlaLimits.particles);
   setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
   setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
   fordNumerator.value = fordFraction.numerator;
@@ -83,6 +96,8 @@ export function setupExhibitControls(root, juliaHint, {
     spongeOptions.hidden = !solid;
     getCanvas().setAttribute('aria-label', solid
       ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
+      : diagram === 'dla' && diagramOptions.compare
+        ? '拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキーでズーム'
       : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
     if (!solid) return;
     setInputRange(spongeDepth, diagrams[diagram].options.depth);
@@ -121,24 +136,55 @@ export function setupExhibitControls(root, juliaHint, {
   function setDlaPlaying(value) {
     clearTimeout(dlaTimer);
     dlaTimer = value ? setTimeout(() => {
-      diagramOptions.particles = Math.min(dlaLimits.particles.max, diagramOptions.particles + 12);
-      updateDlaCount();
+      const added = dlaSpeed.valueAsNumber * dlaTickMs / 1000;
+      setDlaCount(diagramOptions.particles + added, true);
       setDlaPlaying(diagramOptions.particles < dlaLimits.particles.max);
-    }, 100) : 0;
+    }, dlaTickMs) : 0;
     dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
     requestDraw();
   }
 
   function updateDlaCount() {
-    dlaParticles.textContent = diagramOptions.shape ? `追加 ${diagramOptions.particles - 1} 粒子` : `${diagramOptions.particles} 粒子`;
+    const { particles, shape, compare } = diagramOptions;
+    dlaParticles.textContent = shape || compare ? `追加 ${particles - 1} 粒子` : `${particles} 粒子`;
+    dlaTimeline.value = particles;
+    dlaTimeline.setAttribute('aria-valuetext', dlaParticles.textContent);
+    updateDlaStepButtons();
+  }
+
+  function updateDlaStepButtons() {
+    const count = dlaTimeline.valueAsNumber;
+    dlaBack.disabled = dlaTimeline.disabled || count <= dlaLimits.particles.min;
+    dlaStep.disabled = dlaTimeline.disabled || count >= dlaLimits.particles.max;
+  }
+
+  function clearDlaHighlight() {
+    clearTimeout(dlaHighlightTimer);
+    dlaHighlightFrom = undefined;
+  }
+
+  function setDlaCount(count, markAdded = false) {
+    const previous = diagramOptions.particles;
+    diagramOptions.particles = Math.max(dlaLimits.particles.min, Math.min(dlaLimits.particles.max, count));
+    clearDlaHighlight();
+    if (markAdded && diagramOptions.showRecent && diagramOptions.particles > previous) {
+      dlaHighlightFrom = previous;
+      dlaHighlightTimer = setTimeout(() => {
+        dlaHighlightFrom = undefined;
+        requestDraw();
+      }, dlaHighlightMs);
+    }
+    updateDlaCount();
+  }
+
+  function seekDla(count, markAdded = false) {
+    setDlaPlaying(false);
+    setDlaCount(count, markAdded);
+    invalidateRaster();
   }
 
   function resetDla() {
-    setDlaPlaying(false);
-    diagramOptions.particles = dlaLimits.particles.min;
-    updateDlaCount();
-    invalidateRaster();
-    requestDraw();
+    seekDla(dlaLimits.particles.min);
   }
 
   dlaSeed.onchange = () => {
@@ -156,6 +202,27 @@ export function setupExhibitControls(root, juliaHint, {
   dlaPlay.onclick = () => {
     if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
     setDlaPlaying(!dlaTimer);
+  };
+  dlaSpeed.oninput = () => {
+    dlaSpeedValue.textContent = `${dlaSpeed.value} 粒子/秒`;
+    dlaSpeed.setAttribute('aria-valuetext', `毎秒${dlaSpeed.value}粒子`);
+  };
+  dlaTimeline.oninput = () => seekDla(dlaTimeline.valueAsNumber);
+  dlaBack.onclick = () => seekDla(diagramOptions.particles - 1);
+  dlaStep.onclick = () => seekDla(diagramOptions.particles + 1, true);
+  dlaRecent.onchange = () => {
+    diagramOptions.showRecent = Number(dlaRecent.checked);
+    clearDlaHighlight();
+    invalidateRaster();
+    requestDraw();
+  };
+  dlaCompare.onchange = () => {
+    diagramOptions.compare = Number(dlaCompare.checked);
+    clearDlaHighlight();
+    updatePointControls();
+    updateSpongeControls();
+    invalidateRaster();
+    requestDraw();
   };
   dlaOptions.querySelector('[data-action="dla-reset"]').onclick = resetDla;
   flamePreset.onchange = () => {
@@ -180,6 +247,9 @@ export function setupExhibitControls(root, juliaHint, {
     if (diagram === 'dla') {
       dlaSeed.value = diagramOptions.seed;
       dlaShape.value = diagramOptions.shape;
+      dlaCompare.checked = Boolean(diagramOptions.compare);
+      dlaRecent.checked = Boolean(diagramOptions.showRecent);
+      dlaShape.hidden = dlaShape.labels[0].hidden = dlaCompare.checked;
       updateDlaCount();
     }
     if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
@@ -336,6 +406,7 @@ export function setupExhibitControls(root, juliaHint, {
   function stopAnimations() {
     setBuddhaPlaying(false);
     setDlaPlaying(false);
+    clearDlaHighlight();
     setPathPlaying(false);
   }
 
@@ -353,11 +424,16 @@ export function setupExhibitControls(root, juliaHint, {
     },
     setEnabled(enabled) {
       for (const input of inputs) input.disabled = !enabled;
+      updateDlaStepButtons();
     },
     get options() { return diagramOptions; },
+    get renderOptions() {
+      return diagram === 'dla' && dlaHighlightFrom !== undefined
+        ? { ...diagramOptions, highlightFrom: dlaHighlightFrom }
+        : diagramOptions;
+    },
     get pickingJulia() { return pickingJulia; },
     get pathPlaying() { return pathPlaying; },
-    get growingDla() { return Boolean(dlaTimer); },
     stopAnimations,
     async pickJulia(point) {
       await openJulia(point);

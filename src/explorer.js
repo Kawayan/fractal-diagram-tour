@@ -5,6 +5,7 @@ import { fromViewFixed, toViewFixed, viewUnit } from './view/classic-view.js';
 import { palettes, patternHighlight } from './rendering/palettes.js';
 import { createMandelbrotRenderer } from './rendering/raster/raster-renderer.js';
 import { decodeSharedView, encodeSharedView } from './view/shared-view.js';
+import { dlaPanels } from './view/dla-layout.js';
 import { setupRecording } from './ui/recording.js';
 import { setupExhibitControls } from './ui/exhibit-controls.js';
 import { planTour, smoothMotion } from './view/camera-motion.js';
@@ -251,6 +252,7 @@ async function start() {
   let classicRenderer;
   let classicView;
   let rasterFrameReady = false;
+  let rasterRecordingSource;
   let mandelbrotReturn;
   let previewTimer = 0;
   let dragPreview = false;
@@ -264,9 +266,11 @@ async function start() {
     () => ({ width, height }),
     () => {
       if (isPattern()) drawPattern();
-      else if (!isRaster() || rasterFrameReady) recording.capture(classicCanvas);
+      else if (!isRaster()) recording.capture(classicCanvas);
+      else if (rasterFrameReady) recording.capture(rasterRecordingSource ?? classicCanvas);
       requestDraw();
     },
+    () => diagram === 'dla' && exhibitControls.options.compare,
   );
 
   const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
@@ -330,7 +334,7 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette,
-        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer) || exhibitControls.growingDla, dragPreview, exhibitControls.options);
+        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview, exhibitControls.renderOptions);
       if (!isRaster()) recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
@@ -344,6 +348,11 @@ async function start() {
 
   function requestDraw() {
     if (!frame && !unavailable) frame = requestAnimationFrame(draw);
+  }
+
+  function drawRasterInput() {
+    cancelAnimationFrame(frame);
+    draw(performance.now());
   }
 
   function resize(force = false) {
@@ -387,6 +396,15 @@ async function start() {
 
   function screenPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    if (diagram === 'dla' && exhibitControls.options.compare) {
+      const localX = clientX - rect.left;
+      const localY = clientY - rect.top;
+      const panels = dlaPanels(width, height);
+      const panel = panels.find(({ x, y, width, height }) =>
+        localX >= x && localX < x + width && localY >= y && localY < y + height) ?? panels[1];
+      const basis = Math.max(1, Math.min(panel.width, panel.height));
+      return [(localX - panel.x - panel.width / 2) / basis, (panel.y + panel.height / 2 - localY) / basis];
+    }
     return [(clientX - rect.left - width / 2) / height, (rect.top + height / 2 - clientY) / height];
   }
 
@@ -426,13 +444,16 @@ async function start() {
     }
     if (!isPattern()) {
       previewMotion(dragging);
-      const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
+      let scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
+      if (diagram === 'dla' && exhibitControls.options.compare) {
+        const [panel] = dlaPanels(width, height);
+        scale *= height / Math.max(1, Math.min(panel.width, panel.height));
+      }
       classicView.x += toViewFixed(screenX * scale);
       classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
       if (dragPreview && isRaster()) {
         // Start the worker while handling the drag. Its queue already coalesces busy frames.
-        cancelAnimationFrame(frame);
-        draw(performance.now());
+        drawRasterInput();
       } else {
         requestDraw();
       }
@@ -587,6 +608,8 @@ async function start() {
     const unitSize = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
+    // Start computing the full-resolution comparison in the wheel handler.
+    if (diagram === 'dla' && exhibitControls.options.compare) drawRasterInput();
   }, { passive: false });
 
   function clearPointers() {
@@ -858,6 +881,8 @@ async function start() {
   function discardClassicRenderer() {
     classicRenderer?.dispose();
     classicRenderer = undefined;
+    rasterFrameReady = false;
+    rasterRecordingSource = undefined;
     const replacement = classicCanvas.cloneNode();
     classicCanvas.replaceWith(replacement);
     classicCanvas = replacement;
@@ -916,10 +941,11 @@ async function start() {
         canvas = nextCanvas;
       }
       if (!isPattern() && !classicRenderer) {
-        classicRenderer = createClassicRenderer(classicCanvas, showFailure, () => {
+        classicRenderer = createClassicRenderer(classicCanvas, showFailure, (source = classicCanvas) => {
           if (!isRaster()) return;
           rasterFrameReady = true;
-          recording.capture(classicCanvas);
+          rasterRecordingSource = source;
+          recording.capture(source);
         });
         classicCanvas.addEventListener('contextlost', (event) => {
           if (classicCanvas !== event.currentTarget) return;

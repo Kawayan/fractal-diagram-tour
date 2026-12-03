@@ -65,9 +65,9 @@
     .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
     #dla-seed { width: 12ch; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
-    .auto-speed { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
-    .auto-speed-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
-    .auto-speed input { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: #a7f0e8; }
+    .range-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
+    .range-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
+    .range-control input { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: #a7f0e8; }
     [data-palette][aria-pressed="true"]::after { content: ' ✓'; }
     .sharing { display: grid; gap: 7px; }
     .sharing input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid #40465e; border-radius: 10px; background: #171b2a; color: inherit; font: inherit; }
@@ -181,9 +181,22 @@
               <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
               <label for="dla-shape">種の形</label>
               <select id="dla-shape" disabled></select>
-              <output id="dla-particles" aria-label="付着した粒子数"></output>
               <button type="button" data-action="dla-play" disabled>成長を再生</button>
               <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
+              <div class="range-control">
+                <label class="group-label" for="dla-timeline">成長の履歴</label>
+                <output class="range-value" id="dla-particles" aria-label="付着した粒子数"></output>
+                <input id="dla-timeline" type="range" step="1" disabled>
+              </div>
+              <button type="button" data-action="dla-back" disabled>1粒子戻る</button>
+              <button type="button" data-action="dla-step" disabled>1粒子進む</button>
+              <div class="range-control">
+                <label class="group-label" for="dla-speed">成長速度</label>
+                <span class="range-value" id="dla-speed-value" aria-hidden="true">120 粒子/秒</span>
+                <input id="dla-speed" type="range" min="10" max="480" step="10" value="120" aria-valuetext="毎秒120粒子" disabled>
+              </div>
+              <label><input id="dla-recent" type="checkbox" disabled> 新しい粒子を強調</label>
+              <label><input id="dla-compare" type="checkbox" disabled> 種の形を比較</label>
             </div>
             <div id="plant-options" class="group" hidden>
               <label for="plant-preset">植物</label>
@@ -223,9 +236,9 @@
           <div class="group" role="group" aria-label="表示操作">
             <button type="button" data-action="auto" aria-pressed="false" disabled>自動ズーム</button>
             <button type="button" data-action="reset" disabled>初期位置</button>
-            <div class="auto-speed">
+            <div class="range-control">
               <label class="group-label" for="auto-speed">自動ズームの速度</label>
-              <span class="auto-speed-value" id="auto-speed-value" aria-hidden="true">1×</span>
+              <span class="range-value" id="auto-speed-value" aria-hidden="true">1×</span>
               <input id="auto-speed" type="range" min="0.1" max="10" step="0.1" value="1" aria-valuetext="標準速度の1倍" disabled>
             </div>
           </div>
