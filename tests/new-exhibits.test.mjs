@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
 import { harperBands } from '../src/diagrams/hofstadter.js';
 import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
+import { projectTribonacci, tribonacciPrefix } from '../src/diagrams/rauzy.js';
 import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
 import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
@@ -124,8 +125,40 @@ test('three disjoint mirrors produce two nested circles per parent through depth
   assert.equal(levels.flat().length, 1533);
 });
 
+test('Tribonacci prefixes use the fixed substitution and project onto its contracting plane', () => {
+  const prefix = tribonacciPrefix(13);
+  assert.equal(prefix.join(''), '0102010010201');
+  const { coordinates } = projectTribonacci(prefix.length);
+  assert.deepEqual([...coordinates.slice(0, 4)], [0, 0, 1, 0]);
+  const [real, imag] = coordinates.slice(4, 6);
+  // Substituting the first symbol 0 gives 01, whose displacement is α.
+  assert(Math.hypot(real ** 3 - 3 * real * imag ** 2 - (real ** 2 - imag ** 2) - real - 1,
+    3 * real ** 2 * imag - imag ** 3 - 2 * real * imag - imag) < 1e-7);
+  assert(Math.hypot(real, imag) < 1);
+  const extended = projectTribonacci(1000);
+  assert.deepEqual(extended.word.slice(0, prefix.length), prefix);
+  assert.deepEqual(extended.coordinates.slice(0, coordinates.length), coordinates);
+});
+
+test('Rauzy preview and detail draw all three regions and retain the palette', async () => {
+  const view = { x: toViewFixed(0.3), y: 0n, level: 0n, phase: 0 };
+  const palette = ['#000000', '#ff0000', '#00ff00', '#0000ff'];
+  const render = async (preview) => new Uint8Array(await renderMandelbrot({
+    name: 'rauzy', view, palette, scale: 2.65, width: 72, height: 60, preview,
+  }, () => true));
+  const coarse = await render(true);
+  const detail = await render(false);
+  for (const pixels of [coarse, detail]) {
+    const packed = new Set();
+    for (let i = 0; i < pixels.length; i += 4) packed.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
+    for (const color of [0x000000, 0xff0000, 0x00ff00, 0x0000ff]) assert(packed.has(color));
+  }
+  assert.notDeepEqual(coarse, detail);
+  assert.deepEqual(await render(true), coarse);
+});
+
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 45);
+  assert.equal(Object.keys(diagrams).length, 46);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);

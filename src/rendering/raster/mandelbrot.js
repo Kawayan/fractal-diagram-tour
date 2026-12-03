@@ -2,6 +2,7 @@ import { viewUnit } from '../../view/classic-view.js';
 import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../diagrams/point-exhibits.js';
 import { renderButterfly } from '../../diagrams/hofstadter.js';
 import { renderLyapunov } from '../../diagrams/lyapunov.js';
+import { renderRauzy } from '../../diagrams/rauzy.js';
 
 export const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
@@ -334,6 +335,7 @@ async function renderMandelbrotWasm(kernel, { view, scale, palette, width, heigh
 }
 
 export async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview }, isCurrent, kernel, onKernelError) {
+  if (name === 'rauzy') return renderRauzy(shallowViewport(view, scale, width, height), width, height, preview, palette, isCurrent);
   const quadratic = name === 'mandelbrot' || name === 'julia';
   const deep = quadratic && view.level >= deepMandelbrotLevel;
   const level = Number(view.level);

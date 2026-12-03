@@ -300,20 +300,24 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     const startingView = highlight === 'initial' ? '[data-action=reset]' : `[data-highlight]:nth-of-type(${highlight})`;
     if (highlight) await afterPaint(diagram, () => click(startingView));
     await displayStage();
+    const raster = diagramCatalog[diagram].raster;
+    const waitForFinalFrame = () => waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+    const timeToFinalFrame = () => evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
     const before = await evaluate(count(diagram));
     await evaluate('startBench()');
     await drive('drag');
+    let dragSettle;
     if (highlight) {
-      await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+      await waitForFinalFrame();
+      if (raster) dragSettle = +(await timeToFinalFrame()).toFixed(1);
       await afterPaint(diagram, () => click(startingView));
     }
     await drive('zoom');
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
-    const raster = diagramCatalog[diagram].raster;
-    await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+    await waitForFinalFrame();
     const { drag, zoom, recordCopies } = await evaluate('endBench()');
-    const settle = await evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
+    const settle = await timeToFinalFrame();
     if (recording) {
       await sleep(400);
       try {
@@ -339,7 +343,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
     const p95 = (data) => +data.toSorted((a, b) => a - b)[Math.ceil(data.length * 0.95) - 1].toFixed(1);
     console.log(JSON.stringify({ viewport, standalone, diagram, recording, highlight, dragP95: p95(drag), zoomP95: p95(zoom),
-      settleMs: raster ? +settle.toFixed(1) : null, samples }));
+      dragSettleMs: dragSettle, settleMs: raster ? +settle.toFixed(1) : null, samples }));
   }
 }
 
