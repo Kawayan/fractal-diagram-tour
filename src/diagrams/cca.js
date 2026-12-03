@@ -1,3 +1,5 @@
+import { yieldTask } from './yield-task.js';
+
 // Cluster-cluster aggregation (Meakin; Kolb, Botet and Jullien, 1983).
 // Particles start scattered in a periodic box. A randomly chosen cluster takes
 // one lattice step at a time, and clusters that touch merge, until a single
@@ -133,7 +135,7 @@ export async function advanceCca(state, merges, isCurrent) {
   while (state.merges < target) {
     moveCluster(state);
     if (performance.now() - slice > 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await yieldTask();
       if (!isCurrent()) return false;
       slice = performance.now();
     }

@@ -1,6 +1,7 @@
 import { advanceCca, ccaBox, ccaParticles, createCcaState, largestCcaCluster } from './cca.js';
 import { createDbmState, stepDbm } from './dbm.js';
 import { measureDlaDimension } from './dla-dimension.js';
+import { yieldTask } from './yield-task.js';
 
 export function exhibitRandom(seed) {
   let state = seed >>> 0;
@@ -126,9 +127,54 @@ export function createDensityOrbit(name, preset) {
   };
 }
 
+// The random-walk cluster lives on a square grid of half-width `radius` that doubles
+// as the cluster grows. Each cell holds the particle depth + 1, or 0 when empty.
+// Occupied blocks at several sizes bound how far a walker is from the cluster.
+const dlaBlockShifts = [7, 6, 5, 4, 3, 2];
+const dlaGridMargin = 160;
+
+function createDlaGrid(radius, points) {
+  const side = 2 * radius;
+  const grid = { radius, side, cells: new Int32Array(side * side),
+    blocks: dlaBlockShifts.map((shift) => ({ shift, side: side >> shift, cells: new Uint8Array((side >> shift) ** 2) })) };
+  for (const [x, y, depth] of points) setDlaCell(grid, x, y, depth);
+  return grid;
+}
+
+function setDlaCell(grid, x, y, depth) {
+  const gx = x + grid.radius;
+  const gy = y + grid.radius;
+  grid.cells[gy * grid.side + gx] = depth + 1;
+  for (const block of grid.blocks) block.cells[(gy >> block.shift) * block.side + (gx >> block.shift)] = 1;
+}
+
+function dlaCell(grid, x, y) {
+  const gx = x + grid.radius;
+  const gy = y + grid.radius;
+  return gx < 0 || gy < 0 || gx >= grid.side || gy >= grid.side ? 0 : grid.cells[gy * grid.side + gx];
+}
+
+// When the 3x3 blocks around a walker are empty, every particle is at least one block
+// away, so a circle two sites smaller than the block is free of particles.
+function dlaEmptyRadius(grid, x, y) {
+  const gx = x + grid.radius;
+  const gy = y + grid.radius;
+  for (const { shift, side, cells } of grid.blocks) {
+    const bx = gx >> shift;
+    const by = gy >> shift;
+    if (bx < 1 || by < 1 || bx >= side - 1 || by >= side - 1) continue;
+    const top = (by - 1) * side + bx;
+    const middle = top + side;
+    const bottom = middle + side;
+    if (!(cells[top - 1] | cells[top] | cells[top + 1] | cells[middle - 1] | cells[middle] | cells[middle + 1] |
+      cells[bottom - 1] | cells[bottom] | cells[bottom + 1])) return (1 << shift) - 2;
+  }
+  return 0;
+}
+
 let cachedDlaSeed;
 const cachedDlaStates = new Map();
-const dlaStateLimit = 6;
+const dlaStateLimit = 4;
 
 export function dlaSeedPoints(shape) {
   if (shape === 0) return [[0, 0, 0]];
@@ -153,16 +199,15 @@ export async function growDla(seed, count, isCurrent, shape = 0, stick = 100, mo
   const key = model ? `${shape}:dbm:${eta}` : `${shape}:${stick}`;
   if (!cachedDlaStates.has(key)) {
     if (cachedDlaStates.size >= dlaStateLimit) cachedDlaStates.delete(cachedDlaStates.keys().next().value);
-    const row = 16384;
     const points = dlaSeedPoints(shape);
     const random = exhibitRandom(seed);
     if (model) {
       const dbm = createDbmState(points, random, eta / 10);
       cachedDlaStates.set(key, { dbm, points: dbm.points, initialCount: points.length });
     } else {
-      cachedDlaStates.set(key, { row, points, initialCount: points.length,
-        occupied: new Map(points.map(([x, y], index) => [x + y * row, index])),
-        random, reach: shape ? 8.4 : 1 });
+      const reach = shape ? 8.4 : 1;
+      cachedDlaStates.set(key, { points, initialCount: points.length, random, reach,
+        grid: createDlaGrid(256, points) });
     }
   }
   const state = cachedDlaStates.get(key);
@@ -170,41 +215,67 @@ export async function growDla(seed, count, isCurrent, shape = 0, stick = 100, mo
   let slice = performance.now();
   if (state.dbm) {
     while (state.points.length < total && stepDbm(state.dbm)) {
-      if (performance.now() - slice > 8) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      if (performance.now() - slice > 12) {
+        await yieldTask();
         if (!isCurrent()) return;
         slice = performance.now();
       }
     }
     return state.points.slice(0, total);
   }
-  const { occupied, random, points, row } = state;
+  const { random, points } = state;
   const probability = stick / 100;
   while (points.length < total) {
+    if (state.reach + dlaGridMargin > state.grid.radius) state.grid = createDlaGrid(state.grid.radius * 2, points);
+    const { grid } = state;
     const launch = state.reach + 6;
-    const kill = (launch * 2 + 8) ** 2;
     const angle = random() * 2 * Math.PI;
     let x = Math.round(launch * Math.cos(angle));
     let y = Math.round(launch * Math.sin(angle));
-    for (let n = 0; n < 50000 && x * x + y * y < kill; n++) {
-      const index = x + y * row;
-      const parent = occupied.get(index - 1) ?? occupied.get(index + 1) ??
-        occupied.get(index - row) ?? occupied.get(index + row);
+    for (;;) {
+      const distance = Math.hypot(x, y);
+      if (distance > 2 * launch) {
+        // A 2D walk always comes back. Its first hit on the launch circle follows the
+        // exterior Poisson kernel, a wrapped Cauchy distribution around its own angle.
+        const ratio = launch / distance;
+        const turn = 2 * Math.atan((1 - ratio) / (1 + ratio) * Math.tan(Math.PI * (random() - 0.5)));
+        const direction = Math.atan2(y, x) + turn;
+        x = Math.round(launch * Math.cos(direction));
+        y = Math.round(launch * Math.sin(direction));
+        continue;
+      }
+      const parent = Math.max(dlaCell(grid, x - 1, y), dlaCell(grid, x + 1, y), dlaCell(grid, x, y - 1), dlaCell(grid, x, y + 1));
       // A walker that touches the cluster sticks with the chosen probability, otherwise it keeps walking.
-      // Skipping the draw at 100% keeps clusters from older shared links unchanged.
-      if (parent !== undefined && (probability >= 1 || random() < probability)) {
-        occupied.set(index, points.length);
-        points.push([x, y, points[parent][2] + 1]);
-        state.reach = Math.max(state.reach, Math.hypot(x, y));
-        break;
+      if (parent) {
+        if (probability >= 1 || random() < probability) {
+          // Attach to the shallowest touching branch so the depth stays a shortest path.
+          let depth = Infinity;
+          for (const value of [dlaCell(grid, x - 1, y), dlaCell(grid, x + 1, y), dlaCell(grid, x, y - 1), dlaCell(grid, x, y + 1)]) {
+            if (value) depth = Math.min(depth, value);
+          }
+          points.push([x, y, depth]);
+          setDlaCell(grid, x, y, depth);
+          state.reach = Math.max(state.reach, distance);
+          break;
+        }
+      } else {
+        // Far from every particle, the walk first leaves a circle around it at a uniformly
+        // random point, so one jump replaces many single steps.
+        const jump = Math.max(distance - state.reach - 2, dlaEmptyRadius(grid, x, y));
+        if (jump >= 3) {
+          const direction = random() * 2 * Math.PI;
+          x = Math.round(x + jump * Math.cos(direction));
+          y = Math.round(y + jump * Math.sin(direction));
+          continue;
+        }
       }
       const direction = Math.floor(random() * 4);
       const nextX = direction < 2 ? x + (direction ? 1 : -1) : x;
       const nextY = direction < 2 ? y : y + (direction === 2 ? -1 : 1);
-      if (!occupied.has(nextX + nextY * row)) [x, y] = [nextX, nextY];
+      if (!dlaCell(grid, nextX, nextY)) [x, y] = [nextX, nextY];
     }
-    if (performance.now() - slice > 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    if (performance.now() - slice > 12) {
+      await yieldTask();
       if (!isCurrent()) return;
       slice = performance.now();
     }
@@ -270,11 +341,13 @@ export async function measureDla(options, isCurrent) {
 
 function dlaColorValue(mode, points) {
   if (mode === 1) {
-    const reach = Math.max(1, ...points.map(([x, y]) => Math.hypot(x, y)));
+    let reach = 1;
+    for (const [x, y] of points) reach = Math.max(reach, Math.hypot(x, y));
     return ([x, y]) => 0.08 + 0.8 * Math.hypot(x, y) / reach;
   }
   if (mode === 2) {
-    const depth = Math.max(1, ...points.map((point) => point[2]));
+    let depth = 1;
+    for (const point of points) depth = Math.max(depth, point[2]);
     return (point) => 0.08 + 0.8 * point[2] / depth;
   }
   return (point, index) => 0.18 + 0.32 * index / points.length;

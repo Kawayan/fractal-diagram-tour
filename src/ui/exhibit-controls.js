@@ -1,4 +1,4 @@
-import { diagrams, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
+import { diagrams, dlaModelMaxParticles, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { advanceCurvePlayback } from './curve-playback.js';
 import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
@@ -233,16 +233,21 @@ export function setupExhibitControls(root, juliaHint, {
     dlaTimer = value ? setTimeout(() => {
       const added = dlaSpeed.valueAsNumber * dlaTickMs / 1000;
       setDlaCount(diagramOptions.particles + added, true);
-      setDlaPlaying(diagramOptions.particles < dlaLimits.particles.max);
+      setDlaPlaying(diagramOptions.particles < dlaMaxParticles());
     }, dlaTickMs) : 0;
     dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
     requestDraw();
   }
 
+  function dlaMaxParticles() {
+    return dlaModelMaxParticles[diagramOptions.model];
+  }
+
   function updateDlaCount() {
     const { particles, shape, compare, model } = diagramOptions;
-    dlaParticles.textContent = model === 2 ? `合体 ${particles - 1} 回`
-      : shape || compare ? `追加 ${particles - 1} 粒子` : `${particles} 粒子`;
+    const format = (value) => value.toLocaleString('ja-JP');
+    dlaParticles.textContent = model === 2 ? `合体 ${format(particles - 1)} 回`
+      : shape || compare ? `追加 ${format(particles - 1)} 粒子` : `${format(particles)} 粒子`;
     dlaTimeline.value = particles;
     dlaTimeline.setAttribute('aria-valuetext', dlaParticles.textContent);
     updateDlaStepButtons();
@@ -251,7 +256,7 @@ export function setupExhibitControls(root, juliaHint, {
   function updateDlaStepButtons() {
     const count = dlaTimeline.valueAsNumber;
     dlaBack.disabled = dlaTimeline.disabled || count <= dlaLimits.particles.min;
-    dlaStep.disabled = dlaTimeline.disabled || count >= dlaLimits.particles.max;
+    dlaStep.disabled = dlaTimeline.disabled || count >= dlaMaxParticles();
   }
 
   function clearDlaHighlight() {
@@ -261,7 +266,7 @@ export function setupExhibitControls(root, juliaHint, {
 
   function setDlaCount(count, markAdded = false) {
     const previous = diagramOptions.particles;
-    diagramOptions.particles = Math.max(dlaLimits.particles.min, Math.min(dlaLimits.particles.max, count));
+    diagramOptions.particles = Math.max(dlaLimits.particles.min, Math.min(dlaMaxParticles(), count));
     clearDlaHighlight();
     if (markAdded && diagramOptions.showRecent && diagramOptions.particles > previous) {
       dlaHighlightFrom = previous;
@@ -323,6 +328,9 @@ export function setupExhibitControls(root, juliaHint, {
     dlaColor.value = diagramOptions.color;
     dlaBack.textContent = cca ? '1回戻る' : '1粒子戻る';
     dlaStep.textContent = cca ? '1回進む' : '1粒子進む';
+    // DBM and CCA stay at 3,000; keep the timeline inside the current model's range.
+    setInputRange(dlaTimeline, { min: dlaLimits.particles.min, max: dlaMaxParticles() });
+    diagramOptions.particles = Math.min(diagramOptions.particles, dlaMaxParticles());
     updateDlaSpeed();
     updateDlaCount();
     dlaEta.value = diagramOptions.eta;
@@ -352,7 +360,7 @@ export function setupExhibitControls(root, juliaHint, {
     requestDraw();
   };
   dlaPlay.onclick = () => {
-    if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
+    if (diagramOptions.particles >= dlaMaxParticles()) resetDla();
     setDlaPlaying(!dlaTimer);
   };
   function updateDlaSpeed() {

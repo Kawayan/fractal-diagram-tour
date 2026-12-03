@@ -48,7 +48,9 @@ test('older Newton and DLA links restore settings with the original missing-fiel
 test('shared settings enforce required fields, discrete choices, ranges, and solid constraints', () => {
   for (const [diagram, params] of [
     ['dla', '&seed=1'],
-    ['dla', '&seed=1&particles=3001&shape=0'],
+    ['dla', '&seed=1&particles=100001&shape=0'],
+    ['dla', '&seed=1&particles=3001&model=1'],
+    ['dla', '&seed=1&particles=3001&model=2'],
     ['dla', '&seed=1&particles=100&shape=0&compare=2'],
     ['dla', '&seed=1&particles=100&stick=4'],
     ['dla', '&seed=1&particles=100&stick=50.5'],

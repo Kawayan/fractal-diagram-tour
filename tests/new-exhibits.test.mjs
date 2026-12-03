@@ -380,6 +380,28 @@ test('the sandbox dimension recovers a line, a filled square, and the DLA range'
   assert.equal((await measureDla({ seed: 103, particles: 20, shape: 0, compare: 0 }, () => true))[0].dimension, undefined);
 });
 
+test('the accelerated random walk grows large connected clusters with the DLA dimension', async () => {
+  const cluster = await growDla(41, 20000, () => true);
+  assert.equal(cluster.length, 20000);
+  const depths = new Map();
+  let reach = 0;
+  for (const [index, [x, y, depth]] of cluster.entries()) {
+    const key = `${x},${y}`;
+    assert(!depths.has(key));
+    if (index) assert([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some((point) => depths.get(point.join(',')) === depth - 1));
+    depths.set(key, depth);
+    reach = Math.max(reach, Math.hypot(x, y));
+  }
+  // The grid doubles past its first half-width of 256 without losing particles.
+  assert(reach > 160);
+  const { dimension } = measureDlaDimension(cluster);
+  assert(dimension > 1.62 && dimension < 1.78, String(dimension));
+  assert.deepEqual(await growDla(41, 5000, () => true), cluster.slice(0, 5000));
+  const encoded = encodeSharedView('dla', 0, { x: 0n, y: 0n, level: -3n, phase: 0 },
+    { ...initialExhibitOptions('dla'), particles: 100000 });
+  assert.equal(decodeSharedView(encoded, diagrams, palettes.length).options.particles, 100000);
+});
+
 test('the dielectric breakdown model is reproducible, connected, and thins as eta grows', async () => {
   const compact = await growDla(11, 700, () => true, 0, 100, 1, 0);
   const dla = await growDla(11, 700, () => true, 0, 100, 1, 10);

@@ -1,6 +1,7 @@
 import { toViewFixed, viewUnit } from '../view/classic-view.js';
 
 export const classicMinLevel = -4n;
+export const dlaModelMaxParticles = [100000, 3000, 3000];
 
 const iterationDegree = { initial: 3, choices: { 3: '3', 4: '4', 5: '5' } };
 const curveProgress = { initial: 1, min: 0, max: 1 };
@@ -111,7 +112,7 @@ export const diagrams = {
     highlights: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
     options: {
       seed: { initial: 103, min: 0, max: 4294967295, integer: true },
-      particles: { initial: 850, min: 1, max: 3000, integer: true },
+      particles: { initial: 850, min: 1, max: 100000, integer: true },
       shape: { initial: 0, choices: { 0: '点', 1: '直線', 2: '円周' }, legacy: 0 },
       compare: { initial: 0, choices: { 0: '単体', 1: '比較' }, legacy: 0 },
       showRecent: { initial: 0, choices: { 0: 'オフ', 1: 'オン' }, legacy: 0 },
@@ -120,6 +121,8 @@ export const diagrams = {
       model: { initial: 0, choices: { 0: 'ランダムウォーク（DLA）', 1: '誘電破壊モデル（DBM）', 2: 'クラスター凝集（CCA）' }, legacy: 0 },
       eta: { initial: 20, min: 0, max: 30, integer: true, legacy: 20 },
     },
+    // Only the random walk is fast enough for large clusters; the other models stay at 3,000.
+    validOptions: ({ model, particles }) => particles <= dlaModelMaxParticles[model],
   },
   flame: {
     group: 'growth', raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)],
