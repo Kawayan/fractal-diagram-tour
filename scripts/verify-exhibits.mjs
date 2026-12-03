@@ -367,20 +367,24 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     const startingView = highlight === 'initial' ? '[data-action=reset]' : `[data-highlight]:nth-of-type(${highlight})`;
     if (highlight) await afterPaint(diagram, () => click(startingView));
     await displayStage();
+    const raster = diagramCatalog[diagram].raster;
+    const waitForFinalFrame = () => waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+    const timeToFinalFrame = () => evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
     const before = await evaluate(count(diagram));
     await evaluate('startBench()');
     await drive('drag');
+    let dragSettle;
     if (highlight) {
-      await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+      await waitForFinalFrame();
+      if (raster) dragSettle = +(await timeToFinalFrame()).toFixed(1);
       await afterPaint(diagram, () => click(startingView));
     }
     await drive('zoom');
     if (diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
-    const raster = diagramCatalog[diagram].raster;
-    await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+    await waitForFinalFrame();
     const { drag, zoom, recordCopies, dlaZoom } = await evaluate('endBench()');
-    const settle = await evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
+    const settle = await timeToFinalFrame();
     let zoomRecording;
     if (recording) {
       await sleep(400);
@@ -416,7 +420,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     const zoomTimings = diagram === 'dla' ? Object.fromEntries(Object.entries(zoomSamples)
       .map(([key, values]) => [key, values.length ? p95(values) : null])) : undefined;
     console.log(JSON.stringify({ viewport, standalone, diagram, recording, highlight, dragP95: p95(drag), zoomP95: p95(zoom),
-      settleMs: raster ? +settle.toFixed(1) : null, samples, growthVideo, zoomTimings,
+      dragSettleMs: dragSettle, settleMs: raster ? +settle.toFixed(1) : null, samples, growthVideo, zoomTimings,
       zoomFrames: diagram === 'dla' ? dlaZoom.frame.length : undefined,
       zoomCaptureFps: capture.length > 1 ? +((capture.length - 1) * 1000 / (capture.at(-1) - capture[0])).toFixed(1) : undefined,
       zoomRecording }));

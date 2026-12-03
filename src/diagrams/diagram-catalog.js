@@ -100,6 +100,12 @@ export const diagrams = {
     group: 'growth', raster: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)],
     highlights: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   },
+  rauzy: {
+    group: 'growth', raster: true, maxLevel: 3n, label: 'ロージー・フラクタル', english: 'Tribonacci Rauzy Fractal',
+    detail: '0→01、1→02、2→0 の置換を繰り返し、文字の累積出現数を平面に写します。次の文字に応じて3領域を色分けします。',
+    span: 2.65, narrowAspect: 1.12, yScale: 1, centerX: toViewFixed(0.30), focus: [toViewFixed(0.52), toViewFixed(0.23)],
+    highlights: [['3領域の全体', 0.30, 0, 0], ['3色が集まる境界', 0.52, 0.23, 2.2]],
+  },
   dla: {
     group: 'growth', raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。', span: 3.25, yScale: 1, focus: [0n, 0n],
     highlights: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],

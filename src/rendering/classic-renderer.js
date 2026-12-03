@@ -178,7 +178,8 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       solids.clear();
     },
     draw(name, view, paletteIndex, preview = false, dragging = false, options = initialExhibitOptions(name)) {
-      const { geometry: [background, low, mid, high, edge = '#050710'], escape } = palettes[paletteIndex];
+      const { geometry, escape } = palettes[paletteIndex];
+      const [background, low, mid, high, edge = '#050710'] = geometry;
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (diagrams[name].solid) {
         if (!solids.has(name)) solids.set(name, createSolidRenderer(name));
@@ -195,13 +196,15 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
         const pixelBudget = name === 'dla' ? canvas.width * canvas.height
+          : name === 'rauzy' ? (preview ? 18000 : 180000)
           : name === 'lyapunov' ? (preview ? 18000 : 240000)
           : name === 'mandelbrot' ? mandelbrotPixelBudget(view.level, preview, dragging)
           : Math.min(mandelbrotPixelBudget(view.level, preview, dragging), preview ? 28000 : 280000);
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
         const width = Math.max(1, Math.round(canvas.width * ratio));
         const height = Math.max(1, Math.round(canvas.height * ratio));
-        mandelbrot.draw({ name, options: options && { ...options }, view, scale, palette: escape, width, height, preview });
+        mandelbrot.draw({ name, options: options && { ...options }, view, scale,
+          palette: name === 'rauzy' ? geometry : escape, width, height, preview });
         return;
       }
       const { width, height } = canvas;

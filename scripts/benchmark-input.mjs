@@ -17,6 +17,7 @@ const { values: options } = parseArgs({
     ref: { type: 'string' },
     diagram: { type: 'string', multiple: true },
     seconds: { type: 'string' },
+    'wheel-delta': { type: 'string', default: '74' },
     settle: { type: 'boolean', default: false },
     preview: { type: 'boolean', default: false },
     exhibits: { type: 'boolean', default: false },
@@ -42,6 +43,8 @@ const runs = Number(options.runs);
 assert(Number.isInteger(runs) && runs > 0, 'Expected a positive repeat count');
 const inputDpr = Number(options.dpr);
 assert(Number.isFinite(inputDpr) && inputDpr > 0, 'Expected a positive device pixel ratio');
+const wheelDelta = Number(options['wheel-delta']);
+assert(Number.isFinite(wheelDelta) && wheelDelta > 0, 'Expected a positive wheel delta');
 assert(!(options.settle && options.record), 'Use --record with the input benchmark');
 assert(!(options.settle && options.preview), 'Choose either --settle or --preview');
 assert(!options.restart || options.preview, 'Use --restart with --preview');
@@ -139,7 +142,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-function installInputRecorder(measureRecording, measurePreview, profileDla) {
+function installInputRecorder(measureRecording, measurePreview, wheelDelta, profileDla) {
   const pending = [];
   let lastInput = 0;
   let measuring = false;
@@ -319,7 +322,7 @@ function installInputRecorder(measureRecording, measurePreview, profileDla) {
       } else {
         if (zoomMeasuring) matchingInput = { time: lastInput };
         surface.dispatchEvent(new WheelEvent('wheel', {
-          deltaY: Math.floor(index / 12) % 2 ? 74 : -74,
+          deltaY: Math.floor(index / 12) % 2 ? wheelDelta : -wheelDelta,
           clientX: x, clientY: y, bubbles: true, cancelable: true,
         }));
       }
@@ -522,7 +525,7 @@ try {
     await cdp('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
   }
   await cdp('Page.addScriptToEvaluateOnNewDocument', {
-    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${profileDla})`,
+    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta}, ${profileDla})`,
   });
   const chromeInfo = await (await fetch(`${debugging}/json/version`)).json();
   console.log(chromeInfo.Browser);

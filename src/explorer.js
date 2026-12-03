@@ -720,7 +720,7 @@ async function start() {
     exhibitControls.select(name, shared?.options, Boolean(mandelbrotReturn));
     updateTourControls();
     await prepareView();
-    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford', 'lyapunov'].includes(diagram)) previewMotion();
+    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford', 'lyapunov', 'rauzy'].includes(diagram)) previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
@@ -784,7 +784,8 @@ async function start() {
         const options = initialExhibitOptions(name);
         if (name === 'dla') options.particles = 450;
         thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot',
-          view, width, height, scale: worldSpan(name, width / height), palette: palettes[0].escape });
+          view, width, height, scale: worldSpan(name, width / height),
+          palette: name === 'rauzy' ? palettes[0].geometry : palettes[0].escape });
       } else if (diagrams[name].solid) {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         try {
