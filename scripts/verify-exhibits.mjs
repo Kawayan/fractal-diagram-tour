@@ -383,7 +383,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     if (diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
     await waitForFinalFrame();
-    const { drag, zoom, recordCopies, dlaZoom } = await evaluate('endBench()');
+    const { drag, zoom, recordCopies, dlaZoom, rauzyPaint } = await evaluate('endBench()');
     const settle = await timeToFinalFrame();
     let zoomRecording;
     if (recording) {
@@ -419,11 +419,21 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     }
     const zoomTimings = diagram === 'dla' ? Object.fromEntries(Object.entries(zoomSamples)
       .map(([key, values]) => [key, values.length ? p95(values) : null])) : undefined;
+    const rauzyTimings = rauzyPaint.length ? {
+      computeP95: p95(rauzyPaint.map(({ compute }) => compute)),
+      paintP95: p95(rauzyPaint.map(({ paint }) => paint)),
+      width: rauzyPaint[0].width, height: rauzyPaint[0].height, frames: rauzyPaint.length,
+    } : undefined;
+    if (diagram === 'rauzy') {
+      const [width, height] = await evaluate('[document.querySelector("#classic-view").width, document.querySelector("#classic-view").height]');
+      assert(rauzyPaint.length > 0 && rauzyPaint.every((frame) => frame.width === width && frame.height === height),
+        'Rauzy must render at the canvas pixel dimensions during camera motion');
+    }
     console.log(JSON.stringify({ viewport, standalone, diagram, recording, highlight, dragP95: p95(drag), zoomP95: p95(zoom),
       dragSettleMs: dragSettle, settleMs: raster ? +settle.toFixed(1) : null, samples, growthVideo, zoomTimings,
       zoomFrames: diagram === 'dla' ? dlaZoom.frame.length : undefined,
       zoomCaptureFps: capture.length > 1 ? +((capture.length - 1) * 1000 / (capture.at(-1) - capture[0])).toFixed(1) : undefined,
-      zoomRecording }));
+      zoomRecording, rauzyTimings }));
   }
 }
 

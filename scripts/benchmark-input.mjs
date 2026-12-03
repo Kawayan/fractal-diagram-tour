@@ -35,7 +35,7 @@ const root = new URL('../', import.meta.url);
 const pagesPath = '/fractal-diagram-tour/';
 const names = ['bloom', 'rosette', 'labyrinth', 'ripples', 'koch', 'triangle', 'carpet', 'mandelbrot'];
 const diagrams = options.diagram ?? (options.exhibits ? exhibitNames : names);
-const profileDla = Boolean(options.exhibits && diagrams.includes('dla'));
+const profileRaster = Boolean(options.exhibits && diagrams.some((name) => name === 'dla' || name === 'rauzy'));
 assert(diagrams.every((name) => [...names, ...exhibitNames].includes(name)), 'Unknown diagram');
 const duration = Number(options.seconds ?? (options.settle ? '0.5' : options.preview || options.exhibits ? '1' : '5')) * 1000;
 assert(Number.isFinite(duration) && duration > 0, 'Expected a positive number of seconds per gesture');
@@ -62,7 +62,7 @@ if (options.exhibits) {
   hooks['explorer.js'].push(['    const zoomLevel = isPattern()', '    if (!isRaster()) globalThis.exhibitPaint?.(diagram, false);']);
   hooks['classic-renderer.js'].push(['onMandelbrotFrame?.', 'globalThis.exhibitPaint?.(job.name, job.preview, job);']);
 }
-if (options.settle || options.preview || profileDla) {
+if (options.settle || options.preview || profileRaster) {
   hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
     '    previewTimer = setTimeout(() => {\n      globalThis.benchIdle?.();', true]);
   const moduleWorker = !options.ref || Boolean(execFileSync('git', [
@@ -142,7 +142,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-function installInputRecorder(measureRecording, measurePreview, wheelDelta, profileDla) {
+function installInputRecorder(measureRecording, measurePreview, wheelDelta, profileRaster) {
   const pending = [];
   let lastInput = 0;
   let measuring = false;
@@ -165,6 +165,7 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
   let staleFullFrames;
   let dlaZoom;
   let zoomMeasuring;
+  let rauzyPaint;
   if (measureRecording) {
     const outputs = new WeakSet();
     const staging = new WeakSet();
@@ -201,7 +202,7 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
     const now = performance.now();
     for (const { kind, time, dispatched } of pending.splice(0)) {
       samples[kind].push(now - time);
-      if (profileDla && kind === 'zoom') {
+      if (profileRaster && kind === 'zoom') {
         dlaZoom.input.push(dispatched - time);
         dlaZoom.drawWait.push(now - dispatched);
       }
@@ -218,6 +219,10 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
   };
   window.benchImage = (job) => {
     const times = timing.get(job);
+    if (measuring && job.name === 'rauzy' && times?.ready && job.preview) {
+      const sample = { compute: times.compute, paint: performance.now() - times.ready, width: job.width, height: job.height };
+      rauzyPaint.push(sample);
+    }
     if (zoomMeasuring && job.name === 'dla') {
       const surface = document.querySelector('#classic-view');
       dlaZoom.nativeResolution &&= job.width === surface.width && job.height === surface.height;
@@ -286,16 +291,17 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
     staleFullFrames = 0;
     samples = { drag: [], zoom: [] };
     dlaZoom = { input: [], drawWait: [], frame: [], compute: [], handoff: [], paint: [], copy: [], capture: [], nativeResolution: true };
+    rauzyPaint = [];
     zoomMeasuring = false;
   };
   window.endBench = () => {
     measuring = false;
     zoomMeasuring = false;
-    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches, staleFullFrames, dlaZoom,
+    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches, staleFullFrames, dlaZoom, rauzyPaint,
       lastInputPreviewed: Boolean(matchingInput && matchingInput === drawnInput) };
   };
   window.sendBench = async (kind, duration) => {
-    zoomMeasuring = profileDla && kind === 'zoom';
+    zoomMeasuring = profileRaster && kind === 'zoom';
     const surface = document.querySelector('#view');
     const bounds = surface.getBoundingClientRect();
     const x = bounds.x + bounds.width / 2;
@@ -525,7 +531,7 @@ try {
     await cdp('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
   }
   await cdp('Page.addScriptToEvaluateOnNewDocument', {
-    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta}, ${profileDla})`,
+    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta}, ${profileRaster})`,
   });
   const chromeInfo = await (await fetch(`${debugging}/json/version`)).json();
   console.log(chromeInfo.Browser);

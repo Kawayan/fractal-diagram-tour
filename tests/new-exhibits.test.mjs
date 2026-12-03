@@ -158,6 +158,21 @@ test('Rauzy preview and detail draw all three regions and retain the palette', a
   assert.deepEqual(await render(true), coarse);
 });
 
+test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async () => {
+  const level = 3n;
+  const view = { x: toViewFixed(0.52) << level, y: toViewFixed(0.23) << level, level, phase: 0 };
+  const palette = ['#000000', '#ff0000', '#00ff00', '#0000ff'];
+  const width = 1580;
+  const height = 1012;
+  for (const preview of [true, false]) {
+    const pixels = new Uint32Array(await renderMandelbrot({
+      name: 'rauzy', view, palette, scale: 2.65, width, height, preview,
+    }, () => true));
+    assert.equal(pixels.length, width * height);
+    assert(!pixels.includes(0xff000000));
+  }
+});
+
 test('every diagram has a readable default shared view, including new option choices', () => {
   assert.equal(Object.keys(diagrams).length, 46);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };

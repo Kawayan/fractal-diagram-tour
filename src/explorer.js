@@ -608,8 +608,8 @@ async function start() {
     const unitSize = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
-    // Start computing the full-resolution comparison in the wheel handler.
-    if (diagram === 'dla' && exhibitControls.options.compare) drawRasterInput();
+    // Start computing the full-resolution frame in the wheel handler.
+    if (diagram === 'rauzy' || (diagram === 'dla' && exhibitControls.options.compare)) drawRasterInput();
   }, { passive: false });
 
   function clearPointers() {
@@ -783,7 +783,7 @@ async function start() {
         });
         const options = initialExhibitOptions(name);
         if (name === 'dla') options.particles = 450;
-        thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot',
+        thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot', thumbnail: true,
           view, width, height, scale: worldSpan(name, width / height),
           palette: name === 'rauzy' ? palettes[0].geometry : palettes[0].escape });
       } else if (diagrams[name].solid) {
