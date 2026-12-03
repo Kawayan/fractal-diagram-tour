@@ -7,10 +7,14 @@ export const exhibitNames = Object.keys(diagramCatalog);
 function installExhibitObservers() {
   window.exhibitFrames = {};
   window.addEventListener('pointerdown', (event) => { window.exhibitPointerId = event.pointerId; }, true);
-  window.exhibitPaint = (name, preview) => {
+  window.exhibitPaint = (name, preview, job) => {
     if (!preview) {
       const frame = window.exhibitFrames[name];
-      window.exhibitFrames[name] = { count: (frame?.count ?? 0) + 1, time: performance.now() };
+      window.exhibitFrames[name] = {
+        count: (frame?.count ?? 0) + 1, time: performance.now(),
+        width: job?.width, height: job?.height, particles: job?.options?.particles,
+        compare: job?.options?.compare, highlightFrom: job?.options?.highlightFrom,
+      };
     }
   };
   window.sampleExhibitCanvas = (selector) => {
@@ -270,13 +274,44 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await evaluate(`document.querySelector('#view').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`);
       assert(Number((await camera()).get('pitch')) < Number(dragged.get('pitch')), 'ArrowUp should retain its pitch direction');
     }
+    let growthVideo;
     if (diagram === 'dla') {
       await change('#dla-seed', '207');
       await click('[data-action=dla-reset]');
       await waitFor('document.querySelector("#dla-particles").value === "1 粒子"');
-      await click('[data-action=dla-play]');
-      await waitFor('parseInt(document.querySelector("#dla-particles").value) > 30');
+      assert.equal(await evaluate('document.querySelector("#dla-speed").valueAsNumber'), 120);
+      await change('#dla-speed', '10');
+      const speedChange = await evaluate(`new Promise((resolve, reject) => {
+        const count = document.querySelector('#dla-particles');
+        const speed = document.querySelector('#dla-speed');
+        const counts = [];
+        const observer = new MutationObserver(() => {
+          counts.push(parseInt(count.value));
+          if (counts.length === 1) {
+            speed.value = speed.max;
+            speed.dispatchEvent(new Event('input', { bubbles: true }));
+          } else {
+            clearTimeout(timeout);
+            observer.disconnect();
+            resolve({ counts, label: speed.getAttribute('aria-valuetext') });
+          }
+        });
+        const timeout = setTimeout(() => {
+          observer.disconnect();
+          reject(Error('DLA did not advance after changing the growth speed'));
+        }, 5000);
+        observer.observe(count, { childList: true });
+        document.querySelector('[data-action=dla-play]').click();
+      })`);
+      assert.deepEqual(speedChange, { counts: [2, 50], label: '毎秒480粒子' });
+      await waitFor('window.exhibitFrames.dla?.particles > 30');
+      assert(await evaluate(`(() => {
+        const { width, height } = document.querySelector('#classic-view');
+        const frame = window.exhibitFrames.dla;
+        return frame.width === width && frame.height === height;
+      })()`), 'DLA growth must render at the canvas pixel dimensions');
       await afterPaint(diagram, () => click('[data-action=dla-play]'));
+      await change('#dla-speed', '120');
       for (const shape of ['1', '2']) {
         await afterPaint(diagram, () => change('#dla-shape', shape));
         assert.equal(new URLSearchParams((await share()).slice(1)).get('shape'), shape);
@@ -284,10 +319,42 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await click('[data-action=dla-play]');
       await waitFor('Number(document.querySelector("#dla-particles").value.match(/[0-9]+/)?.[0]) > 30');
       await afterPaint(diagram, () => click('[data-action=dla-play]'));
+      await afterPaint(diagram, () => change('#dla-timeline', '40'));
+      await waitFor('window.exhibitFrames.dla?.particles === 40');
+      const step40 = await evaluate('document.querySelector("#classic-view").toDataURL()');
+      await afterPaint(diagram, () => click('[data-action=dla-back]'));
+      await waitFor('window.exhibitFrames.dla?.particles === 39');
+      await afterPaint(diagram, () => click('[data-action=dla-step]'));
+      await waitFor('window.exhibitFrames.dla?.particles === 40');
+      assert.equal(await evaluate('document.querySelector("#classic-view").toDataURL()'), step40);
+      await afterPaint(diagram, () => click('#dla-recent'));
+      await click('[data-action=dla-step]');
+      await waitFor('window.exhibitFrames.dla?.particles === 41 && window.exhibitFrames.dla?.highlightFrom === 40');
+      await waitFor('window.exhibitFrames.dla?.particles === 41 && window.exhibitFrames.dla?.highlightFrom === undefined');
+      await afterPaint(diagram, () => click('#dla-recent'));
+      await afterPaint(diagram, () => click('#dla-compare'));
+      await waitFor('window.exhibitFrames.dla?.compare === 1 && document.querySelector("#dla-particles").value === "追加 40 粒子"');
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('compare'), '1');
+      if (recording) {
+        await afterPaint(diagram, () => click('[data-highlight]'));
+        await afterPaint(diagram, () => click('[data-action=dla-reset]'));
+        const oldGrowthDownload = await startRecording();
+        await click('[data-action=dla-play]');
+        await waitFor('window.exhibitFrames.dla?.particles >= 121');
+        await afterPaint(diagram, () => click('[data-action=dla-play]'));
+        await sleep(400);
+        await stopRecording(oldGrowthDownload);
+        const playback = await evaluate(`(${verifyPlayback})()`);
+        assert(playback.seconds > 0.8 && playback.motion > 0.02 && playback.finalError < playback.earlierError,
+          `The saved video did not show the cluster growing at a fixed camera position: ${JSON.stringify(playback)}`);
+        growthVideo = { width: playback.width, height: playback.height, seconds: playback.seconds };
+      }
+      await afterPaint(diagram, () => click('[data-highlight]'));
+      await afterPaint(diagram, () => change('#dla-timeline', '121'));
     }
 
     const oldDownload = recording ? await startRecording() : null;
-    if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
+    if (diagram === 'dla') await click('[data-action=dla-play]');
     if (diagramCatalog[diagram].options?.progress) {
       const initialProgress = new URLSearchParams((await share()).slice(1)).get('progress');
       await click('[data-action=path-play]');
@@ -308,12 +375,13 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await afterPaint(diagram, () => click(startingView));
     }
     await drive('zoom');
-    if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
+    if (diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
     const raster = diagramCatalog[diagram].raster;
     await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
-    const { drag, zoom, recordCopies } = await evaluate('endBench()');
+    const { drag, zoom, recordCopies, dlaZoom } = await evaluate('endBench()');
     const settle = await evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
+    let zoomRecording;
     if (recording) {
       await sleep(400);
       try {
@@ -323,7 +391,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       }
       const playback = await evaluate(`(${verifyPlayback})(${diagramCatalog[diagram].pattern !== undefined})`);
       assert(playback.seconds > 0.3, `${diagram} saved an empty recording`);
-      if (diagram === 'dla') assert(playback.motion > 0.02, 'The DLA recording did not capture changing frames');
+      if (diagram === 'dla') {
+        assert(playback.motion > 0.02, 'The DLA recording did not capture changing frames');
+        zoomRecording = { decodedFrames: playback.decodedFrames, medianFps: +playback.medianFps.toFixed(1) };
+      }
     }
     const samples = Math.ceil(duration / 33);
     assert.equal(drag.length, samples, `${diagram} drag input count`);
@@ -338,8 +409,17 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
     const p95 = (data) => +data.toSorted((a, b) => a - b)[Math.ceil(data.length * 0.95) - 1].toFixed(1);
+    const { nativeResolution, capture, ...zoomSamples } = dlaZoom;
+    if (diagram === 'dla') {
+      assert(nativeResolution && zoomSamples.frame.length > 0, 'DLA zoom must present native-resolution frames');
+    }
+    const zoomTimings = diagram === 'dla' ? Object.fromEntries(Object.entries(zoomSamples)
+      .map(([key, values]) => [key, values.length ? p95(values) : null])) : undefined;
     console.log(JSON.stringify({ viewport, standalone, diagram, recording, highlight, dragP95: p95(drag), zoomP95: p95(zoom),
-      settleMs: raster ? +settle.toFixed(1) : null, samples }));
+      settleMs: raster ? +settle.toFixed(1) : null, samples, growthVideo, zoomTimings,
+      zoomFrames: diagram === 'dla' ? dlaZoom.frame.length : undefined,
+      zoomCaptureFps: capture.length > 1 ? +((capture.length - 1) * 1000 / (capture.at(-1) - capture[0])).toFixed(1) : undefined,
+      zoomRecording }));
   }
 }
 

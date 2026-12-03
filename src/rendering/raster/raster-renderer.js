@@ -51,8 +51,8 @@ export function createMandelbrotRenderer(present, onError) {
   return {
     draw(job) {
       job.id = ++nextId;
-      // Keep the newest view queued while a preview is rendering.
-      if (active?.preview) pending = job;
+      // Let DLA publish completed growth frames even if particle updates outpace rendering.
+      if (active?.preview || (active?.name === 'dla' && job.name === 'dla')) pending = job;
       else send(job);
     },
     cancel() {

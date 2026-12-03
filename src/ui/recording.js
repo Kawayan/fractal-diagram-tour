@@ -1,6 +1,7 @@
-const videoFormats = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+// Prefer VP9 for high-DPI Canvas recordings and keep VP8 for browser compatibility.
+const videoFormats = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
 
-export function setupRecording(button, download, status, viewSize, drawFirstFrame) {
+export function setupRecording(button, download, status, viewSize, drawFirstFrame, preferSoftwareCapture) {
   const supported = typeof window.MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
   const framesPerSecond = 30;
   const frameInterval = 1000 / framesPerSecond;
@@ -101,13 +102,20 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
     const output = document.createElement('canvas');
     output.width = width;
     output.height = height;
-    const drawing = output.getContext('2d', { alpha: false });
+    const softwareCapture = Boolean(preferSoftwareCapture());
+    const drawing = output.getContext('2d', { alpha: false, willReadFrequently: softwareCapture });
     let stream;
     let next;
     try {
       if (!drawing) throw new Error('Recording canvas unavailable');
-      stream = output.captureStream(framesPerSecond);
-      const [track] = stream.getVideoTracks();
+      // The comparison already schedules changed frames at up to 30 Hz.
+      stream = output.captureStream(softwareCapture ? 0 : framesPerSecond);
+      let [track] = stream.getVideoTracks();
+      if (softwareCapture && typeof track?.requestFrame !== 'function') {
+        track?.stop();
+        stream = output.captureStream(framesPerSecond);
+        [track] = stream.getVideoTracks();
+      }
       const mimeType = videoFormats.find((type) => MediaRecorder.isTypeSupported?.(type));
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       next = { recorder, stream, track, output, drawing, width, height, lastFrame: -Infinity, chunks: [] };
@@ -120,7 +128,8 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
         save(next);
       };
       session = next;
-      recorder.start(1000);
+      // The download is available after stopping, so request a finalized recording.
+      recorder.start();
       drawFirstFrame();
       status.textContent = '';
       updateButton();

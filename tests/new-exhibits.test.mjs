@@ -7,6 +7,7 @@ import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
 import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
+import { dlaPanels } from '../src/view/dla-layout.js';
 import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
 import { palettes } from '../src/rendering/palettes.js';
 import { automatonRows, growDla } from '../src/diagrams/point-exhibits.js';
@@ -224,7 +225,7 @@ test('a DLA seed recreates exactly the same cluster prefix and shared state', as
     occupied.add(`${x},${y}`);
   }
   const camera = { x: 100n, y: -40n, level: 2n, phase: 0.2 };
-  for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2 }], ['pythagoras', { angle: 32 }],
+  for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2, compare: 1, showRecent: 1 }], ['pythagoras', { angle: 32 }],
     ['dragon', { generation: 8, progress: 0.25, playback: 1 }], ['flame', { preset: 1 }]]) {
     const hash = encodeSharedView(diagram, 1, camera, options);
     assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram, palette: 1, camera, options });
@@ -240,6 +241,34 @@ test('DLA seeds are distinct, and the circular seed and stopped cluster are repr
   assert(ring.every(([x, y]) => x * x + y * y >= 43));
   assert.deepEqual(stopped.slice(0, ring.length), ring);
   assert.deepEqual(await growDla(7, 35, () => true, 2), stopped);
+});
+
+test('DLA comparison renders each seed at the same scale and marks only newly added particles', async () => {
+  const scale = 0.7;
+  const options = { seed: 207, particles: 2, shape: 0, compare: 1, showRecent: 1, highlightFrom: 1 };
+  const job = {
+    name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 },
+    scale, palette: palettes[7].escape, options,
+  };
+  const render = async (changes) => new Uint32Array(await renderMandelbrot({ ...job, ...changes }, () => true));
+  for (const [width, height] of [[99, 51], [51, 99]]) {
+    const comparison = await render({ width, height });
+    for (const panel of dlaPanels(width, height)) {
+      const single = await render({ width: panel.width, height: panel.height,
+        scale: scale * panel.height / Math.min(panel.width, panel.height),
+        options: { ...options, compare: 0, shape: panel.shape } });
+      assert(single.includes(0xff72edff));
+      for (let row = 0; row < panel.height; row++) {
+        const start = (panel.y + row) * width + panel.x;
+        assert.deepEqual(comparison.subarray(start, start + panel.width),
+          single.subarray(row * panel.width, (row + 1) * panel.width));
+      }
+    }
+    const seedOnly = await render({ width, height, options: { ...options, particles: 1, highlightFrom: undefined } });
+    assert(!seedOnly.includes(0xff72edff));
+    assert.notDeepEqual(comparison, seedOnly);
+    assert.deepEqual(await render({ width, height }), comparison);
+  }
 });
 
 test('automaton rules 90 and 150 produce different first rows', () => {
