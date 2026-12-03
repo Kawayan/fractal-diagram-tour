@@ -4969,8 +4969,8 @@ i2,magnitude);let re2=xx-yy,im=2*x2*y2;for(let degree=2;degree<power;degree++)[r
 [re2+.5667-.5*previousX,im-.5*previousY,x2,y2]}else{x2=re2+px;y2=(name==="tricorn"?-im:im)+py}}return null}}function createNewtonSampler(view,scale,width,height,iterations,degree){
 const{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.min(iterations,120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},
 (_2,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<
-limit;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root=(degree+
-Math.round(Math.atan2(y2,x2)/sector))%degree;const[rx,ry]=roots[root];if((x2-rx)**2+(y2-ry)**2<1e-12)return root+.85/(1+i2*.08)}let re2=xx-yy,im=2*x2*y2;for(let exponent=2;exponent<
+limit;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root2=(degree+
+Math.round(Math.atan2(y2,x2)/sector))%degree;const[rx,ry]=roots[root2];if((x2-rx)**2+(y2-ry)**2<1e-12)return root2+.85/(1+i2*.08)}let re2=xx-yy,im=2*x2*y2;for(let exponent=2;exponent<
 degree-1;exponent++)[re2,im]=[re2*x2-im*y2,re2*y2+im*x2];const denominator=degree*(re2*re2+im*im);y2=(degree-1)*y2/degree-im/denominator;x2=(degree-1)*x2/degree+
 re2/denominator}return null}}async function renderMandelbrotWasm(kernel,{view,scale,palette,width,height,preview},iterations,colors,isCurrent){const{left,top,step}=shallowViewport(
 view,scale,width,height);const frame=kernel.mandelbrot_frame(width,height,iterations,preview?0:1,left,top,step,palette.frequency??.28,palette.offset??0,colors.length);
@@ -4992,7 +4992,7 @@ view,scale,width,height,iterations,newtonDegree);else if(["multibrot","tricorn",
 iterations,options);else sample=createShallowSampler(view,scale,width,height,iterations);const bands=colors.length-1;const frequency=palette.frequency??.28;const offset=palette.
 offset??0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-Number(deepMandelbrotLevel))/
 24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log1p(escape)+detail*escape};const colorIndex=value=>{
-if(value===-1)return bands;if(name==="newton"){const root=Math.floor(value);return Math.floor(bands*(.02+(root+(value-root)*.8)*.45/newtonDegree))}const phase=value*
+if(value===-1)return bands;if(name==="newton"){const root2=Math.floor(value);return Math.floor(bands*(.02+(root2+(value-root2)*.8)*.45/newtonDegree))}const phase=value*
 frequency+offset;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};let sliceStart=performance.now();for(let row=0;row<height;row++){for(let column=0;column<
 width;column++){const index=row*width+column;const value=tone(sample(column,row));pixels[index]=colors[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%
 8===0&&performance.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}if(performance.now()-
@@ -5519,7 +5519,18 @@ program);gl2.uniform2f(uniforms.resolution,w2,h2);gl2.uniform3fv(uniforms.eye,in
 orbit.map(value=>-value));gl2.uniform3fv(uniforms.right,right);gl2.uniform3fv(uniforms.up,up);const[background,low,mid,high]=palette;gl2.uniform3fv(uniforms.background,
 color(background));gl2.uniform3fv(uniforms.face,color(depth?mid:low));gl2.uniform3fv(uniforms.highlight,color(high));gl2.uniform1f(uniforms.lens,(inside?.86/Math.
 sqrt(zoom):.43)*Math.max(1,.85*h2/w2));gl2.uniform1i(uniforms.depth,depth);gl2.drawArrays(gl2.TRIANGLES,0,3);return surface},dispose(){gl2.deleteProgram(program);
-gl2.getExtension("WEBGL_lose_context")?.loseContext()}}}var classicMinLevel=-4n;var iterationDegree={initial:3,choices:{3:"3",4:"4",5:"5"}};var curveProgress={initial:1,min:0,max:1};var curvePlaybackModes={once:0,repeat:1,
+gl2.getExtension("WEBGL_lose_context")?.loseContext()}}}var subdivision=[[[2,0],[2,1],[0,0]],[[4,0],[5,0],[4,2]],[[4,1],[4,2],[2,1]],[[2,0],[2,1],[4,0]],[[4,1],[4,0],[2,1]]];function subdividePinwheel([right,short,long]){
+const sx=short[0]-right[0],sy=short[1]-right[1];const lx=long[0]-right[0],ly=long[1]-right[1];return subdivision.map(triangle=>triangle.map(([x2,y2])=>{const u2=(x2-
+2*y2)/5;const v2=(10-2*x2-y2)/10;return[right[0]+u2*sx+v2*lx,right[1]+u2*sy+v2*ly]}))}var root=[[1.5,1],[2.5,-1],[-2.5,-1]];var sections;function buildSection([
+a2,b2,c2]){const bounds=[Math.min(a2[0],b2[0],c2[0]),Math.max(a2[1],b2[1],c2[1]),Math.max(a2[0],b2[0],c2[0]),Math.min(a2[1],b2[1],c2[1])];const fills=[new Path2D,
+new Path2D,new Path2D];const edges=new Path2D;function append(triangle,depth){if(depth){for(const child of subdividePinwheel(triangle))append(child,depth-1);return}
+const[right,short,long]=triangle;const angle=Math.atan2(long[1]-right[1],long[0]-right[0]);const band=Math.floor((angle+Math.PI)*3/(2*Math.PI))%3;const fill=fills[band];
+fill.moveTo(...right);fill.lineTo(...short);fill.lineTo(...long);fill.closePath()}append([a2,b2,c2],3);for(const path of fills)edges.addPath(path);return{bounds,
+fills,edges}}function drawPinwheel(context,project,visible,palette){sections??=subdividePinwheel(root).flatMap(subdividePinwheel).map(buildSection);const[originX,
+originY]=project(0,0);const[unitX,unitY]=project(1,1);const scaleX=unitX-originX,scaleY=unitY-originY;context.save();context.transform(scaleX,0,0,scaleY,originX,
+originY);context.strokeStyle=palette[0];context.lineWidth=.65/scaleX;for(const{bounds:[left,top,right,bottom],fills,edges}of sections){const[x1,y1]=project(left,
+top);const[x2,y2]=project(right,bottom);if(!visible(x1-1,y1-1,x2+1,y2+1))continue;for(const[index,path]of fills.entries()){context.fillStyle=palette[index+1];context.
+fill(path)}context.stroke(edges)}context.restore()}var classicMinLevel=-4n;var iterationDegree={initial:3,choices:{3:"3",4:"4",5:"5"}};var curveProgress={initial:1,min:0,max:1};var curvePlaybackModes={once:0,repeat:1,
 generations:2};var curveMode={initial:0,legacy:0,choices:{0:"1回",1:"繰り返す",2:"世代を進める"}};var curveOptions=(initial,min,max,legacy)=>({generation:{
 initial,min,max,integer:true,legacy},progress:curveProgress,playback:curveMode});var solidOptions={yaw:{initial:.62,min:-Math.PI,max:Math.PI},pitch:{initial:.34,
 min:-1.5,max:1.5},depth:{initial:2,min:0,max:4,integer:true}};var juliaPresets=[["バシリカ",-1,0],["ウサギ",-.12256117,.74486177],["枝の迷路",-.8,.156],
@@ -5605,13 +5616,15 @@ maxLevel:7n,label:"セル・オートマトン",english:"Cellular Automaton",det
 span:4.9,yScale:1,focus:[0n,0n],highlights:[["256世代の変化",0,0,0],["三角形の細部",0,-.53,2.15]],options:{rule:{initial:90,choices:{90:"ルール90",
 150:"ルール150"}}}},penrose:{group:"geometry",maxLevel:7n,label:"ペンローズ・タイル",english:"Penrose Tiling",detail:"ひし形、または凧と矢の組で、同じ並びが平行移動では繰り返さな\
 い模様を作ります。",span:5.4,yScale:1,focus:[0n,0n],highlights:[["模様の全体",0,0,0],["タイルの接点",.3,-.25,2]],options:{mode:{initial:0,choices:{
-0:"ひし形",1:"凧と矢"}}}},tetra:{group:"solid",solid:true,maxLevel:4n,label:"シェルピンスキーの四面体",english:"Sierpiński Tetrahedron",detail:"\
-四面体を分割し、4つの頂点に接する小さな四面体を残します。",span:3,yScale:1,focus:[0n,0n],highlights:[["四面体の全体",0,0,0],["\
-頂点まわりの穴",0,0,1.25]],options:solidOptions},bulb:{group:"solid",solid:true,maxLevel:4n,label:"マンデルバルブ",english:"Mandelbulb",detail:"球座\
-標の半径と角度に8次の反復を使い、立体の細かい隆起を描きます。",span:3,yScale:1,focus:[0n,0n],highlights:[["正面の隆起",0,0,0],
-["側面の細部",0,0,1.15]],options:solidOptions}};function initialExhibitOptions(name){const{options,presets}=diagrams[name]??{};if(presets)return{...presets[0].
-options};if(options)return Object.fromEntries(Object.entries(options).map(([key,{initial}])=>[key,initial]))}function worldSpan(name,aspect){const{span,narrowAspect=.8}=diagrams[name];
-return span*Math.max(1,narrowAspect/aspect)}function geometryViewport(view,width,height,factor,yScale){const halfWidth=toViewFixed((width/2+16)/factor);const halfHeight=toViewFixed((height/2+16)/(factor*yScale));
+0:"ひし形",1:"凧と矢"}}}},pinwheel:{group:"geometry",maxLevel:5n,label:"ピンホイール・タイリング",english:"Pinwheel Tiling",detail:"1対2の直角三角形を\
+5枚の相似な三角形に分ける操作を繰り返します。色で三角形の向きを見比べられます。",span:4.2,narrowAspect:1.25,yScale:1,focus:[
+toViewFixed(.85),toViewFixed(-.4)],highlights:[["三角形の全体",0,0,0],["向きが混ざる部分",.85,-.4,2]]},tetra:{group:"solid",solid:true,maxLevel:4n,
+label:"シェルピンスキーの四面体",english:"Sierpiński Tetrahedron",detail:"四面体を分割し、4つの頂点に接する小さな四面体を残します。",
+span:3,yScale:1,focus:[0n,0n],highlights:[["四面体の全体",0,0,0],["頂点まわりの穴",0,0,1.25]],options:solidOptions},bulb:{group:"solid",solid:true,
+maxLevel:4n,label:"マンデルバルブ",english:"Mandelbulb",detail:"球座標の半径と角度に8次の反復を使い、立体の細かい隆起を描きます。",
+span:3,yScale:1,focus:[0n,0n],highlights:[["正面の隆起",0,0,0],["側面の細部",0,0,1.15]],options:solidOptions}};function initialExhibitOptions(name){const{
+options,presets}=diagrams[name]??{};if(presets)return{...presets[0].options};if(options)return Object.fromEntries(Object.entries(options).map(([key,{initial}])=>[
+key,initial]))}function worldSpan(name,aspect){const{span,narrowAspect=.8}=diagrams[name];return span*Math.max(1,narrowAspect/aspect)}function geometryViewport(view,width,height,factor,yScale){const halfWidth=toViewFixed((width/2+16)/factor);const halfHeight=toViewFixed((height/2+16)/(factor*yScale));
 const extent=halfWidth>halfHeight?halfWidth:halfHeight;return{size:viewUnit<<view.level,localLimit:8n*extent,visible:(left,top,right,bottom)=>right>=-halfWidth&&
 left<=halfWidth&&bottom<=halfHeight&&top>=-halfHeight}}function visitTiles(name,view,width,height,factor,yScale,visit){const viewport=geometryViewport(view,width,
 height,factor,yScale);const size=viewport.size;const stack=[[-size/2n-view.x,size/2n-view.y,size]];while(stack.length){const[left,top,span]=stack.pop();if(!viewport.
@@ -5645,24 +5658,25 @@ yScale;const project=(x2,y2)=>[width/2+x2*factor,height/2-y2*factor*yScale];cons
 createLinearGradient(0,height,width,0);gradient.addColorStop(0,low);gradient.addColorStop(.5,mid);gradient.addColorStop(1,high);const backdrop=context.createRadialGradient(
 width/2,height/2,0,width/2,height/2,Math.max(width,height)*.68);backdrop.addColorStop(0,background);backdrop.addColorStop(1,edge);context.fillStyle=backdrop;context.
 fillRect(0,0,width,height);context.fillStyle=gradient;context.strokeStyle=gradient;context.beginPath();const visible=(left,top,right,bottom)=>right>=0&&left<=width&&
-bottom>=0&&top<=height;if(options?.progress!==void 0||["pythagoras","apollonian","cantor","ford","plant","penrose"].includes(name)){const zoom=2**Number(view.level);
-const projectExhibit=(x2,y2)=>project(x2*zoom-fromViewFixed(view.x),y2*zoom-fromViewFixed(view.y));const appearance=[background,low,mid,high];if(options?.progress!==
-void 0)drawExhibitPath(context,name,options,projectExhibit,appearance,visible);else if(name==="pythagoras")drawPythagorasTree(context,options.angle,projectExhibit,
+bottom>=0&&top<=height;if(options?.progress!==void 0||["pythagoras","apollonian","cantor","ford","plant","penrose","pinwheel"].includes(name)){const zoom=2**Number(
+view.level);const projectExhibit=(x2,y2)=>project(x2*zoom-fromViewFixed(view.x),y2*zoom-fromViewFixed(view.y));const appearance=[background,low,mid,high];if(options?.
+progress!==void 0)drawExhibitPath(context,name,options,projectExhibit,appearance,visible);else if(name==="pythagoras")drawPythagorasTree(context,options.angle,projectExhibit,
 factor*zoom,appearance,visible,preview);else if(name==="cantor")drawCantorDust(context,projectExhibit,factor*zoom,appearance,visible);else if(name==="ford")drawFordCircles(
 context,projectExhibit,factor*zoom,appearance,visible);else if(name==="plant")drawPlant(context,options.preset,projectExhibit,appearance,visible);else if(name===
-"penrose")drawPenrose(context,options.mode,projectExhibit,visible,appearance);else drawApollonian(context,projectExhibit,factor*zoom,appearance,visible,preview);
-return}if(name==="carpet"){let square=function(left,top,size){if(!visible(left,top,left+size,top+size))return;if(size<=4){context.rect(left,top,size,size);return}
-const step=size/3;for(let y2=0;y2<3;y2++){for(let x2=0;x2<3;x2++){if(x2!==1||y2!==1)square(left+x2*step,top+y2*step,step)}}};visitTiles(name,view,width,height,factor,
-yScale,(left,top,size)=>{square(...projectFixed(left,top),fromViewFixed(size)*factor)});context.fill()}else if(name==="triangle"){let triangle=function(left,top,size){
-const altitude=size*Math.sqrt(3)/2;if(!visible(left,top,left+size,top+altitude))return;if(size<=4){context.moveTo(left+size/2,top);context.lineTo(left+size,top+
-altitude);context.lineTo(left,top+altitude);context.closePath();if(++pendingTriangles===128){context.fill();context.beginPath();pendingTriangles=0}return}const half=size/
-2;triangle(left+half/2,top,half);triangle(left,top+altitude/2,half);triangle(left+half,top+altitude/2,half)};let pendingTriangles=0;visitTiles(name,view,width,height,
-factor,yScale,(left,top,size)=>{triangle(...projectFixed(left,top),fromViewFixed(size)*factor)});if(pendingTriangles)context.fill()}else{let edge2=function(x1,y1,x2,y2){
-const dx=(x2-x1)/3;const dy=(y2-y1)/3;const margin=Math.hypot(dx,dy);if(!visible(Math.min(x1,x2)-margin,Math.min(y1,y2)-margin,Math.max(x1,x2)+margin,Math.max(y1,
-y2)+margin))return;if(margin<=1.5){context.moveTo(x1,y1);context.lineTo(x2,y2);return}const peakX=(x1+x2)/2-dy*altitude;const peakY=(y1+y2)/2+dx*altitude;edge2(
-x1,y1,x1+dx,y1+dy);edge2(x1+dx,y1+dy,peakX,peakY);edge2(peakX,peakY,x2-dx,y2-dy);edge2(x2-dx,y2-dy,x2,y2)};const altitude=Math.sqrt(3)/2;visitKochEdges(view,width,
-height,factor,yScale,(x1,y1,x2,y2)=>{edge2(...projectFixed(x1,y1),...projectFixed(x2,y2))});context.lineCap="round";context.lineWidth=2.4;context.shadowColor=mid;
-context.shadowBlur=14;context.stroke();context.shadowBlur=0;context.lineWidth=1.1;context.stroke()}}}}function encodeSharedView(diagram,palette,{x:x2,y:y2,level,phase},options){const params=new URLSearchParams({view:"1",diagram,palette:String(palette),x:String(x2),
+"penrose")drawPenrose(context,options.mode,projectExhibit,visible,appearance);else if(name==="pinwheel")drawPinwheel(context,projectExhibit,visible,appearance);else
+drawApollonian(context,projectExhibit,factor*zoom,appearance,visible,preview);return}if(name==="carpet"){let square=function(left,top,size){if(!visible(left,top,
+left+size,top+size))return;if(size<=4){context.rect(left,top,size,size);return}const step=size/3;for(let y2=0;y2<3;y2++){for(let x2=0;x2<3;x2++){if(x2!==1||y2!==
+1)square(left+x2*step,top+y2*step,step)}}};visitTiles(name,view,width,height,factor,yScale,(left,top,size)=>{square(...projectFixed(left,top),fromViewFixed(size)*
+factor)});context.fill()}else if(name==="triangle"){let triangle=function(left,top,size){const altitude=size*Math.sqrt(3)/2;if(!visible(left,top,left+size,top+altitude))
+return;if(size<=4){context.moveTo(left+size/2,top);context.lineTo(left+size,top+altitude);context.lineTo(left,top+altitude);context.closePath();if(++pendingTriangles===
+128){context.fill();context.beginPath();pendingTriangles=0}return}const half=size/2;triangle(left+half/2,top,half);triangle(left,top+altitude/2,half);triangle(left+
+half,top+altitude/2,half)};let pendingTriangles=0;visitTiles(name,view,width,height,factor,yScale,(left,top,size)=>{triangle(...projectFixed(left,top),fromViewFixed(
+size)*factor)});if(pendingTriangles)context.fill()}else{let edge2=function(x1,y1,x2,y2){const dx=(x2-x1)/3;const dy=(y2-y1)/3;const margin=Math.hypot(dx,dy);if(!visible(
+Math.min(x1,x2)-margin,Math.min(y1,y2)-margin,Math.max(x1,x2)+margin,Math.max(y1,y2)+margin))return;if(margin<=1.5){context.moveTo(x1,y1);context.lineTo(x2,y2);
+return}const peakX=(x1+x2)/2-dy*altitude;const peakY=(y1+y2)/2+dx*altitude;edge2(x1,y1,x1+dx,y1+dy);edge2(x1+dx,y1+dy,peakX,peakY);edge2(peakX,peakY,x2-dx,y2-dy);
+edge2(x2-dx,y2-dy,x2,y2)};const altitude=Math.sqrt(3)/2;visitKochEdges(view,width,height,factor,yScale,(x1,y1,x2,y2)=>{edge2(...projectFixed(x1,y1),...projectFixed(
+x2,y2))});context.lineCap="round";context.lineWidth=2.4;context.shadowColor=mid;context.shadowBlur=14;context.stroke();context.shadowBlur=0;context.lineWidth=1.1;
+context.stroke()}}}}function encodeSharedView(diagram,palette,{x:x2,y:y2,level,phase},options){const params=new URLSearchParams({view:"1",diagram,palette:String(palette),x:String(x2),
 y:String(y2),level:String(level),phase:String(phase)});if(diagram==="julia"&&options){params.set("cx",String(options.x));params.set("cy",String(options.y));params.
 set("cl",String(options.level))}for(const[key,{legacy}]of Object.entries(diagrams[diagram]?.options??{})){params.set(key,String(options?.[key]??legacy))}return`\
 #${params}`}function decodeSharedView(hash,diagramCatalog,paletteCount){if(hash.length>65536)return;const params=new URLSearchParams(hash.slice(1));if(params.get(
@@ -5705,20 +5719,20 @@ save(next)}else{for(const track of stream?.getTracks()??[])track.stop()}status.t
 button.title="このブラウザーでは動画の録画に対応していません。";button.onclick=()=>{if(session)stop();else if(supported&&ready)begin()};
 updateButton();return{capture,setReady(value){ready=value;updateButton()}}}function advanceCurvePlayback(options,generation,elapsed){if(options.progress===1){if(options.playback===curvePlaybackModes.once)return false;if(options.playback===
 curvePlaybackModes.generations){options.generation=options.generation<generation.max?options.generation+1:generation.min}options.progress=0}options.progress=Math.
-min(1,options.progress+Math.min(100,Math.max(0,elapsed))/4500);return options.progress<1||options.playback!==curvePlaybackModes.once}function setupExhibitControls(root,juliaHint,{getCanvas,requestDraw,invalidateRaster,previewMotion,resetView,moveToLandmark,prepareJuliaPicking,openJulia,returnToMandelbrot}){
-let diagram;let diagramOptions;let pickingJulia=false;let pathPlaying=false;let pathTime;let dlaTimer=0;let buddhaTimer=0;const inputs=[...root.querySelectorAll(
-"button[disabled], input[disabled], select[disabled]")];const juliaPresets2=diagrams.julia.presets;const juliaSource=root.querySelector("#julia-source");const juliaPick=juliaSource.
-querySelector("button");const juliaOptions=root.querySelector("#julia-options");const juliaPreset=root.querySelector("#julia-preset");const juliaBack=juliaOptions.
-querySelector("button");const pathOptions=root.querySelector("#path-options");const pathGeneration=root.querySelector("#path-generation");const pathGenerationValue=root.
-querySelector("#path-generation-value");const pathPlay=pathOptions.querySelector("button");const pathPlayback=root.querySelector("#path-playback");const fordOptions=root.
-querySelector("#ford-options");const fordNumerator=root.querySelector("#ford-numerator");const fordDenominator=root.querySelector("#ford-denominator");const degreeOptions=root.
-querySelector("#degree-options");const degreeSelect=root.querySelector("#iteration-degree");const buddhaOptions=root.querySelector("#buddha-options");const buddhaPlay=buddhaOptions.
-querySelector("button");const buddhaSamples=root.querySelector("#buddha-samples");const treeOptions=root.querySelector("#tree-options");const treeAngle=root.querySelector(
-"#tree-angle");const treeAngleValue=root.querySelector("#tree-angle-value");const dlaOptions=root.querySelector("#dla-options");const dlaSeed=root.querySelector(
-"#dla-seed");const dlaShape=root.querySelector("#dla-shape");const dlaParticles=root.querySelector("#dla-particles");const dlaPlay=dlaOptions.querySelector('[da\
-ta-action="dla-play"]');const flameOptions=root.querySelector("#flame-options");const flamePreset=root.querySelector("#flame-preset");const plantPreset=root.querySelector(
-"#plant-preset");const automatonRule=root.querySelector("#automaton-rule");const penroseMode=root.querySelector("#penrose-mode");const spongeOptions=root.querySelector(
-"#sponge-options");const spongeDepth=root.querySelector("#sponge-depth");const spongeDepthValue=root.querySelector("#sponge-depth-value");const spongeInside=spongeOptions.
+min(1,options.progress+Math.min(100,Math.max(0,elapsed))/4500);return options.progress<1||options.playback!==curvePlaybackModes.once}function setupExhibitControls(root2,juliaHint,{getCanvas,requestDraw,invalidateRaster,previewMotion,resetView,moveToLandmark,prepareJuliaPicking,openJulia,returnToMandelbrot}){
+let diagram;let diagramOptions;let pickingJulia=false;let pathPlaying=false;let pathTime;let dlaTimer=0;let buddhaTimer=0;const inputs=[...root2.querySelectorAll(
+"button[disabled], input[disabled], select[disabled]")];const juliaPresets2=diagrams.julia.presets;const juliaSource=root2.querySelector("#julia-source");const juliaPick=juliaSource.
+querySelector("button");const juliaOptions=root2.querySelector("#julia-options");const juliaPreset=root2.querySelector("#julia-preset");const juliaBack=juliaOptions.
+querySelector("button");const pathOptions=root2.querySelector("#path-options");const pathGeneration=root2.querySelector("#path-generation");const pathGenerationValue=root2.
+querySelector("#path-generation-value");const pathPlay=pathOptions.querySelector("button");const pathPlayback=root2.querySelector("#path-playback");const fordOptions=root2.
+querySelector("#ford-options");const fordNumerator=root2.querySelector("#ford-numerator");const fordDenominator=root2.querySelector("#ford-denominator");const degreeOptions=root2.
+querySelector("#degree-options");const degreeSelect=root2.querySelector("#iteration-degree");const buddhaOptions=root2.querySelector("#buddha-options");const buddhaPlay=buddhaOptions.
+querySelector("button");const buddhaSamples=root2.querySelector("#buddha-samples");const treeOptions=root2.querySelector("#tree-options");const treeAngle=root2.
+querySelector("#tree-angle");const treeAngleValue=root2.querySelector("#tree-angle-value");const dlaOptions=root2.querySelector("#dla-options");const dlaSeed=root2.
+querySelector("#dla-seed");const dlaShape=root2.querySelector("#dla-shape");const dlaParticles=root2.querySelector("#dla-particles");const dlaPlay=dlaOptions.querySelector(
+'[data-action="dla-play"]');const flameOptions=root2.querySelector("#flame-options");const flamePreset=root2.querySelector("#flame-preset");const plantPreset=root2.
+querySelector("#plant-preset");const automatonRule=root2.querySelector("#automaton-rule");const penroseMode=root2.querySelector("#penrose-mode");const spongeOptions=root2.
+querySelector("#sponge-options");const spongeDepth=root2.querySelector("#sponge-depth");const spongeDepthValue=root2.querySelector("#sponge-depth-value");const spongeInside=spongeOptions.
 querySelector("button");const dlaLimits=diagrams.dla.options;const buddhaSamplesRange=diagrams.buddha.options.samples;const fordFraction=diagrams.ford.fraction;
 function setInputRange(input,{min,max}){input.min=min;input.max=max}function setSelectChoices(select,choices){select.replaceChildren(...Object.entries(choices).
 map(([value,label])=>new Option(label,value)))}setSelectChoices(pathPlayback,diagrams.dragon.options.playback.choices);setInputRange(dlaSeed,dlaLimits.seed);setInputRange(
@@ -5728,7 +5742,7 @@ setSelectChoices(plantPreset,diagrams.plant.options.preset.choices);setSelectCho
 diagrams.penrose.options.mode.choices);juliaPreset.prepend(...juliaPresets2.map(({label},index)=>new Option(label,String(index))));function updateSpongeControls(){
 const solid=diagrams[diagram].solid;spongeOptions.hidden=!solid;getCanvas().setAttribute("aria-label",solid?`${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`:
 "フラクタル。矢印キーで移動、プラス・マイナスキーでズーム");if(!solid)return;setInputRange(spongeDepth,diagrams[diagram].options.depth);
-spongeDepth.value=diagramOptions.depth;root.querySelector("#solid-depth-label").textContent=diagram==="bulb"?"反復数の設定":"細分化の段階";spongeDepthValue.
+spongeDepth.value=diagramOptions.depth;root2.querySelector("#solid-depth-label").textContent=diagram==="bulb"?"反復数の設定":"細分化の段階";spongeDepthValue.
 textContent=diagram==="bulb"?5+2*diagramOptions.depth:diagramOptions.depth;spongeDepth.setAttribute("aria-valuetext",spongeDepthValue.textContent);spongeInside.
 hidden=diagram!=="menger";spongeInside.setAttribute("aria-pressed",String(Boolean(diagramOptions.inside)));spongeInside.textContent=diagramOptions.inside?"立方体の外\
 へ戻る":"穴の中に入る"}function aimSponge(inside){const{yaw,pitch}=diagrams[diagram].options;Object.assign(diagramOptions,{yaw:inside?.4:yaw.initial,pitch:inside?
@@ -5887,10 +5901,10 @@ material.dispose();renderer.dispose();throw error}let appliedPalette=0;return{re
 aspect,1);uniforms.uPhase.value=phase;if(palette!==appliedPalette){const{pattern:colors,highlight=patternHighlight}=palettes[palette];uniforms.uColors.value.forEach(
 (color,index)=>color.fromArray(colors[index]));uniforms.uHighlight.value.fromArray(highlight);appliedPalette=palette}uniforms.uPattern.value=pattern;for(let i2=0;i2<
 offsets.length;i2++)uniforms.uOffsets.value[i2].set(offsets[i2].x,offsets[i2].y);renderer.render(scene,camera);if(shaderError)throw shaderError},dispose(){plane.
-geometry.dispose();material.dispose();renderer.dispose()}}}function setupFullscreen(){const root=document.documentElement;const expanded=()=>root.classList.contains(
+geometry.dispose();material.dispose();renderer.dispose()}}}function setupFullscreen(){const root2=document.documentElement;const expanded=()=>root2.classList.contains(
 "explorer-fullscreen");const native=()=>document.fullscreenElement===stage;let pending=false;let previousScrollY=0;function updateButton(){fullscreenButton.textContent=
-native()||expanded()?"全画面を終了":"全画面"}function setExpanded(value){if(value)previousScrollY=window.scrollY;root.classList.toggle("explorer-fullsc\
-reen",value);if(!value)window.scrollTo(0,previousScrollY);updateButton();fullscreenButton.focus({preventScroll:true})}fullscreenButton.onclick=async()=>{if(pending)
+native()||expanded()?"全画面を終了":"全画面"}function setExpanded(value){if(value)previousScrollY=window.scrollY;root2.classList.toggle("explorer-fulls\
+creen",value);if(!value)window.scrollTo(0,previousScrollY);updateButton();fullscreenButton.focus({preventScroll:true})}fullscreenButton.onclick=async()=>{if(pending)
 return;pending=true;try{if(native()){await document.exitFullscreen()}else if(expanded()){setExpanded(false)}else if(stage.requestFullscreen){try{await stage.requestFullscreen()}catch{
 setExpanded(true)}}else{setExpanded(true)}}finally{pending=false}};document.addEventListener("fullscreenchange",updateButton);document.addEventListener("keydown",
 event=>{if(event.key!=="Escape"||!expanded())return;event.preventDefault();setExpanded(false)})}async function start(){let renderer;let useWebGL=true;const unit=2n**

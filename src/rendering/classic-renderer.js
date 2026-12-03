@@ -4,6 +4,7 @@ import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
 import { createSolidRenderer } from '../diagrams/menger.js';
+import { drawPinwheel } from '../diagrams/pinwheel.js';
 import { diagrams, initialExhibitOptions, worldSpan } from '../diagrams/diagram-catalog.js';
 
 function geometryViewport(view, width, height, factor, yScale) {
@@ -178,7 +179,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
-      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant', 'penrose'].includes(name)) {
+      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant', 'penrose', 'pinwheel'].includes(name)) {
         const zoom = 2 ** Number(view.level);
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
@@ -188,6 +189,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
         else if (name === 'ford') drawFordCircles(context, projectExhibit, factor * zoom, appearance, visible);
         else if (name === 'plant') drawPlant(context, options.preset, projectExhibit, appearance, visible);
         else if (name === 'penrose') drawPenrose(context, options.mode, projectExhibit, visible, appearance);
+        else if (name === 'pinwheel') drawPinwheel(context, projectExhibit, visible, appearance);
         else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }
