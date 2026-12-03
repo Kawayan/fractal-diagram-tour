@@ -206,7 +206,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await afterPaint(diagram, () => change('#automaton-rule', '150'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('rule'), '150');
     }
-    if (diagram === 'penrose' || diagram === 'pinwheel') {
+    if (['penrose', 'pinwheel', 'inversion'].includes(diagram)) {
       for (const mode of diagram === 'penrose' ? ['0', '1'] : [undefined]) {
         await afterPaint(diagram, () => click('[data-action=reset]'));
         if (mode !== undefined) {
@@ -297,15 +297,15 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       const progress = Number(new URLSearchParams((await share()).slice(1)).get('progress'));
       assert(progress > 0 && progress < 1, `${diagram} did not pause midway`);
     }
-    const startAtHighlight = () => afterPaint(diagram, () => click(`[data-highlight]:nth-of-type(${highlight})`));
-    if (highlight) await startAtHighlight();
+    const startingView = highlight === 'initial' ? '[data-action=reset]' : `[data-highlight]:nth-of-type(${highlight})`;
+    if (highlight) await afterPaint(diagram, () => click(startingView));
     await displayStage();
     const before = await evaluate(count(diagram));
     await evaluate('startBench()');
     await drive('drag');
     if (highlight) {
       await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
-      await startAtHighlight();
+      await afterPaint(diagram, () => click(startingView));
     }
     await drive('zoom');
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');

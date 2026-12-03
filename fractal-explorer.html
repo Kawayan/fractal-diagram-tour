@@ -4844,8 +4844,8 @@ Math.abs(square-.36)));const diagonal=Math.exp(-48*Math.abs(u2-v2))*smoothstep(.
 (Math.cos(32*radius)+Math.cos(32*other));const interference=.5+.5*Math.cos(20*(radius-other));return[.1+.8*wave*wave,interference]}];function sampleMotif(motif){
 const light=new Float32Array(tileSamples**2);const color=new Float32Array(light.length);for(let y2=0;y2<tileSamples;y2++){for(let x2=0;x2<tileSamples;x2++){const u2=x2/
 (2*(tileSamples-1));const v2=y2/(2*(tileSamples-1));const[intensity,hue]=motif(u2,v2);const index=y2*tileSamples+x2;light[index]=intensity**1.35;color[index]=hue}}
-return{light,color}}function sampleAxis(samples,offset,frequency,inverted){for(let pixel=0;pixel<samples.length;pixel++){const screen=(pixel+.5)/samples.length-
-.5;const point=offset+(inverted?-screen:screen)*frequency;samples[pixel]=Math.round(Math.abs(point-Math.round(point))*2*(tileSamples-1))}}function createCanvasRenderer(canvas2){
+return{light,color}}function sampleAxis(samples,offset2,frequency,inverted){for(let pixel=0;pixel<samples.length;pixel++){const screen=(pixel+.5)/samples.length-
+.5;const point=offset2+(inverted?-screen:screen)*frequency;samples[pixel]=Math.round(Math.abs(point-Math.round(point))*2*(tileSamples-1))}}function createCanvasRenderer(canvas2){
 const context=canvas2.getContext("2d",{alpha:false});if(!context)throw new Error("Canvas 2D unavailable");const sampled=new Map;let image;let layers;let vignette;
 return{resize(width,height){const ratio=Math.min(1,Math.sqrt(72e3/(width*height)));canvas2.width=Math.max(1,Math.round(width*ratio));canvas2.height=Math.max(1,Math.
 round(height*ratio));image=context.createImageData(canvas2.width,canvas2.height);layers=Array.from({length:octaveCount},()=>({columns:new Uint16Array(image.width),
@@ -4930,7 +4930,7 @@ julia,precision):[0n,0n];const absolute=value=>value<0n?-value:value;const param
 3n*one?parameterBound+one:4n*one;const escapeRadius=radius*radius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(
 Math.round(scale*2**Number(guardBits)/height));const quarterStep=step>>2n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;
 const pixelOffset=(index,quarter)=>BigInt(index)*step+(quarter?BigInt(quarter)*quarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+
-one;if(bulbX*bulbX+cy22<=bulbRadius)return true;const offset=cx2-(one>>2n);const q2=offset*offset+cy22;return q2*(q2+offset*one)<=cy22<<2n*precision-2n}function exactEscape(px,py){
+one;if(bulbX*bulbX+cy22<=bulbRadius)return true;const offset2=cx2-(one>>2n);const q2=offset2*offset2+cy22;return q2*(q2+offset2*one)<=cy22<<2n*precision-2n}function exactEscape(px,py){
 if(!julia&&isKnownInterior(px,py))return null;const cx2=julia?parameterX:px;const cy2=julia?parameterY:py;let x3=julia?px:0n;let y3=julia?py:0n;for(let i2=0;i2<
 iterations;i2++){const xx=x3*x3;const yy=y3*y3;const magnitude=xx+yy;if(magnitude>escapeRadius){return smoothEscape(i2,Number(magnitude>>2n*precision-32n)/2**32)}
 y3=(x3*y3>>precision-1n)+cy2;x3=(xx-yy>>precision)+cx2}return null}if(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,centerY)){return(column,row,dx=0,dy=0)=>exactEscape(
@@ -4955,7 +4955,7 @@ const span=(position-left)/(right-left);const mix2=span*span*(3-2*span);for(let 
 const level=Number(view.level);const zoomScale=2**-level;const step=scale*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomScale-(width-1)*step/2;
 const top=Number(view.y)/Number(viewUnit)*zoomScale+(height-1)*step/2;return{left,top,step}}function createShallowSampler(view,scale,width,height,iterations){const{
 left,top,step}=shallowViewport(view,scale,width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;const cy2=cy*
-cy;const offset=cx-.25;const q2=offset*offset+cy2;if(q2*(q2+offset)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){
+cy;const offset2=cx-.25;const q2=offset2*offset2+cy2;if(q2*(q2+offset2)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){
 const xx=x2*x2;const yy=y2*y2;if(xx+yy>16)return smoothEscape(i2,xx+yy);y2=2*x2*y2+cy;x2=xx-yy+cx}return null}}function createJuliaSampler(view,scale,width,height,iterations,parameter){
 const{left,top,step}=shallowViewport(view,scale,width,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Number(value)/2**64);const bailout=Math.max(
 4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<iterations;i2++){const xx=x2*
@@ -4989,11 +4989,11 @@ return await renderMandelbrotWasm(kernel,{view,scale,palette,width,height,previe
 const pixels=new Uint32Array(width*height);let sample;if(deep)sample=createDeepSampler(view,scale,width,height,iterations,julia);else if(julia)sample=createJuliaSampler(
 view,scale,width,height,iterations,julia);else if(name==="ship")sample=createShipSampler(view,scale,width,height,iterations);else if(name==="newton")sample=createNewtonSampler(
 view,scale,width,height,iterations,newtonDegree);else if(["multibrot","tricorn","phoenix"].includes(name))sample=createComplexVariant(name,view,scale,width,height,
-iterations,options);else sample=createShallowSampler(view,scale,width,height,iterations);const bands=colors.length-1;const frequency=palette.frequency??.28;const offset=palette.
+iterations,options);else sample=createShallowSampler(view,scale,width,height,iterations);const bands=colors.length-1;const frequency=palette.frequency??.28;const offset2=palette.
 offset??0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-Number(deepMandelbrotLevel))/
 24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log1p(escape)+detail*escape};const colorIndex=value=>{
 if(value===-1)return bands;if(name==="newton"){const root2=Math.floor(value);return Math.floor(bands*(.02+(root2+(value-root2)*.8)*.45/newtonDegree))}const phase=value*
-frequency+offset;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};let sliceStart=performance.now();for(let row=0;row<height;row++){for(let column=0;column<
+frequency+offset2;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};let sliceStart=performance.now();for(let row=0;row<height;row++){for(let column=0;column<
 width;column++){const index=row*width+column;const value=tone(sample(column,row));pixels[index]=colors[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%
 8===0&&performance.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}if(performance.now()-
 sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}if(tones){const output=new Uint8Array(pixels.
@@ -5365,8 +5365,8 @@ F"},arrowhead:{start:"A",angle:Math.PI/3,rules:{A:"B-A-B",B:"A+B+A"},draw:"AB"},
 start:"F+F+F+F",angle:Math.PI/2,rules:{F:"F-F+F+FFF-F-F+F"},draw:"F"}};function getExhibitPath(name,generation){const key=`${name}:${generation}`;if(exhibitPaths.
 has(key))return exhibitPaths.get(key);const points=[[0,0]];let x2=0;let y2=0;let heading=0;const advance=angle=>{x2+=Math.cos(heading*angle);y2+=Math.sin(heading*
 angle);points.push([x2,y2])};if(name==="dragon"){for(let i2=1;i2<=2**generation;i2++){advance(Math.PI/2);heading+=(i2&-i2)<<1&i2?-1:1}}else{const{start:start2,angle,
-rules,draw,offset=0,close}=curveRules[name];const trace=(letter,depth)=>{if(letter==="+")heading++;else if(letter==="-")heading--;else if(depth&&rules[letter]){
-for(const next of rules[letter])trace(next,depth-1)}else if(draw.includes(letter))advance(angle)};for(const letter of start2)trace(letter,generation-offset);if(close)
+rules,draw,offset:offset2=0,close}=curveRules[name];const trace=(letter,depth)=>{if(letter==="+")heading++;else if(letter==="-")heading--;else if(depth&&rules[letter]){
+for(const next of rules[letter])trace(next,depth-1)}else if(draw.includes(letter))advance(angle)};for(const letter of start2)trace(letter,generation-offset2);if(close)
 points.push(points[0])}const xs2=points.map(([x3])=>x3);const ys2=points.map(([,y3])=>y3);const bounds=[Math.min(...xs2),Math.max(...xs2),Math.min(...ys2),Math.
 max(...ys2)];const centerX=(bounds[0]+bounds[1])/2;const centerY=(bounds[2]+bounds[3])/2;const span=Math.max(bounds[1]-bounds[0],bounds[3]-bounds[2]);const path=points.
 map(([x3,y3])=>[2*(x3-centerX)/span,2*(y3-centerY)/span]);exhibitPaths.set(key,path);return path}function drawExhibitPath(context,name,options,project,palette,visible){
@@ -5530,7 +5530,15 @@ fills,edges}}function drawPinwheel(context,project,visible,palette){sections??=s
 originY]=project(0,0);const[unitX,unitY]=project(1,1);const scaleX=unitX-originX,scaleY=unitY-originY;context.save();context.transform(scaleX,0,0,scaleY,originX,
 originY);context.strokeStyle=palette[0];context.lineWidth=.65/scaleX;for(const{bounds:[left,top,right,bottom],fills,edges}of sections){const[x1,y1]=project(left,
 top);const[x2,y2]=project(right,bottom);if(!visible(x1-1,y1-1,x2+1,y2+1))continue;for(const[index,path]of fills.entries()){context.fillStyle=palette[index+1];context.
-fill(path)}context.stroke(edges)}context.restore()}var classicMinLevel=-4n;var iterationDegree={initial:3,choices:{3:"3",4:"4",5:"5"}};var curveProgress={initial:1,min:0,max:1};var curvePlaybackModes={once:0,repeat:1,
+fill(path)}context.stroke(edges)}context.restore()}var offset=Math.sqrt(3)/2;var seedCircles=[{x:0,y:.75,radius:.84},{x:offset,y:-.75,radius:.84},{x:-offset,y:-.75,radius:.84}];function invertCircle(circle,mirror){
+const dx=circle.x-mirror.x,dy=circle.y-mirror.y;const gap=dx*dx+dy*dy-circle.radius**2;if(gap<=0)throw new RangeError("The disk contains the inversion center");
+const scale=mirror.radius**2/gap;return{x:mirror.x+scale*dx,y:mirror.y+scale*dy,radius:scale*circle.radius}}function circleInversionLevels(){let groups=seedCircles.
+map(circle=>[circle]);const levels2=[groups.flat()];for(let depth=1;depth<=8;depth++){groups=seedCircles.map((mirror,index)=>groups.flatMap((circles,outermost)=>outermost===
+index?[]:circles.map(circle=>invertCircle(circle,mirror))));levels2.push(groups.flat())}return levels2}var levels;function drawCircleInversion(context,project,factor,palette,visible){
+levels??=circleInversionLevels();const paths=[new Path2D,new Path2D,new Path2D];for(const[depth,circles]of levels.entries()){const path=paths[depth%paths.length];
+for(const circle of circles){const radius=circle.radius*factor;if(radius<.7)continue;const[x2,y2]=project(circle.x,circle.y);const margin=radius+1;if(!visible(x2-
+margin,y2-margin,x2+margin,y2+margin))continue;path.moveTo(x2+radius,y2);path.arc(x2,y2,radius,0,2*Math.PI)}}context.lineWidth=1;for(const[index,path]of paths.entries()){
+context.strokeStyle=palette[index+1];context.stroke(path)}}var classicMinLevel=-4n;var iterationDegree={initial:3,choices:{3:"3",4:"4",5:"5"}};var curveProgress={initial:1,min:0,max:1};var curvePlaybackModes={once:0,repeat:1,
 generations:2};var curveMode={initial:0,legacy:0,choices:{0:"1回",1:"繰り返す",2:"世代を進める"}};var curveOptions=(initial,min,max,legacy)=>({generation:{
 initial,min,max,integer:true,legacy},progress:curveProgress,playback:curveMode});var solidOptions={yaw:{initial:.62,min:-Math.PI,max:Math.PI},pitch:{initial:.34,
 min:-1.5,max:1.5},depth:{initial:2,min:0,max:4,integer:true}};var juliaPresets=[["バシリカ",-1,0],["ウサギ",-.12256117,.74486177],["枝の迷路",-.8,.156],
@@ -5557,7 +5565,9 @@ span:3.45,yScale:1,focus:[toViewFixed(-1.755),toViewFixed(.028)],highlights:[["�
 限内に収束しなかった点です。",span:3.5,yScale:1,focus:[0n,0n],highlights:[["実軸上の根",1,0,1.4],["3色の境界",.035,.02,4]],options:{degree:{
 ...iterationDegree,legacy:3}}},apollonian:{group:"geometry",maxLevel:10n,label:"アポロニウスの円充填",english:"Apollonian Gasket",detail:"円どうしのすき間へ、周囲\
 の3つの円に接する円を加えます。",span:2.6,yScale:1,focus:[0n,0n],highlights:[["中央の接点",0,.03,3],["上の円のすき間",.225,.43,3.5]]},
-dragon:{group:"geometry",maxLevel:7n,label:"ヘイウェイのドラゴン曲線",english:"Heighway Dragon",detail:"紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。",
+inversion:{group:"geometry",maxLevel:8n,label:"円反転フラクタル",english:"Circle Inversion Fractal",detail:"交わらない3つの円を鏡にし、別の鏡へ反転を繰り返すと、それぞれの円の内側に小さな円が現れ\
+ます。",span:3.65,narrowAspect:1.02,yScale:1,focus:[toViewFixed(.43),0n],highlights:[["3円の全体",0,0,0],["小円が集まるすき間",.43,0,3.5]]},dragon:{
+group:"geometry",maxLevel:7n,label:"ヘイウェイのドラゴン曲線",english:"Heighway Dragon",detail:"紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。",
 span:2.55,yScale:1,focus:[0n,0n],highlights:[["折り目の重なり",-.25,.05,2],["端の連なり",.25,.25,2.5]],options:curveOptions(11,3,13)},pythagoras:{group:"\
 geometry",maxLevel:8n,label:"ピタゴラスの木",english:"Pythagoras Tree",detail:"正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。",
 span:2.7,yScale:1,focus:[0n,viewUnit/2n],highlights:[["幹の分岐",0,-.52,1.6],["右の枝先",.45,.02,2.3]],options:{angle:{initial:45,min:25,max:65,integer:true}}},
@@ -5658,25 +5668,25 @@ yScale;const project=(x2,y2)=>[width/2+x2*factor,height/2-y2*factor*yScale];cons
 createLinearGradient(0,height,width,0);gradient.addColorStop(0,low);gradient.addColorStop(.5,mid);gradient.addColorStop(1,high);const backdrop=context.createRadialGradient(
 width/2,height/2,0,width/2,height/2,Math.max(width,height)*.68);backdrop.addColorStop(0,background);backdrop.addColorStop(1,edge);context.fillStyle=backdrop;context.
 fillRect(0,0,width,height);context.fillStyle=gradient;context.strokeStyle=gradient;context.beginPath();const visible=(left,top,right,bottom)=>right>=0&&left<=width&&
-bottom>=0&&top<=height;if(options?.progress!==void 0||["pythagoras","apollonian","cantor","ford","plant","penrose","pinwheel"].includes(name)){const zoom=2**Number(
-view.level);const projectExhibit=(x2,y2)=>project(x2*zoom-fromViewFixed(view.x),y2*zoom-fromViewFixed(view.y));const appearance=[background,low,mid,high];if(options?.
-progress!==void 0)drawExhibitPath(context,name,options,projectExhibit,appearance,visible);else if(name==="pythagoras")drawPythagorasTree(context,options.angle,projectExhibit,
-factor*zoom,appearance,visible,preview);else if(name==="cantor")drawCantorDust(context,projectExhibit,factor*zoom,appearance,visible);else if(name==="ford")drawFordCircles(
-context,projectExhibit,factor*zoom,appearance,visible);else if(name==="plant")drawPlant(context,options.preset,projectExhibit,appearance,visible);else if(name===
-"penrose")drawPenrose(context,options.mode,projectExhibit,visible,appearance);else if(name==="pinwheel")drawPinwheel(context,projectExhibit,visible,appearance);else
-drawApollonian(context,projectExhibit,factor*zoom,appearance,visible,preview);return}if(name==="carpet"){let square=function(left,top,size){if(!visible(left,top,
-left+size,top+size))return;if(size<=4){context.rect(left,top,size,size);return}const step=size/3;for(let y2=0;y2<3;y2++){for(let x2=0;x2<3;x2++){if(x2!==1||y2!==
-1)square(left+x2*step,top+y2*step,step)}}};visitTiles(name,view,width,height,factor,yScale,(left,top,size)=>{square(...projectFixed(left,top),fromViewFixed(size)*
-factor)});context.fill()}else if(name==="triangle"){let triangle=function(left,top,size){const altitude=size*Math.sqrt(3)/2;if(!visible(left,top,left+size,top+altitude))
-return;if(size<=4){context.moveTo(left+size/2,top);context.lineTo(left+size,top+altitude);context.lineTo(left,top+altitude);context.closePath();if(++pendingTriangles===
-128){context.fill();context.beginPath();pendingTriangles=0}return}const half=size/2;triangle(left+half/2,top,half);triangle(left,top+altitude/2,half);triangle(left+
-half,top+altitude/2,half)};let pendingTriangles=0;visitTiles(name,view,width,height,factor,yScale,(left,top,size)=>{triangle(...projectFixed(left,top),fromViewFixed(
-size)*factor)});if(pendingTriangles)context.fill()}else{let edge2=function(x1,y1,x2,y2){const dx=(x2-x1)/3;const dy=(y2-y1)/3;const margin=Math.hypot(dx,dy);if(!visible(
-Math.min(x1,x2)-margin,Math.min(y1,y2)-margin,Math.max(x1,x2)+margin,Math.max(y1,y2)+margin))return;if(margin<=1.5){context.moveTo(x1,y1);context.lineTo(x2,y2);
-return}const peakX=(x1+x2)/2-dy*altitude;const peakY=(y1+y2)/2+dx*altitude;edge2(x1,y1,x1+dx,y1+dy);edge2(x1+dx,y1+dy,peakX,peakY);edge2(peakX,peakY,x2-dx,y2-dy);
-edge2(x2-dx,y2-dy,x2,y2)};const altitude=Math.sqrt(3)/2;visitKochEdges(view,width,height,factor,yScale,(x1,y1,x2,y2)=>{edge2(...projectFixed(x1,y1),...projectFixed(
-x2,y2))});context.lineCap="round";context.lineWidth=2.4;context.shadowColor=mid;context.shadowBlur=14;context.stroke();context.shadowBlur=0;context.lineWidth=1.1;
-context.stroke()}}}}function encodeSharedView(diagram,palette,{x:x2,y:y2,level,phase},options){const params=new URLSearchParams({view:"1",diagram,palette:String(palette),x:String(x2),
+bottom>=0&&top<=height;if(options?.progress!==void 0||["pythagoras","apollonian","cantor","ford","plant","penrose","pinwheel","inversion"].includes(name)){const zoom=2**
+Number(view.level);const projectExhibit=(x2,y2)=>project(x2*zoom-fromViewFixed(view.x),y2*zoom-fromViewFixed(view.y));const appearance=[background,low,mid,high];
+if(options?.progress!==void 0)drawExhibitPath(context,name,options,projectExhibit,appearance,visible);else if(name==="pythagoras")drawPythagorasTree(context,options.
+angle,projectExhibit,factor*zoom,appearance,visible,preview);else if(name==="cantor")drawCantorDust(context,projectExhibit,factor*zoom,appearance,visible);else if(name===
+"ford")drawFordCircles(context,projectExhibit,factor*zoom,appearance,visible);else if(name==="plant")drawPlant(context,options.preset,projectExhibit,appearance,
+visible);else if(name==="penrose")drawPenrose(context,options.mode,projectExhibit,visible,appearance);else if(name==="pinwheel")drawPinwheel(context,projectExhibit,
+visible,appearance);else if(name==="inversion")drawCircleInversion(context,projectExhibit,factor*zoom,appearance,visible);else drawApollonian(context,projectExhibit,
+factor*zoom,appearance,visible,preview);return}if(name==="carpet"){let square=function(left,top,size){if(!visible(left,top,left+size,top+size))return;if(size<=4){
+context.rect(left,top,size,size);return}const step=size/3;for(let y2=0;y2<3;y2++){for(let x2=0;x2<3;x2++){if(x2!==1||y2!==1)square(left+x2*step,top+y2*step,step)}}};
+visitTiles(name,view,width,height,factor,yScale,(left,top,size)=>{square(...projectFixed(left,top),fromViewFixed(size)*factor)});context.fill()}else if(name==="\
+triangle"){let triangle=function(left,top,size){const altitude=size*Math.sqrt(3)/2;if(!visible(left,top,left+size,top+altitude))return;if(size<=4){context.moveTo(
+left+size/2,top);context.lineTo(left+size,top+altitude);context.lineTo(left,top+altitude);context.closePath();if(++pendingTriangles===128){context.fill();context.
+beginPath();pendingTriangles=0}return}const half=size/2;triangle(left+half/2,top,half);triangle(left,top+altitude/2,half);triangle(left+half,top+altitude/2,half)};
+let pendingTriangles=0;visitTiles(name,view,width,height,factor,yScale,(left,top,size)=>{triangle(...projectFixed(left,top),fromViewFixed(size)*factor)});if(pendingTriangles)
+context.fill()}else{let edge2=function(x1,y1,x2,y2){const dx=(x2-x1)/3;const dy=(y2-y1)/3;const margin=Math.hypot(dx,dy);if(!visible(Math.min(x1,x2)-margin,Math.
+min(y1,y2)-margin,Math.max(x1,x2)+margin,Math.max(y1,y2)+margin))return;if(margin<=1.5){context.moveTo(x1,y1);context.lineTo(x2,y2);return}const peakX=(x1+x2)/2-
+dy*altitude;const peakY=(y1+y2)/2+dx*altitude;edge2(x1,y1,x1+dx,y1+dy);edge2(x1+dx,y1+dy,peakX,peakY);edge2(peakX,peakY,x2-dx,y2-dy);edge2(x2-dx,y2-dy,x2,y2)};const altitude=Math.
+sqrt(3)/2;visitKochEdges(view,width,height,factor,yScale,(x1,y1,x2,y2)=>{edge2(...projectFixed(x1,y1),...projectFixed(x2,y2))});context.lineCap="round";context.
+lineWidth=2.4;context.shadowColor=mid;context.shadowBlur=14;context.stroke();context.shadowBlur=0;context.lineWidth=1.1;context.stroke()}}}}function encodeSharedView(diagram,palette,{x:x2,y:y2,level,phase},options){const params=new URLSearchParams({view:"1",diagram,palette:String(palette),x:String(x2),
 y:String(y2),level:String(level),phase:String(phase)});if(diagram==="julia"&&options){params.set("cx",String(options.x));params.set("cy",String(options.y));params.
 set("cl",String(options.level))}for(const[key,{legacy}]of Object.entries(diagrams[diagram]?.options??{})){params.set(key,String(options?.[key]??legacy))}return`\
 #${params}`}function decodeSharedView(hash,diagramCatalog,paletteCount){if(hash.length>65536)return;const params=new URLSearchParams(hash.slice(1));if(params.get(
@@ -5913,9 +5923,9 @@ let phase=0;let width=1;let height=1;let frame=0;let lastTime=0;let automatic=fa
 pattern!==void 0;const isRaster=()=>Boolean(diagrams[diagram].raster);const isSolid=()=>Boolean(diagrams[diagram].solid);let classicRenderer;let classicView;let rasterFrameReady=false;
 let mandelbrotReturn;let previewTimer=0;let dragPreview=false;let autoFocus;let tour;let zoomAnimation;const pointers=new Map;const offsets=Array.from({length:11},
 ()=>({x:0,y:0}));const recording=setupRecording(recordButton,document.querySelector("#recording-download"),document.querySelector("#recording-status"),()=>({width,
-height}),()=>{if(isPattern())drawPattern();else if(!isRaster()||rasterFrameReady)recording.capture(classicCanvas);requestDraw()});const offset=(coordinate,period)=>Number(
+height}),()=>{if(isPattern())drawPattern();else if(!isRaster()||rasterFrameReady)recording.capture(classicCanvas);requestDraw()});const offset2=(coordinate,period)=>Number(
 (coordinate%period+period)%period)/Number(period);function updateOffsets(centerX,centerY){for(let index=0;index<offsets.length;index++){const period=unit<<BigInt(
-5-index);offsets[index].x=offset(centerX,period);offsets[index].y=offset(centerY,period)}}function initialClassicView(name){return{x:diagrams[name].centerX??0n,
+5-index);offsets[index].x=offset2(centerX,period);offsets[index].y=offset2(centerY,period)}}function initialClassicView(name){return{x:diagrams[name].centerX??0n,
 y:0n,level:0n,phase:0}}function drawPattern(){updateOffsets(x2,y2);renderer.draw(width/height,phase,offsets,palette,diagrams[diagram].pattern);recording.capture(
 canvas,requestDraw)}function draw(now){frame=0;if(unavailable)return;try{drawView(now)}catch(error){showFailure(error)}}function drawView(now){exhibitControls.advancePath(
 now);if(tour&&!tour.paused){tour.start??=now-tour.elapsed;tour.elapsed=Math.max(tour.elapsed,Math.min(tour.plan.duration,now-tour.start));const view=tour.plan.viewAt(
