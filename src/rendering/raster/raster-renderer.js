@@ -1,4 +1,4 @@
-import { measureDla } from '../../diagrams/point-exhibits.js';
+import { measureRasterJob } from '../../diagrams/dla.js';
 import { renderMandelbrot } from './mandelbrot.js';
 import { createRasterWorker } from './raster-worker-assets.js';
 
@@ -30,7 +30,7 @@ export function createMandelbrotRenderer(present, onError) {
     } else {
       const isCurrent = () => active === job;
       renderMandelbrot(job, isCurrent).then(async (result) => {
-        const measures = result && job.name === 'dla' ? await measureDla(job.options, isCurrent) : undefined;
+        const measures = result && await measureRasterJob(job, isCurrent);
         finish(job.id, result, measures);
       },
         () => finish(job.id),

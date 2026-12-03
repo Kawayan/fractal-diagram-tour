@@ -1,7 +1,10 @@
 import { toViewFixed, viewUnit } from '../view/classic-view.js';
 
 export const classicMinLevel = -4n;
-export const dlaModelMaxParticles = [100000, 3000, 3000];
+// Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
+export const dlaModels = { walk: 0, dbm: 1, cca: 2 };
+// Only the random walk is fast enough for large clusters; the other models stay at 3,000.
+export const dlaModelMaxParticles = { [dlaModels.walk]: 100000, [dlaModels.dbm]: 3000, [dlaModels.cca]: 3000 };
 
 const iterationDegree = { initial: 3, choices: { 3: '3', 4: '4', 5: '5' } };
 const curveProgress = { initial: 1, min: 0, max: 1 };
@@ -121,7 +124,6 @@ export const diagrams = {
       model: { initial: 0, choices: { 0: 'ランダムウォーク（DLA）', 1: '誘電破壊モデル（DBM）', 2: 'クラスター凝集（CCA）' }, legacy: 0 },
       eta: { initial: 20, min: 0, max: 30, integer: true, legacy: 20 },
     },
-    // Only the random walk is fast enough for large clusters; the other models stay at 3,000.
     validOptions: ({ model, particles }) => particles <= dlaModelMaxParticles[model],
   },
   flame: {

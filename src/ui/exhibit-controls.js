@@ -1,20 +1,14 @@
-import { diagrams, dlaModelMaxParticles, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
-import { fordCircle } from '../diagrams/geometric-exhibits.js';
-import { advanceCurvePlayback } from './curve-playback.js';
+import { diagrams, dlaModelMaxParticles, dlaModels, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
 import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
+import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { dlaComparing } from '../view/dla-layout.js';
+import { advanceCurvePlayback } from './curve-playback.js';
+import { drawDimensionPlot } from './dla-dimension-plot.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
 const dlaSeriesColors = ['#a7f0e8', '#f5c26b', '#f58f9d'];
 const ccaColorChoices = { 0: 'クラスターごと', 1: '中心からの距離', 2: 'クラスターの大きさ' };
-const svgNamespace = 'http://www.w3.org/2000/svg';
-
-function svgElement(name, attributes) {
-  const element = document.createElementNS(svgNamespace, name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-  return element;
-}
 
 export function setupExhibitControls(root, juliaHint, {
   getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,
@@ -194,38 +188,7 @@ export function setupExhibitControls(root, juliaHint, {
       ? `log r と log N の両対数グラフ。${measured.map(({ shape, dimension }) =>
         `${single ? '' : shapeLabels[shape]}傾き ${dimension.toFixed(2)}`).join('、')}`
       : waitingText;
-    const [width, height, left, right, top, bottom] = [260, 140, 34, 10, 10, 26];
-    const children = [];
-    if (measured.length) {
-      const all = measured.flatMap(({ samples }) => samples);
-      const [lowX, highX] = [Math.min(...all.map(([x]) => x)), Math.max(...all.map(([x]) => x))];
-      const [lowY, highY] = [Math.min(...all.map(([, y]) => y)), Math.max(...all.map(([, y]) => y))];
-      const px = (x) => left + (x - lowX) / (highX - lowX || 1) * (width - left - right);
-      const py = (y) => height - bottom - (y - lowY) / (highY - lowY || 1) * (height - top - bottom);
-      children.push(svgElement('path', { d: `M${left} ${top}V${height - bottom}H${width - right}`, fill: 'none', stroke: '#40465e' }));
-      const label = (text, x, y, anchor) => {
-        const element = svgElement('text', { x, y, 'text-anchor': anchor });
-        element.textContent = text;
-        children.push(element);
-      };
-      label(`r=${Math.round(Math.exp(lowX))}`, left, height - 12, 'start');
-      label(`r=${Math.round(Math.exp(highX))}`, width - right, height - 12, 'end');
-      label('log r →', (left + width - right) / 2, height - 3, 'middle');
-      label(`N=${Math.round(Math.exp(highY))}`, left - 3, top + 8, 'end');
-      label(`N=${Math.round(Math.exp(lowY))}`, left - 3, height - bottom, 'end');
-      for (const { shape, dimension, intercept, samples } of measured) {
-        const color = dlaSeriesColors[shape];
-        const [first, last] = [samples[0][0], samples.at(-1)[0]];
-        children.push(svgElement('line', { x1: px(first), y1: py(intercept + dimension * first),
-          x2: px(last), y2: py(intercept + dimension * last), stroke: color, 'stroke-opacity': 0.55, 'stroke-width': 1.5 }));
-        for (const [x, y] of samples) children.push(svgElement('circle', { cx: px(x), cy: py(y), r: 3, fill: color }));
-      }
-    } else {
-      const element = svgElement('text', { x: width / 2, y: height / 2, 'text-anchor': 'middle' });
-      element.textContent = waitingText;
-      children.push(element);
-    }
-    dlaDimensionPlot.replaceChildren(dlaDimensionPlot.firstElementChild, ...children);
+    drawDimensionPlot(dlaDimensionPlot, measured, dlaSeriesColors, waitingText);
   }
 
   function setDlaPlaying(value) {
@@ -246,7 +209,7 @@ export function setupExhibitControls(root, juliaHint, {
   function updateDlaCount() {
     const { particles, shape, compare, model } = diagramOptions;
     const format = (value) => value.toLocaleString('ja-JP');
-    dlaParticles.textContent = model === 2 ? `合体 ${format(particles - 1)} 回`
+    dlaParticles.textContent = model === dlaModels.cca ? `合体 ${format(particles - 1)} 回`
       : shape || compare ? `追加 ${format(particles - 1)} 粒子` : `${format(particles)} 粒子`;
     dlaTimeline.value = particles;
     dlaTimeline.setAttribute('aria-valuetext', dlaParticles.textContent);
@@ -305,20 +268,23 @@ export function setupExhibitControls(root, juliaHint, {
     dlaStickValue.textContent = `${diagramOptions.stick}%`;
     dlaStick.setAttribute('aria-valuetext', `${diagramOptions.stick}パーセント`);
   }
-  // Changing the probability regrows the same seed up to the current particle count.
-  dlaStick.oninput = () => {
-    diagramOptions.stick = dlaStick.valueAsNumber;
-    updateDlaStick();
+  // Settings that change the cluster regrow it up to the current particle count.
+  function regrowDla() {
     clearDlaHighlight();
     invalidateRaster();
     requestDraw();
+  }
+  dlaStick.oninput = () => {
+    diagramOptions.stick = dlaStick.valueAsNumber;
+    updateDlaStick();
+    regrowDla();
   };
   function updateDlaModel() {
     const { model } = diagramOptions;
-    const cca = model === 2;
+    const cca = model === dlaModels.cca;
     dlaModel.value = model;
-    dlaStickControl.hidden = model !== 0;
-    dlaEtaControl.hidden = dlaModelHint.hidden = model !== 1;
+    dlaStickControl.hidden = model !== dlaModels.walk;
+    dlaEtaControl.hidden = dlaModelHint.hidden = model !== dlaModels.dbm;
     dlaCcaHint.hidden = !cca;
     if (!cca) dlaCcaStatus.hidden = true;
     // CCA has no seed shape and no single newly attached particle to highlight.
@@ -337,22 +303,17 @@ export function setupExhibitControls(root, juliaHint, {
     dlaEtaValue.textContent = (diagramOptions.eta / 10).toFixed(1);
     dlaEta.setAttribute('aria-valuetext', `η ${dlaEtaValue.textContent}`);
   }
-  // Switching the model or eta regrows the same seed up to the current particle count.
   dlaModel.onchange = () => {
     diagramOptions.model = Number(dlaModel.value);
     dlaStopped.hidden = true;
     updateDlaModel();
     updateSpongeControls();
-    clearDlaHighlight();
-    invalidateRaster();
-    requestDraw();
+    regrowDla();
   };
   dlaEta.oninput = () => {
     diagramOptions.eta = dlaEta.valueAsNumber;
     updateDlaModel();
-    clearDlaHighlight();
-    invalidateRaster();
-    requestDraw();
+    regrowDla();
   };
   dlaColor.onchange = () => {
     diagramOptions.color = Number(dlaColor.value);
@@ -364,7 +325,7 @@ export function setupExhibitControls(root, juliaHint, {
     setDlaPlaying(!dlaTimer);
   };
   function updateDlaSpeed() {
-    const unit = diagramOptions?.model === 2 ? '回' : '粒子';
+    const unit = diagramOptions?.model === dlaModels.cca ? '回' : '粒子';
     dlaSpeedValue.textContent = `${dlaSpeed.value} ${unit}/秒`;
     dlaSpeed.setAttribute('aria-valuetext', `毎秒${dlaSpeed.value}${unit}`);
   }
@@ -374,17 +335,13 @@ export function setupExhibitControls(root, juliaHint, {
   dlaStep.onclick = () => seekDla(diagramOptions.particles + 1, true);
   dlaRecent.onchange = () => {
     diagramOptions.showRecent = Number(dlaRecent.checked);
-    clearDlaHighlight();
-    invalidateRaster();
-    requestDraw();
+    regrowDla();
   };
   dlaCompare.onchange = () => {
     diagramOptions.compare = Number(dlaCompare.checked);
-    clearDlaHighlight();
     updatePointControls();
     updateSpongeControls();
-    invalidateRaster();
-    requestDraw();
+    regrowDla();
   };
   dlaOptions.querySelector('[data-action="dla-reset"]').onclick = resetDla;
   flamePreset.onchange = () => {

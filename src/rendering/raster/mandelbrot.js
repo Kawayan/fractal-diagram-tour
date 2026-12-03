@@ -1,5 +1,6 @@
 import { viewUnit } from '../../view/classic-view.js';
-import { renderAutomaton, renderBuddhabrot, renderDla, renderPointExhibit } from '../../diagrams/point-exhibits.js';
+import { renderDla } from '../../diagrams/dla.js';
+import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../diagrams/point-exhibits.js';
 import { dlaComparing, dlaPanels } from '../../view/dla-layout.js';
 import { renderButterfly } from '../../diagrams/hofstadter.js';
 import { renderLyapunov } from '../../diagrams/lyapunov.js';

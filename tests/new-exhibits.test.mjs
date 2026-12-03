@@ -11,7 +11,8 @@ import { toViewFixed } from '../src/view/classic-view.js';
 import { dlaPanels } from '../src/view/dla-layout.js';
 import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
 import { palettes } from '../src/rendering/palettes.js';
-import { automatonRows, growDla, measureDla } from '../src/diagrams/point-exhibits.js';
+import { growDla, measureDla } from '../src/diagrams/dla.js';
+import { automatonRows } from '../src/diagrams/point-exhibits.js';
 import { dlaMeasureMinParticles, measureDlaDimension } from '../src/diagrams/dla-dimension.js';
 import { advanceCca, ccaBox, ccaParticles, createCcaState } from '../src/diagrams/cca.js';
 import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
@@ -264,16 +265,27 @@ test('first-level Apollonian circles meet their three neighbors at both drawing 
   }
 });
 
-test('a DLA seed recreates exactly the same cluster prefix and shared state', async () => {
-  const first = await growDla(103, 80, () => true);
-  await growDla(4, 90, () => true);
-  assert.deepEqual((await growDla(103, 120, () => true)).slice(0, 80), first);
-  const occupied = new Set();
-  for (const [x, y] of first) {
-    assert(!occupied.has(`${x},${y}`));
-    if (occupied.size) assert([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some((point) => occupied.has(point.join(','))));
-    occupied.add(`${x},${y}`);
+// Each particle of a point-seeded cluster sits on a new site next to a particle one
+// attachment shallower. Returns the distance of the farthest particle from the seed.
+function assertConnectedDepths(cluster) {
+  const depths = new Map();
+  let reach = 0;
+  for (const [index, [x, y, depth]] of cluster.entries()) {
+    const key = `${x},${y}`;
+    assert(!depths.has(key));
+    if (index === 0) assert.equal(depth, 0);
+    else assert([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some((point) => depths.get(point.join(',')) === depth - 1));
+    depths.set(key, depth);
+    reach = Math.max(reach, Math.hypot(x, y));
   }
+  return reach;
+}
+
+test('a DLA seed recreates exactly the same cluster prefix and shared state', async () => {
+  const first = await growDla({ seed: 103, particles: 80 }, () => true);
+  await growDla({ seed: 4, particles: 90 }, () => true);
+  assert.deepEqual((await growDla({ seed: 103, particles: 120 }, () => true)).slice(0, 80), first);
+  assertConnectedDepths(first);
   const camera = { x: 100n, y: -40n, level: 2n, phase: 0.2 };
   for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2, compare: 1, showRecent: 1, stick: 35, color: 2, model: 1, eta: 25 }], ['pythagoras', { angle: 32 }],
     ['dragon', { generation: 8, progress: 0.25, playback: 1 }], ['flame', { preset: 1 }]]) {
@@ -283,14 +295,14 @@ test('a DLA seed recreates exactly the same cluster prefix and shared state', as
 });
 
 test('DLA seeds are distinct, and the circular seed and stopped cluster are reproduced', async () => {
-  const line = await growDla(7, 1, () => true, 1);
-  const ring = await growDla(7, 1, () => true, 2);
-  const stopped = await growDla(7, 35, () => true, 2);
-  await growDla(7, 35, () => true, 1);
+  const line = await growDla({ seed: 7, particles: 1 }, () => true, 1);
+  const ring = await growDla({ seed: 7, particles: 1 }, () => true, 2);
+  const stopped = await growDla({ seed: 7, particles: 35 }, () => true, 2);
+  await growDla({ seed: 7, particles: 35 }, () => true, 1);
   assert(line.every(([, y]) => y === 0));
   assert(ring.every(([x, y]) => x * x + y * y >= 43));
   assert.deepEqual(stopped.slice(0, ring.length), ring);
-  assert.deepEqual(await growDla(7, 35, () => true, 2), stopped);
+  assert.deepEqual(await growDla({ seed: 7, particles: 35 }, () => true, 2), stopped);
 });
 
 test('DLA comparison renders each seed at the same scale and marks only newly added particles', async () => {
@@ -322,25 +334,13 @@ test('DLA comparison renders each seed at the same scale and marks only newly ad
 });
 
 test('a lower DLA sticking probability grows a connected, more compact cluster with valid depths', async () => {
-  const reach = (points) => Math.max(...points.map(([x, y]) => Math.hypot(x, y)));
-  const full = await growDla(31, 600, () => true);
-  assert.deepEqual(await growDla(31, 600, () => true, 0, 100), full);
-  const sticky = await growDla(31, 600, () => true, 0, 10);
+  const full = await growDla({ seed: 31, particles: 600 }, () => true);
+  assert.deepEqual(await growDla({ seed: 31, particles: 600, stick: 100 }, () => true), full);
+  const sticky = await growDla({ seed: 31, particles: 600, stick: 10 }, () => true);
   assert.equal(sticky.length, 600);
   assert.notDeepEqual(sticky, full);
-  assert(reach(sticky) < reach(full));
-  assert.deepEqual(await growDla(31, 300, () => true, 0, 10), sticky.slice(0, 300));
-  const depths = new Map();
-  for (const [index, [x, y, depth]] of sticky.entries()) {
-    const key = `${x},${y}`;
-    assert(!depths.has(key));
-    if (index === 0) assert.equal(depth, 0);
-    else {
-      const neighbors = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].map((point) => depths.get(point.join(',')));
-      assert(neighbors.some((value) => value === depth - 1));
-    }
-    depths.set(key, depth);
-  }
+  assert(assertConnectedDepths(sticky) < assertConnectedDepths(full));
+  assert.deepEqual(await growDla({ seed: 31, particles: 300, stick: 10 }, () => true), sticky.slice(0, 300));
 });
 
 test('DLA color modes paint the same particles with different palette positions', async () => {
@@ -369,8 +369,8 @@ test('the sandbox dimension recovers a line, a filled square, and the DLA range'
   assert(Math.abs(measureDlaDimension(line).dimension - 1) < 0.05);
   assert(Math.abs(measureDlaDimension(square).dimension - 2) < 0.05);
   assert.equal(measureDlaDimension(line.slice(0, dlaMeasureMinParticles)), undefined);
-  const full = measureDlaDimension(await growDla(103, 1500, () => true));
-  const sticky = measureDlaDimension(await growDla(103, 1500, () => true, 0, 5));
+  const full = measureDlaDimension(await growDla({ seed: 103, particles: 1500 }, () => true));
+  const sticky = measureDlaDimension(await growDla({ seed: 103, particles: 1500, stick: 5 }, () => true));
   assert(full.dimension > 1.6 && full.dimension < 1.8, String(full.dimension));
   assert(sticky.dimension > full.dimension);
   assert(full.samples.length >= 5);
@@ -381,50 +381,33 @@ test('the sandbox dimension recovers a line, a filled square, and the DLA range'
 });
 
 test('the accelerated random walk grows large connected clusters with the DLA dimension', async () => {
-  const cluster = await growDla(41, 20000, () => true);
+  const cluster = await growDla({ seed: 41, particles: 20000 }, () => true);
   assert.equal(cluster.length, 20000);
-  const depths = new Map();
-  let reach = 0;
-  for (const [index, [x, y, depth]] of cluster.entries()) {
-    const key = `${x},${y}`;
-    assert(!depths.has(key));
-    if (index) assert([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some((point) => depths.get(point.join(',')) === depth - 1));
-    depths.set(key, depth);
-    reach = Math.max(reach, Math.hypot(x, y));
-  }
   // The grid doubles past its first half-width of 256 without losing particles.
-  assert(reach > 160);
+  assert(assertConnectedDepths(cluster) > 160);
   const { dimension } = measureDlaDimension(cluster);
   assert(dimension > 1.62 && dimension < 1.78, String(dimension));
-  assert.deepEqual(await growDla(41, 5000, () => true), cluster.slice(0, 5000));
+  assert.deepEqual(await growDla({ seed: 41, particles: 5000 }, () => true), cluster.slice(0, 5000));
   const encoded = encodeSharedView('dla', 0, { x: 0n, y: 0n, level: -3n, phase: 0 },
     { ...initialExhibitOptions('dla'), particles: 100000 });
   assert.equal(decodeSharedView(encoded, diagrams, palettes.length).options.particles, 100000);
 });
 
 test('the dielectric breakdown model is reproducible, connected, and thins as eta grows', async () => {
-  const compact = await growDla(11, 700, () => true, 0, 100, 1, 0);
-  const dla = await growDla(11, 700, () => true, 0, 100, 1, 10);
-  const lightning = await growDla(11, 700, () => true, 0, 100, 1, 30);
-  assert.deepEqual(await growDla(11, 400, () => true, 0, 100, 1, 10), dla.slice(0, 400));
-  for (const cluster of [compact, dla, lightning]) {
-    const depths = new Map();
-    for (const [index, [x, y, depth]] of cluster.entries()) {
-      const key = `${x},${y}`;
-      assert(!depths.has(key));
-      if (index) assert([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some((point) => depths.get(point.join(',')) === depth - 1));
-      depths.set(key, depth);
-    }
-  }
+  const compact = await growDla({ seed: 11, particles: 700, model: 1, eta: 0 }, () => true);
+  const dla = await growDla({ seed: 11, particles: 700, model: 1, eta: 10 }, () => true);
+  const lightning = await growDla({ seed: 11, particles: 700, model: 1, eta: 30 }, () => true);
+  assert.deepEqual(await growDla({ seed: 11, particles: 400, model: 1, eta: 10 }, () => true), dla.slice(0, 400));
+  for (const cluster of [compact, dla, lightning]) assertConnectedDepths(cluster);
   const dimension = (points) => measureDlaDimension(points).dimension;
   assert(dimension(compact) > dimension(dla) && dimension(dla) > dimension(lightning));
   assert(dimension(compact) > 1.85);
   assert(dimension(lightning) < 1.45);
   // A different eta, or switching back to the random walk, keeps its own cached cluster.
-  assert.notDeepEqual(await growDla(11, 700, () => true, 0, 100, 0, 10), dla);
+  assert.notDeepEqual(await growDla({ seed: 11, particles: 700, model: 0, eta: 10 }, () => true), dla);
   const stopped = await measureDla({ seed: 11, particles: 3000, shape: 0, compare: 0, model: 1, eta: 30 }, () => true);
   assert(stopped[0].stoppedAt > dlaMeasureMinParticles && stopped[0].stoppedAt < 3000);
-  assert.equal((await growDla(11, 3000, () => true, 0, 100, 1, 30)).length, stopped[0].stoppedAt);
+  assert.equal((await growDla({ seed: 11, particles: 3000, model: 1, eta: 30 }, () => true)).length, stopped[0].stoppedAt);
 });
 
 test('cluster-cluster aggregation merges connected clusters and rewinds reproducibly', async () => {

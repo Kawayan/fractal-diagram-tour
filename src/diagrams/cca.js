@@ -1,4 +1,4 @@
-import { yieldTask } from './yield-task.js';
+import { timeSlicer } from './yield-task.js';
 
 // Cluster-cluster aggregation (Meakin; Kolb, Botet and Jullien, 1983).
 // Particles start scattered in a periodic box. A randomly chosen cluster takes
@@ -131,14 +131,10 @@ export async function advanceCca(state, merges, isCurrent) {
     const checkpoint = state.checkpoints.findLast((saved) => saved.merges <= target);
     restore(state, checkpoint);
   }
-  let slice = performance.now();
+  const pause = timeSlicer(isCurrent);
   while (state.merges < target) {
     moveCluster(state);
-    if (performance.now() - slice > 8) {
-      await yieldTask();
-      if (!isCurrent()) return false;
-      slice = performance.now();
-    }
+    if (!await pause()) return false;
   }
   return true;
 }

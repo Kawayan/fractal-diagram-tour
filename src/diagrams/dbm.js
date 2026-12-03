@@ -13,6 +13,8 @@ const localSweeps = 12;
 const localRadius = 16;
 const globalSweeps = 2;
 const relaxation = 1.86;
+// The outer circle sits this many cluster radii from the center.
+const boundaryFactor = 1.6;
 
 const FREE = 0, CLUSTER = 1, OUTSIDE = 2;
 
@@ -38,7 +40,7 @@ export function createDbmState(seedPoints, random, eta) {
 }
 
 function boundaryRadius(reach) {
-  return Math.min(limit - 2, Math.ceil(reach * 1.6 + 12));
+  return Math.min(limit - 2, Math.ceil(reach * boundaryFactor + 12));
 }
 
 function expandBoundary(state) {
@@ -137,6 +139,6 @@ export function stepDbm(state) {
   relax(state, localSweeps, x, y, localRadius);
   relax(state, globalSweeps);
   // Stop before the cluster reaches the fixed lattice edge.
-  if (state.reach >= limit / 1.6 - 8) state.halted = true;
+  if (state.reach >= limit / boundaryFactor - 8) state.halted = true;
   return true;
 }

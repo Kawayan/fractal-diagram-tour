@@ -13,3 +13,15 @@ export function yieldTask() {
     yieldChannel.port2.postMessage(0);
   });
 }
+
+// Returns pause(): after `budget` ms of work it yields once and reports whether the
+// caller is still current, so long loops can stop as soon as their result is stale.
+export function timeSlicer(isCurrent, budget = 12) {
+  let start = performance.now();
+  return async () => {
+    if (performance.now() - start <= budget) return true;
+    await yieldTask();
+    start = performance.now();
+    return isCurrent();
+  };
+}
