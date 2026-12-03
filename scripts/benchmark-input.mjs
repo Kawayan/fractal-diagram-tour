@@ -46,7 +46,8 @@ assert(!(options.settle && options.preview), 'Choose either --settle or --previe
 assert(!options.restart || options.preview, 'Use --restart with --preview');
 assert(!options.standalone || ((options.preview || options.exhibits) && !options.ref && !options['js-only']), 'Use --standalone with --preview or --exhibits on the working tree');
 assert(!options.exhibits || (!options.preview && !options.settle && !options.ref && diagrams.every((name) => exhibitNames.includes(name))), 'Use --exhibits with the working expansion figures');
-assert(options.highlight === undefined || (options.exhibits && ['1', '2'].includes(options.highlight)), 'Use --highlight 1 or 2 with --exhibits');
+assert(options.highlight === undefined || (options.exhibits && ['initial', '1', '2'].includes(options.highlight)),
+  'Use --highlight initial, 1 or 2 with --exhibits');
 assert(!options.playback || (options.preview && options.record), 'Use --playback with --preview --record');
 
 const hooks = {

@@ -75,6 +75,12 @@ export const diagrams = {
     group: 'geometry', maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n],
     highlights: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
   },
+  inversion: {
+    group: 'geometry', maxLevel: 8n, label: '円反転フラクタル', english: 'Circle Inversion Fractal',
+    detail: '交わらない3つの円を鏡にし、別の鏡へ反転を繰り返すと、それぞれの円の内側に小さな円が現れます。',
+    span: 3.65, narrowAspect: 1.02, yScale: 1, focus: [toViewFixed(0.43), 0n],
+    highlights: [['3円の全体', 0, 0, 0], ['小円が集まるすき間', 0.43, 0, 3.5]],
+  },
   dragon: {
     group: 'geometry', maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
     highlights: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],

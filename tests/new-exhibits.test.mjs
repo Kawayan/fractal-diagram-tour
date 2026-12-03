@@ -4,6 +4,7 @@ import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog
 import { harperBands } from '../src/diagrams/hofstadter.js';
 import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
 import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
+import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
 import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
@@ -93,8 +94,38 @@ test('pinwheel covers both orientations with five similar, non-overlapping trian
   }
 });
 
+test('inverting a circle twice in the same mirror restores it', () => {
+  const mirror = { x: 1, y: -1, radius: 2 };
+  const original = { x: 4, y: -1, radius: 1 };
+  const image = invertCircle(original, mirror);
+  assert.deepEqual(image, { x: 2.5, y: -1, radius: 0.5 });
+  assert.deepEqual(invertCircle(image, mirror), original);
+});
+
+test('three disjoint mirrors produce two nested circles per parent through depth eight', () => {
+  const levels = circleInversionLevels();
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const roots = levels[0];
+  assert.equal(levels.length, 9);
+  for (const [index, root] of roots.entries()) {
+    for (const other of roots.slice(index + 1)) assert(distance(root, other) > root.radius + other.radius);
+  }
+  for (let depth = 1; depth < levels.length; depth++) {
+    const parents = levels[depth - 1];
+    const children = levels[depth];
+    assert.equal(children.length, 2 * parents.length);
+    for (const parent of parents) {
+      const inside = children.filter((child) => distance(parent, child) + child.radius <= parent.radius + 1e-12);
+      assert.equal(inside.length, 2);
+      assert(inside.every((child) => child.radius > 0 && child.radius < parent.radius));
+      assert(distance(...inside) > inside[0].radius + inside[1].radius);
+    }
+  }
+  assert.equal(levels.flat().length, 1533);
+});
+
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 44);
+  assert.equal(Object.keys(diagrams).length, 45);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);
