@@ -383,7 +383,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if ((!isRaster() && !isSolid() && !['apollonian', 'pythagoras'].includes(diagram)) || automatic) return;
+    if ((!isRaster() && !isSolid() && !['apollonian', 'pythagoras', 'kleinian'].includes(diagram)) || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.

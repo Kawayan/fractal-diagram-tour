@@ -229,6 +229,10 @@
               <label for="plant-preset">植物</label>
               <select id="plant-preset" disabled></select>
             </div>
+            <div id="kleinian-options" class="group" hidden>
+              <label for="kleinian-preset">群</label>
+              <select id="kleinian-preset" disabled></select>
+            </div>
             <div id="automaton-options" class="group" hidden>
               <label for="automaton-rule">更新ルール</label>
               <select id="automaton-rule" disabled></select>
@@ -240,6 +244,7 @@
             <div id="sponge-options" class="group" hidden>
               <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" step="1" disabled></label>
               <output id="sponge-depth-value" aria-hidden="true"></output>
+              <span class="slice-control" hidden><label for="solid-slice">断面の位置</label> <input id="solid-slice" type="range" step="1" disabled> <output id="solid-slice-value" aria-hidden="true"></output></span>
               <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
             </div>
             <div id="penrose-options" class="group" hidden>

@@ -8,7 +8,7 @@ import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { exhibitNames, runExhibitSmoke, verifySolidFallback } from './verify-exhibits.mjs';
+import { exhibitNames, isSolidExhibit, runExhibitSmoke, verifySolidFallback } from './verify-exhibits.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -709,7 +709,7 @@ try {
       }));
     }
   }
-  if (options.exhibits && diagrams.some((name) => ['menger', 'tetra', 'bulb'].includes(name))) {
+  if (options.exhibits && diagrams.some(isSolidExhibit)) {
     await verifySolidFallback({ cdp, evaluate, waitFor, url, diagrams });
   }
   assert.deepEqual(exceptions, []);

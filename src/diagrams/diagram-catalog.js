@@ -1,4 +1,5 @@
 import { toViewFixed, viewUnit } from '../view/classic-view.js';
+import { kleinianPresets } from './kleinian.js';
 
 export const classicMinLevel = -4n;
 // Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
@@ -15,6 +16,8 @@ const curveMode = { initial: 0, legacy: 0, choices: { 0: '1回', 1: '繰り返�
 const curveOptions = (initial, min, max, legacy) => ({
   generation: { initial, min, max, integer: true, legacy }, progress: curveProgress, playback: curveMode,
 });
+// Escape-time solids show their iteration count instead of the raw depth setting.
+const iterationDepth = (base) => ({ depthLabel: '反復数の設定', depthValue: (depth) => base + 2 * depth });
 const solidOptions = {
   yaw: { initial: 0.62, min: -Math.PI, max: Math.PI },
   pitch: { initial: 0.34, min: -1.5, max: 1.5 },
@@ -86,6 +89,13 @@ export const diagrams = {
     detail: '交わらない3つの円を鏡にし、別の鏡へ反転を繰り返すと、それぞれの円の内側に小さな円が現れます。',
     span: 3.65, narrowAspect: 1.02, yScale: 1, focus: [toViewFixed(0.43), 0n],
     highlights: [['3円の全体', 0, 0, 0], ['小円が集まるすき間', 0.43, 0, 3.5]],
+  },
+  kleinian: {
+    group: 'geometry', maxLevel: 8n, label: 'クライン群の極限集合', english: 'Kleinian Limit Set',
+    detail: '2つのメビウス変換から作る群で、変換を繰り返しても点が集まる先の集合です。生成元を並べた語をたどり、その曲線を描きます。',
+    span: 4.9, narrowAspect: 0.5, yScale: 1, focus: [toViewFixed(-0.3), toViewFixed(1.5)],
+    highlights: [['集合の全体', 0, 0, 0], ['らせんの重なり', -0.3, 1.5, 2.5]],
+    options: { preset: { initial: 0, choices: Object.fromEntries(kleinianPresets.map(({ label }, index) => [index, label])) } },
   },
   dragon: {
     group: 'geometry', maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
@@ -258,7 +268,21 @@ export const diagrams = {
   bulb: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'マンデルバルブ', english: 'Mandelbulb', detail: '球座標の半径と角度に8次の反復を使い、立体の細かい隆起を描きます。', span: 3, yScale: 1, focus: [0n, 0n],
     highlights: [['正面の隆起', 0, 0, 0], ['側面の細部', 0, 0, 1.15]],
-    options: solidOptions,
+    options: solidOptions, ...iterationDepth(5),
+  },
+  box: {
+    group: 'solid', solid: true, maxLevel: 4n, label: 'マンデルボックス', english: 'Mandelbox',
+    detail: '空間を箱の面で折り返し、球の内側を反転してから2倍に広げる操作を繰り返します。立方体の表面に穴と凹凸が現れます。',
+    span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [['立方体の全体', 0, 0, 0], ['面の凹凸', 0, 0, 1.3]],
+    options: solidOptions, ...iterationDepth(8),
+  },
+  quatjulia: {
+    group: 'solid', solid: true, maxLevel: 4n, label: '四元数ジュリア集合の断面', english: 'Quaternion Julia Slice',
+    detail: '四元数 q に q² + c を繰り返す4次元のジュリア集合を、3次元の断面で切り出します。断面の位置を動かすと形が変わります。',
+    span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [['断面の全体', 0, 0, 0], ['くびれた部分', 0, 0, 1.2]],
+    options: { ...solidOptions, slice: { initial: 0, min: -60, max: 60, integer: true } }, ...iterationDepth(6),
   },
 };
 

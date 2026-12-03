@@ -74,6 +74,9 @@ export function setupExhibitControls(root, juliaHint, {
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
+  const kleinianPreset = root.querySelector('#kleinian-preset');
+  const solidSlice = root.querySelector('#solid-slice');
+  const solidSliceValue = root.querySelector('#solid-slice-value');
   const automatonRule = root.querySelector('#automaton-rule');
   const penroseMode = root.querySelector('#penrose-mode');
   const spongeOptions = root.querySelector('#sponge-options');
@@ -108,6 +111,7 @@ export function setupExhibitControls(root, juliaHint, {
   setSelectChoices(dlaModel, dlaLimits.model.choices);
   setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
+  setSelectChoices(kleinianPreset, diagrams.kleinian.options.preset.choices);
   setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
   setSelectChoices(penroseMode, diagrams.penrose.options.mode.choices);
   juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
@@ -123,9 +127,17 @@ export function setupExhibitControls(root, juliaHint, {
     if (!solid) return;
     setInputRange(spongeDepth, diagrams[diagram].options.depth);
     spongeDepth.value = diagramOptions.depth;
-    root.querySelector('#solid-depth-label').textContent = diagram === 'bulb' ? '反復数の設定' : '細分化の段階';
-    spongeDepthValue.textContent = diagram === 'bulb' ? 5 + 2 * diagramOptions.depth : diagramOptions.depth;
+    const { depthLabel = '細分化の段階', depthValue = (depth) => depth, options } = diagrams[diagram];
+    root.querySelector('#solid-depth-label').textContent = depthLabel;
+    spongeDepthValue.textContent = depthValue(diagramOptions.depth);
     spongeDepth.setAttribute('aria-valuetext', spongeDepthValue.textContent);
+    solidSlice.parentElement.hidden = !options.slice;
+    if (options.slice) {
+      setInputRange(solidSlice, options.slice);
+      solidSlice.value = diagramOptions.slice;
+      solidSliceValue.textContent = (diagramOptions.slice / 100).toFixed(2);
+      solidSlice.setAttribute('aria-valuetext', `w = ${solidSliceValue.textContent}`);
+    }
     spongeInside.hidden = diagram !== 'menger';
     spongeInside.setAttribute('aria-pressed', String(Boolean(diagramOptions.inside)));
     spongeInside.textContent = diagramOptions.inside ? '立方体の外へ戻る' : '穴の中に入る';
@@ -146,6 +158,15 @@ export function setupExhibitControls(root, juliaHint, {
   };
   penroseMode.onchange = () => {
     diagramOptions.mode = Number(penroseMode.value);
+    requestDraw();
+  };
+  solidSlice.oninput = () => {
+    diagramOptions.slice = solidSlice.valueAsNumber;
+    updateSpongeControls();
+    requestDraw();
+  };
+  kleinianPreset.onchange = () => {
+    diagramOptions.preset = Number(kleinianPreset.value);
     requestDraw();
   };
   spongeInside.onclick = () => {
@@ -362,6 +383,8 @@ export function setupExhibitControls(root, juliaHint, {
     if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
     plantPreset.parentElement.hidden = diagram !== 'plant';
     if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
+    kleinianPreset.parentElement.hidden = diagram !== 'kleinian';
+    if (diagram === 'kleinian') kleinianPreset.value = diagramOptions.preset;
     automatonRule.parentElement.hidden = diagram !== 'automaton';
     if (diagram === 'automaton') automatonRule.value = diagramOptions.rule;
   }
