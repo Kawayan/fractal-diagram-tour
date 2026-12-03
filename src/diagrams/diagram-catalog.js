@@ -117,7 +117,7 @@ export const diagrams = {
       showRecent: { initial: 0, choices: { 0: 'オフ', 1: 'オン' }, legacy: 0 },
       stick: { initial: 100, min: 5, max: 100, integer: true, legacy: 100 },
       color: { initial: 0, choices: { 0: '付着した順', 1: '中心からの距離', 2: '根からの道のり' }, legacy: 0 },
-      model: { initial: 0, choices: { 0: 'ランダムウォーク（DLA）', 1: '誘電破壊モデル（DBM）' }, legacy: 0 },
+      model: { initial: 0, choices: { 0: 'ランダムウォーク（DLA）', 1: '誘電破壊モデル（DBM）', 2: 'クラスター凝集（CCA）' }, legacy: 0 },
       eta: { initial: 20, min: 0, max: 30, integer: true, legacy: 20 },
     },
   },

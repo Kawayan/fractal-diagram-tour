@@ -13,6 +13,7 @@ import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
 import { palettes } from '../src/rendering/palettes.js';
 import { automatonRows, growDla, measureDla } from '../src/diagrams/point-exhibits.js';
 import { dlaMeasureMinParticles, measureDlaDimension } from '../src/diagrams/dla-dimension.js';
+import { advanceCca, ccaBox, ccaParticles, createCcaState } from '../src/diagrams/cca.js';
 import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
 
 test('space-filling curve generations visit every grid point and Moore closes with one unit step', () => {
@@ -402,6 +403,53 @@ test('the dielectric breakdown model is reproducible, connected, and thins as et
   const stopped = await measureDla({ seed: 11, particles: 3000, shape: 0, compare: 0, model: 1, eta: 30 }, () => true);
   assert(stopped[0].stoppedAt > dlaMeasureMinParticles && stopped[0].stoppedAt < 3000);
   assert.equal((await growDla(11, 3000, () => true, 0, 100, 1, 30)).length, stopped[0].stoppedAt);
+});
+
+test('cluster-cluster aggregation merges connected clusters and rewinds reproducibly', async () => {
+  const wrap = (value) => ((value % ccaBox) + ccaBox) % ccaBox;
+  const state = createCcaState(5);
+  await advanceCca(state, 2900, () => true);
+  assert.equal(state.clusters.length, ccaParticles - state.merges);
+  const cells = new Set();
+  for (let particle = 0; particle < ccaParticles; particle++) {
+    const key = `${wrap(state.x[particle])},${wrap(state.y[particle])}`;
+    assert(!cells.has(key));
+    cells.add(key);
+  }
+  // Each cluster is connected through its unwrapped coordinates.
+  for (const label of state.clusters) {
+    const list = state.members[label];
+    const positions = new Set(list.map((index) => `${state.x[index]},${state.y[index]}`));
+    const seen = new Set([`${state.x[list[0]]},${state.y[list[0]]}`]);
+    const queue = [[state.x[list[0]], state.y[list[0]]]];
+    while (queue.length) {
+      const [x, y] = queue.pop();
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        const key = `${nx},${ny}`;
+        if (positions.has(key) && !seen.has(key)) {
+          seen.add(key);
+          queue.push([nx, ny]);
+        }
+      }
+    }
+    assert.equal(seen.size, list.length);
+  }
+  const later = Array.from(state.x);
+  await advanceCca(state, 1000, () => true);
+  const fresh = createCcaState(5);
+  await advanceCca(fresh, 1000, () => true);
+  assert.deepEqual(Array.from(state.x), Array.from(fresh.x));
+  await advanceCca(state, 2900, () => true);
+  assert.deepEqual(Array.from(state.x), later);
+  const [final] = await measureDla({ seed: 5, particles: ccaParticles, model: 2, compare: 1 }, () => true);
+  assert.equal(final.clusters, 1);
+  assert.equal(final.largest, ccaParticles);
+  assert(final.dimension > 1.35 && final.dimension < 1.75, String(final.dimension));
+  const job = { name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 60, height: 40, scale: 3.25, palette: palettes[7].escape };
+  const options = { seed: 5, particles: 1200, shape: 0, compare: 0, showRecent: 0, color: 0, model: 2 };
+  const single = new Uint32Array(await renderMandelbrot({ ...job, options }, () => true));
+  assert.deepEqual(new Uint32Array(await renderMandelbrot({ ...job, options: { ...options, compare: 1 } }, () => true)), single);
+  assert(new Set(single).size > 3);
 });
 
 test('automaton rules 90 and 150 produce different first rows', () => {

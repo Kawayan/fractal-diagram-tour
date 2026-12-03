@@ -1,3 +1,4 @@
+import { advanceCca, ccaBox, ccaParticles, createCcaState, largestCcaCluster } from './cca.js';
 import { createDbmState, stepDbm } from './dbm.js';
 import { measureDlaDimension } from './dla-dimension.js';
 
@@ -215,8 +216,46 @@ function dlaGrowthArguments(options, shape) {
   return [shape, options.stick ?? 100, options.model ?? 0, options.eta ?? 20];
 }
 
+let cachedCca;
+
+// For cluster-cluster aggregation the timeline counts merges: particles - 1 of them.
+async function ccaState(options, isCurrent) {
+  if (cachedCca?.seed !== options.seed) cachedCca = { seed: options.seed, state: createCcaState(options.seed) };
+  const { state } = cachedCca;
+  return await advanceCca(state, options.particles - 1, isCurrent) ? state : undefined;
+}
+
+const ccaHash = (label) => (Math.imul(label + 1, 0x9e3779b1) >>> 0) / 2 ** 32;
+
+// Points in the periodic box, centered on the origin, with a palette position as the third value.
+function ccaPoints(state, mode) {
+  const sizes = new Map(state.clusters.map((label) => [label, state.members[label].length]));
+  const half = ccaBox / 2;
+  const points = [];
+  for (let particle = 0; particle < ccaParticles; particle++) {
+    const x = ((state.x[particle] % ccaBox) + ccaBox) % ccaBox - half;
+    const y = ((state.y[particle] % ccaBox) + ccaBox) % ccaBox - half;
+    const label = state.label[particle];
+    const value = mode === 1 ? Math.hypot(x, y) / (half * Math.SQRT2)
+      : mode === 2 ? Math.log(sizes.get(label)) / Math.log(ccaParticles)
+      : ccaHash(label);
+    points.push([x, y, value]);
+  }
+  return points;
+}
+
 // Measures each displayed cluster after rendering; the grown clusters are already cached.
 export async function measureDla(options, isCurrent) {
+  if (options.model === 2) {
+    const state = await ccaState(options, isCurrent);
+    if (!state) return;
+    // Measure the largest cluster in its unwrapped coordinates, centered on its mean.
+    const list = largestCcaCluster(state);
+    const centerX = Math.round(list.reduce((sum, index) => sum + state.x[index], 0) / list.length);
+    const centerY = Math.round(list.reduce((sum, index) => sum + state.y[index], 0) / list.length);
+    const points = [[0, 0, 0], ...list.map((index) => [state.x[index] - centerX, state.y[index] - centerY, 1])];
+    return [{ shape: 0, ...measureDlaDimension(points), clusters: state.clusters.length, largest: list.length }];
+  }
   const shapes = options.compare ? [0, 1, 2] : [options.shape];
   const measures = [];
   for (const shape of shapes) {
@@ -241,18 +280,39 @@ function dlaColorValue(mode, points) {
   return (point, index) => 0.18 + 0.32 * index / points.length;
 }
 
+// Outlines the periodic box; clusters leaving one edge come back through the opposite one.
+function drawCcaBox(pixels, panel, width, size, color) {
+  const { left, top, step } = panel.viewport;
+  const edge = (ccaBox / 2 + 0.5) * size;
+  const [x0, x1] = [-edge, edge].map((x) => Math.round(panel.x + (x - left) / step));
+  const [y0, y1] = [edge, -edge].map((y) => Math.round(panel.y + (top - y) / step));
+  const inside = (x, y) => x >= panel.x && x < panel.x + panel.width && y >= panel.y && y < panel.y + panel.height;
+  for (let x = Math.max(x0, panel.x); x <= Math.min(x1, panel.x + panel.width - 1); x++) {
+    if (inside(x, y0)) pixels[y0 * width + x] = color;
+    if (inside(x, y1)) pixels[y1 * width + x] = color;
+  }
+  for (let y = Math.max(y0, panel.y); y <= Math.min(y1, panel.y + panel.height - 1); y++) {
+    if (inside(x0, y)) pixels[y * width + x0] = color;
+    if (inside(x1, y)) pixels[y * width + x1] = color;
+  }
+}
+
 export async function renderDla(options, panels, width, height, colors, isCurrent) {
   const pixels = new Uint32Array(width * height).fill(colors.at(-1));
+  const cca = options.model === 2;
   for (const panel of panels) {
-    const points = await growDla(options.seed, options.particles, isCurrent, ...dlaGrowthArguments(options, panel.shape));
+    const state = cca && await ccaState(options, isCurrent);
+    const points = cca ? state && ccaPoints(state, options.color ?? 0)
+      : await growDla(options.seed, options.particles, isCurrent, ...dlaGrowthArguments(options, panel.shape));
     if (!points || !isCurrent()) return;
     const { left, top, step } = panel.viewport;
     const size = 1 / 74;
     const radius = Math.max(1, 0.64 * size / step);
-    const recentStart = options.highlightFrom === undefined
+    const recentStart = options.highlightFrom === undefined || cca
       ? points.length
       : points.length - (options.particles - options.highlightFrom);
-    const colorValue = dlaColorValue(options.color ?? 0, points);
+    const colorValue = cca ? (point) => 0.08 + 0.8 * point[2] : dlaColorValue(options.color ?? 0, points);
+    if (cca) drawCcaBox(pixels, panel, width, size, colors[Math.floor((colors.length - 2) * 0.05)]);
     for (const [index, point] of points.entries()) {
       const [x, y] = point;
       const px = panel.x + (x * size - left) / step;

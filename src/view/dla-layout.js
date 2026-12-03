@@ -1,3 +1,8 @@
+// Cluster-cluster aggregation has no seed shape, so it is always shown alone.
+export function dlaComparing(options) {
+  return Boolean(options?.compare) && options.model !== 2;
+}
+
 export function dlaPanels(width, height) {
   const columns = width >= height;
   const length = columns ? width : height;

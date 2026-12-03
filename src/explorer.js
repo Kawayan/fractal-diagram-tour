@@ -5,7 +5,7 @@ import { fromViewFixed, toViewFixed, viewUnit } from './view/classic-view.js';
 import { palettes, patternHighlight } from './rendering/palettes.js';
 import { createMandelbrotRenderer } from './rendering/raster/raster-renderer.js';
 import { decodeSharedView, encodeSharedView } from './view/shared-view.js';
-import { dlaPanels } from './view/dla-layout.js';
+import { dlaComparing, dlaPanels } from './view/dla-layout.js';
 import { setupRecording } from './ui/recording.js';
 import { setupExhibitControls } from './ui/exhibit-controls.js';
 import { planTour, smoothMotion } from './view/camera-motion.js';
@@ -270,7 +270,7 @@ async function start() {
       else if (rasterFrameReady) recording.capture(rasterRecordingSource ?? classicCanvas);
       requestDraw();
     },
-    () => diagram === 'dla' && exhibitControls.options.compare,
+    () => diagram === 'dla' && dlaComparing(exhibitControls.options),
   );
 
   const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
@@ -396,7 +396,7 @@ async function start() {
 
   function screenPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    if (diagram === 'dla' && exhibitControls.options.compare) {
+    if (diagram === 'dla' && dlaComparing(exhibitControls.options)) {
       const localX = clientX - rect.left;
       const localY = clientY - rect.top;
       const panels = dlaPanels(width, height);
@@ -445,7 +445,7 @@ async function start() {
     if (!isPattern()) {
       previewMotion(dragging);
       let scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
-      if (diagram === 'dla' && exhibitControls.options.compare) {
+      if (diagram === 'dla' && dlaComparing(exhibitControls.options)) {
         const [panel] = dlaPanels(width, height);
         scale *= height / Math.max(1, Math.min(panel.width, panel.height));
       }
@@ -609,7 +609,7 @@ async function start() {
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
     // Start computing the full-resolution frame in the wheel handler.
-    if (diagram === 'rauzy' || (diagram === 'dla' && exhibitControls.options.compare)) drawRasterInput();
+    if (diagram === 'rauzy' || (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawRasterInput();
   }, { passive: false });
 
   function clearPointers() {

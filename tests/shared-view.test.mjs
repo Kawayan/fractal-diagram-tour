@@ -53,7 +53,7 @@ test('shared settings enforce required fields, discrete choices, ranges, and sol
     ['dla', '&seed=1&particles=100&stick=4'],
     ['dla', '&seed=1&particles=100&stick=50.5'],
     ['dla', '&seed=1&particles=100&color=3'],
-    ['dla', '&seed=1&particles=100&model=2'],
+    ['dla', '&seed=1&particles=100&model=3'],
     ['dla', '&seed=1&particles=100&model=1&eta=31'],
     ['automaton', '&rule=100'],
     ['hilbert', '&generation=2.5&progress=1'],

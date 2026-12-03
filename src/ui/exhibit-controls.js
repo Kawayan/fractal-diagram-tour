@@ -2,10 +2,12 @@ import { diagrams, initialExhibitOptions } from '../diagrams/diagram-catalog.js'
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { advanceCurvePlayback } from './curve-playback.js';
 import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
+import { dlaComparing } from '../view/dla-layout.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
 const dlaSeriesColors = ['#a7f0e8', '#f5c26b', '#f58f9d'];
+const ccaColorChoices = { 0: 'クラスターごと', 1: '中心からの距離', 2: 'クラスターの大きさ' };
 const svgNamespace = 'http://www.w3.org/2000/svg';
 
 function svgElement(name, attributes) {
@@ -73,6 +75,8 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaEtaValue = root.querySelector('#dla-eta-value');
   const dlaModelHint = root.querySelector('#dla-model-hint');
   const dlaStopped = root.querySelector('#dla-stopped');
+  const dlaCcaHint = root.querySelector('#dla-cca-hint');
+  const dlaCcaStatus = root.querySelector('#dla-cca-status');
   const dlaDimension = root.querySelector('#dla-dimension');
   const dlaDimensionPlot = root.querySelector('#dla-dimension-plot');
   const dlaDimensionSummary = root.querySelector('#dla-dimension-summary');
@@ -122,7 +126,7 @@ export function setupExhibitControls(root, juliaHint, {
     spongeOptions.hidden = !solid;
     getCanvas().setAttribute('aria-label', solid
       ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
-      : diagram === 'dla' && diagramOptions.compare
+      : diagram === 'dla' && dlaComparing(diagramOptions)
         ? '拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキーでズーム'
       : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
     if (!solid) return;
@@ -169,7 +173,15 @@ export function setupExhibitControls(root, juliaHint, {
       : '';
     if (dlaTimer && stopped.length === measures.length) setDlaPlaying(false);
     const measured = measures.filter(({ dimension }) => dimension !== undefined);
-    const waitingText = `付着した粒子が${dlaMeasureMinParticles}個以上になると計測します`;
+    const cca = measures[0]?.clusters !== undefined;
+    const waitingText = cca
+      ? `最大のクラスターが${dlaMeasureMinParticles}粒子以上になると計測します`
+      : `付着した粒子が${dlaMeasureMinParticles}個以上になると計測します`;
+    dlaCcaStatus.hidden = !cca;
+    if (cca) {
+      const { clusters, largest } = measures[0];
+      dlaCcaStatus.textContent = `クラスター ${clusters.toLocaleString('ja-JP')} 個、最大 ${largest.toLocaleString('ja-JP')} 粒子`;
+    }
     const single = measures.length === 1;
     dlaDimension.replaceChildren(...measures.map(({ shape, dimension }) => {
       const span = document.createElement('span');
@@ -228,8 +240,9 @@ export function setupExhibitControls(root, juliaHint, {
   }
 
   function updateDlaCount() {
-    const { particles, shape, compare } = diagramOptions;
-    dlaParticles.textContent = shape || compare ? `追加 ${particles - 1} 粒子` : `${particles} 粒子`;
+    const { particles, shape, compare, model } = diagramOptions;
+    dlaParticles.textContent = model === 2 ? `合体 ${particles - 1} 回`
+      : shape || compare ? `追加 ${particles - 1} 粒子` : `${particles} 粒子`;
     dlaTimeline.value = particles;
     dlaTimeline.setAttribute('aria-valuetext', dlaParticles.textContent);
     updateDlaStepButtons();
@@ -296,10 +309,22 @@ export function setupExhibitControls(root, juliaHint, {
     requestDraw();
   };
   function updateDlaModel() {
-    const dbm = diagramOptions.model === 1;
-    dlaModel.value = diagramOptions.model;
-    dlaStickControl.hidden = dbm;
-    dlaEtaControl.hidden = dlaModelHint.hidden = !dbm;
+    const { model } = diagramOptions;
+    const cca = model === 2;
+    dlaModel.value = model;
+    dlaStickControl.hidden = model !== 0;
+    dlaEtaControl.hidden = dlaModelHint.hidden = model !== 1;
+    dlaCcaHint.hidden = !cca;
+    if (!cca) dlaCcaStatus.hidden = true;
+    // CCA has no seed shape and no single newly attached particle to highlight.
+    dlaCompare.parentElement.hidden = dlaRecent.parentElement.hidden = cca;
+    dlaShape.hidden = dlaShape.labels[0].hidden = cca || dlaCompare.checked;
+    setSelectChoices(dlaColor, cca ? ccaColorChoices : dlaLimits.color.choices);
+    dlaColor.value = diagramOptions.color;
+    dlaBack.textContent = cca ? '1回戻る' : '1粒子戻る';
+    dlaStep.textContent = cca ? '1回進む' : '1粒子進む';
+    updateDlaSpeed();
+    updateDlaCount();
     dlaEta.value = diagramOptions.eta;
     dlaEtaValue.textContent = (diagramOptions.eta / 10).toFixed(1);
     dlaEta.setAttribute('aria-valuetext', `η ${dlaEtaValue.textContent}`);
@@ -307,7 +332,9 @@ export function setupExhibitControls(root, juliaHint, {
   // Switching the model or eta regrows the same seed up to the current particle count.
   dlaModel.onchange = () => {
     diagramOptions.model = Number(dlaModel.value);
+    dlaStopped.hidden = true;
     updateDlaModel();
+    updateSpongeControls();
     clearDlaHighlight();
     invalidateRaster();
     requestDraw();
@@ -328,10 +355,12 @@ export function setupExhibitControls(root, juliaHint, {
     if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
     setDlaPlaying(!dlaTimer);
   };
-  dlaSpeed.oninput = () => {
-    dlaSpeedValue.textContent = `${dlaSpeed.value} 粒子/秒`;
-    dlaSpeed.setAttribute('aria-valuetext', `毎秒${dlaSpeed.value}粒子`);
-  };
+  function updateDlaSpeed() {
+    const unit = diagramOptions?.model === 2 ? '回' : '粒子';
+    dlaSpeedValue.textContent = `${dlaSpeed.value} ${unit}/秒`;
+    dlaSpeed.setAttribute('aria-valuetext', `毎秒${dlaSpeed.value}${unit}`);
+  }
+  dlaSpeed.oninput = updateDlaSpeed;
   dlaTimeline.oninput = () => seekDla(dlaTimeline.valueAsNumber);
   dlaBack.onclick = () => seekDla(diagramOptions.particles - 1);
   dlaStep.onclick = () => seekDla(diagramOptions.particles + 1, true);
@@ -374,12 +403,9 @@ export function setupExhibitControls(root, juliaHint, {
       dlaShape.value = diagramOptions.shape;
       dlaCompare.checked = Boolean(diagramOptions.compare);
       dlaRecent.checked = Boolean(diagramOptions.showRecent);
-      dlaColor.value = diagramOptions.color;
       dlaStopped.hidden = true;
       updateDlaStick();
       updateDlaModel();
-      dlaShape.hidden = dlaShape.labels[0].hidden = dlaCompare.checked;
-      updateDlaCount();
     }
     if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
     plantPreset.parentElement.hidden = diagram !== 'plant';
