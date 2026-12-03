@@ -195,6 +195,13 @@
                 <span class="range-value" id="dla-speed-value" aria-hidden="true">120 粒子/秒</span>
                 <input id="dla-speed" type="range" min="10" max="480" step="10" value="120" aria-valuetext="毎秒120粒子" disabled>
               </div>
+              <div class="range-control">
+                <label class="group-label" for="dla-stick">付着確率</label>
+                <span class="range-value" id="dla-stick-value" aria-hidden="true">100%</span>
+                <input id="dla-stick" type="range" step="5" disabled>
+              </div>
+              <label for="dla-color">色分け</label>
+              <select id="dla-color" disabled></select>
               <label><input id="dla-recent" type="checkbox" disabled> 新しい粒子を強調</label>
               <label><input id="dla-compare" type="checkbox" disabled> 種の形を比較</label>
             </div>
@@ -4893,32 +4900,36 @@ Math.cos(-2.1*y2):Math.sin(1.6*x2)+.7*Math.cos(1.6*y2);x2=next;return[.56*x2,.56
 [x2,y2]=[.85*x2+.04*y2,-.04*x2+.85*y2+1.6];else if(choice<.93)[x2,y2]=[.2*x2-.26*y2,.23*x2+.22*y2+1.6];else[x2,y2]=[-.15*x2+.28*y2,.26*x2+.24*y2+.44];return[x2*
 .26,(y2-5)*.23,Math.min(1,y2/10)]}const branch=Math.floor(choice*branchCount);const[cos,sin]=rotation[branch];const u2=(x2*cos-y2*sin)*.54+.61*cos;const v2=(x2*
 sin+y2*cos)*.54+.61*sin;const radius=u2*u2+v2*v2;if(preset){x2=.7*u2+.3*Math.sin(2.4*u2);y2=.7*v2+.3*Math.sin(2.4*v2)}else{x2=u2*Math.sin(radius)-v2*Math.cos(radius);
-y2=u2*Math.cos(radius)+v2*Math.sin(radius)}tint=(tint+(branch+.5)/branchCount)/2;return[x2,y2,tint]}}var cachedDlaSeed;var cachedDlaShapes=new Map;function dlaSeedPoints(shape){
-if(shape===0)return[[0,0]];if(shape===1)return Array.from({length:17},(_2,i2)=>[i2-8,0]);const points=[];for(let y2=-8;y2<=8;y2++)for(let x2=-8;x2<=8;x2++){const r2=x2*
-x2+y2*y2;if(r2>=43&&r2<=70)points.push([x2,y2])}return points}async function growDla(seed,count,isCurrent,shape=0){if(cachedDlaSeed!==seed){cachedDlaSeed=seed;cachedDlaShapes.
-clear()}if(!cachedDlaShapes.has(shape)){const row2=16384;const points2=dlaSeedPoints(shape);cachedDlaShapes.set(shape,{row:row2,points:points2,initialCount:points2.
-length,occupied:new Set(points2.map(([x2,y2])=>x2+y2*row2)),random:exhibitRandom(seed),reach:shape?8.4:1})}const state=cachedDlaShapes.get(shape);const{occupied,
-random,points,row}=state;const total=count+state.initialCount-1;let slice=performance.now();while(points.length<total){const launch=state.reach+6;const kill=(launch*
-2+8)**2;const angle=random()*2*Math.PI;let x2=Math.round(launch*Math.cos(angle));let y2=Math.round(launch*Math.sin(angle));for(let n2=0;n2<5e4&&x2*x2+y2*y2<kill;n2++){
-const index=x2+y2*row;if(!occupied.has(index)&&(occupied.has(index-1)||occupied.has(index+1)||occupied.has(index-row)||occupied.has(index+row))){occupied.add(index);
-points.push([x2,y2]);state.reach=Math.max(state.reach,Math.hypot(x2,y2));break}const direction=Math.floor(random()*4);if(direction<2)x2+=direction?1:-1;else y2+=
-direction===2?-1:1}if(performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;slice=performance.now()}}return points.
-slice(0,total)}async function renderDla(options,panels,width,height,colors,isCurrent){const pixels=new Uint32Array(width*height).fill(colors.at(-1));for(const panel of panels){
-const points=await growDla(options.seed,options.particles,isCurrent,panel.shape);if(!points||!isCurrent())return;const{left,top,step}=panel.viewport;const size=1/
-74;const radius=Math.max(1,.64*size/step);const recentStart=options.highlightFrom===void 0?points.length:points.length-(options.particles-options.highlightFrom);
-for(const[index,[x2,y2]]of points.entries()){const px=panel.x+(x2*size-left)/step;const py=panel.y+(top-y2*size)/step;const recent=index>=recentStart;const color=recent?
-4285722111:colors[Math.floor((colors.length-2)*(.18+.32*index/points.length))];const drawRadius=recent?Math.max(1.6,radius*1.2):radius;if(px+drawRadius<panel.x||
-px-drawRadius>panel.x+panel.width-1)continue;const lowY=Math.max(panel.y,Math.ceil(py-drawRadius));const highY=Math.min(panel.y+panel.height-1,Math.floor(py+drawRadius));
-const radiusSquared=drawRadius**2;for(let row=lowY;row<=highY;row++){const halfSpan=Math.sqrt(Math.max(0,radiusSquared-(row-py)**2));const lowX=Math.max(panel.x,
-Math.ceil(px-halfSpan));const highX=Math.min(panel.x+panel.width-1,Math.floor(px+halfSpan));if(lowX<=highX)pixels.fill(color,row*width+lowX,row*width+highX+1)}}}
-return pixels.buffer}async function renderPointExhibit(name,options,viewport,width,height,preview,colors,isCurrent){const{left,top,step}=viewport;const pixels=new Uint32Array(
-width*height).fill(colors.at(-1));const density=new Uint32Array(pixels.length);const tints=new Float32Array(pixels.length);const orbit=createDensityOrbit(name,options?.
-preset);const samples=preview?13e4:22e5;let slice=performance.now();for(let i2=-24;i2<samples;i2++){const[x2,y2,tint]=orbit();const column=Math.round((x2-left)/
-step);const row=Math.round((top-y2)/step);if(i2>=0&&column>=0&&column<width&&row>=0&&row<height){const index=row*width+column;density[index]++;tints[index]+=tint}
-if((i2&4095)===0&&performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;slice=performance.now()}}const ramp=new Uint8Array(
-colors.buffer);const rgba=new Uint8Array(pixels.buffer);const normalization=name==="fern"?3.1:4.1;for(let i2=0;i2<density.length;i2++){if(!density[i2])continue;
-const brightness=Math.min(1,.22+Math.log1p(density[i2])/normalization);const color=Math.floor((.14+.3*tints[i2]/density[i2])*(colors.length-2));for(let channel=0;channel<
-3;channel++){rgba[i2*4+channel]=Math.round(ramp[color*4+channel]*brightness)}}return pixels.buffer}function dlaPanels(width,height){const columns=width>=height;const length=columns?width:height;const extent=Math.floor(length/3);const offset2=Math.floor((length-
+y2=u2*Math.cos(radius)+v2*Math.sin(radius)}tint=(tint+(branch+.5)/branchCount)/2;return[x2,y2,tint]}}var cachedDlaSeed;var cachedDlaStates=new Map;var dlaStateLimit=8;
+function dlaSeedPoints(shape){if(shape===0)return[[0,0,0]];if(shape===1)return Array.from({length:17},(_2,i2)=>[i2-8,0,0]);const points=[];for(let y2=-8;y2<=8;y2++)
+for(let x2=-8;x2<=8;x2++){const r2=x2*x2+y2*y2;if(r2>=43&&r2<=70)points.push([x2,y2,0])}return points}async function growDla(seed,count,isCurrent,shape=0,stick=100){
+if(cachedDlaSeed!==seed){cachedDlaSeed=seed;cachedDlaStates.clear()}const key=`${shape}:${stick}`;if(!cachedDlaStates.has(key)){if(cachedDlaStates.size>=dlaStateLimit)
+cachedDlaStates.delete(cachedDlaStates.keys().next().value);const row2=16384;const points2=dlaSeedPoints(shape);cachedDlaStates.set(key,{row:row2,points:points2,
+initialCount:points2.length,occupied:new Map(points2.map(([x2,y2],index)=>[x2+y2*row2,index])),random:exhibitRandom(seed),reach:shape?8.4:1})}const state=cachedDlaStates.
+get(key);const{occupied,random,points,row}=state;const probability=stick/100;const total=count+state.initialCount-1;let slice=performance.now();while(points.length<
+total){const launch=state.reach+6;const kill=(launch*2+8)**2;const angle=random()*2*Math.PI;let x2=Math.round(launch*Math.cos(angle));let y2=Math.round(launch*Math.
+sin(angle));for(let n2=0;n2<5e4&&x2*x2+y2*y2<kill;n2++){const index=x2+y2*row;const parent=occupied.get(index-1)??occupied.get(index+1)??occupied.get(index-row)??
+occupied.get(index+row);if(parent!==void 0&&(probability>=1||random()<probability)){occupied.set(index,points.length);points.push([x2,y2,points[parent][2]+1]);state.
+reach=Math.max(state.reach,Math.hypot(x2,y2));break}const direction=Math.floor(random()*4);const nextX=direction<2?x2+(direction?1:-1):x2;const nextY=direction<
+2?y2:y2+(direction===2?-1:1);if(!occupied.has(nextX+nextY*row))[x2,y2]=[nextX,nextY]}if(performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,
+0));if(!isCurrent())return;slice=performance.now()}}return points.slice(0,total)}function dlaColorValue(mode,points){if(mode===1){const reach=Math.max(1,...points.
+map(([x2,y2])=>Math.hypot(x2,y2)));return([x2,y2])=>.08+.8*Math.hypot(x2,y2)/reach}if(mode===2){const depth=Math.max(1,...points.map(point=>point[2]));return point=>.08+
+.8*point[2]/depth}return(point,index)=>.18+.32*index/points.length}async function renderDla(options,panels,width,height,colors,isCurrent){const pixels=new Uint32Array(
+width*height).fill(colors.at(-1));for(const panel of panels){const points=await growDla(options.seed,options.particles,isCurrent,panel.shape,options.stick??100);
+if(!points||!isCurrent())return;const{left,top,step}=panel.viewport;const size=1/74;const radius=Math.max(1,.64*size/step);const recentStart=options.highlightFrom===
+void 0?points.length:points.length-(options.particles-options.highlightFrom);const colorValue=dlaColorValue(options.color??0,points);for(const[index,point]of points.
+entries()){const[x2,y2]=point;const px=panel.x+(x2*size-left)/step;const py=panel.y+(top-y2*size)/step;const recent=index>=recentStart;const color=recent?4285722111:
+colors[Math.floor((colors.length-2)*colorValue(point,index))];const drawRadius=recent?Math.max(1.6,radius*1.2):radius;if(px+drawRadius<panel.x||px-drawRadius>panel.
+x+panel.width-1)continue;const lowY=Math.max(panel.y,Math.ceil(py-drawRadius));const highY=Math.min(panel.y+panel.height-1,Math.floor(py+drawRadius));const radiusSquared=drawRadius**
+2;for(let row=lowY;row<=highY;row++){const halfSpan=Math.sqrt(Math.max(0,radiusSquared-(row-py)**2));const lowX=Math.max(panel.x,Math.ceil(px-halfSpan));const highX=Math.
+min(panel.x+panel.width-1,Math.floor(px+halfSpan));if(lowX<=highX)pixels.fill(color,row*width+lowX,row*width+highX+1)}}}return pixels.buffer}async function renderPointExhibit(name,options,viewport,width,height,preview,colors,isCurrent){
+const{left,top,step}=viewport;const pixels=new Uint32Array(width*height).fill(colors.at(-1));const density=new Uint32Array(pixels.length);const tints=new Float32Array(
+pixels.length);const orbit=createDensityOrbit(name,options?.preset);const samples=preview?13e4:22e5;let slice=performance.now();for(let i2=-24;i2<samples;i2++){
+const[x2,y2,tint]=orbit();const column=Math.round((x2-left)/step);const row=Math.round((top-y2)/step);if(i2>=0&&column>=0&&column<width&&row>=0&&row<height){const index=row*
+width+column;density[index]++;tints[index]+=tint}if((i2&4095)===0&&performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())
+return;slice=performance.now()}}const ramp=new Uint8Array(colors.buffer);const rgba=new Uint8Array(pixels.buffer);const normalization=name==="fern"?3.1:4.1;for(let i2=0;i2<
+density.length;i2++){if(!density[i2])continue;const brightness=Math.min(1,.22+Math.log1p(density[i2])/normalization);const color=Math.floor((.14+.3*tints[i2]/density[i2])*
+(colors.length-2));for(let channel=0;channel<3;channel++){rgba[i2*4+channel]=Math.round(ramp[color*4+channel]*brightness)}}return pixels.buffer}function dlaPanels(width,height){const columns=width>=height;const length=columns?width:height;const extent=Math.floor(length/3);const offset2=Math.floor((length-
 extent*3)/2);return[0,1,2].map(shape=>({shape,x:columns?offset2+shape*extent:0,y:columns?0:offset2+shape*extent,width:columns?extent:width,height:columns?height:
 extent}))}function harperBands(p2,q2){if(q2===1)return[[-4,4]];const extremum=(phase,twist)=>{const diagonal=Array.from({length:q2},(_2,index)=>2*Math.cos(2*Math.PI*p2*index/
 q2+phase));const countBelow=energy=>{let count=0;let pivot=diagonal[0]-energy;let last=diagonal[q2-1]-energy;let link=q2===2?1+twist:twist;for(let i2=0;i2<q2-1;i2++){
@@ -5068,365 +5079,370 @@ if(name==="dejong"||name==="clifford"){const next=name==="dejong"?Math.sin(1.4*y
 6)[x,y]=[.85*x+.04*y,-.04*x+.85*y+1.6];else if(choice<.93)[x,y]=[.2*x-.26*y,.23*x+.22*y+1.6];else\n[x,y]=[-.15*x+.28*y,.26*x+.24*y+.44];return[x*.26,(y-5)*.23,Ma\
 th.min(1,y/10)]}const branch=Math.floor(choice*branchCount);const[cos,sin]=rotation[branch];const u=(x*\ncos-y*sin)*.54+.61*cos;const v=(x*sin+y*cos)*.54+.61*sin\
 ;const radius=u*u+v*v;if(preset){x=.7*u+.3*Math.sin(2.4*u);y=.7*v+.3*Math.sin(2.4*v)}else{x=u*Math.sin(radius)-\nv*Math.cos(radius);y=u*Math.cos(radius)+v*Math.s\
-in(radius)}tint=(tint+(branch+.5)/branchCount)/2;return[x,y,tint]}}var cachedDlaSeed;var cachedDlaShapes=new Map;\nfunction dlaSeedPoints(shape){if(shape===0)ret\
-urn[[0,0]];if(shape===1)return Array.from({length:17},(_,i)=>[i-8,0]);const points=[];for(let y=-8;y<=8;y++)for(let x=-8;x<=\n8;x++){const r=x*x+y*y;if(r>=43&&r<\
-=70)points.push([x,y])}return points}async function growDla(seed,count,isCurrent,shape=0){if(cachedDlaSeed!==seed){cachedDlaSeed=\nseed;cachedDlaShapes.clear()}i\
-f(!cachedDlaShapes.has(shape)){const row2=16384;const points2=dlaSeedPoints(shape);cachedDlaShapes.set(shape,{row:row2,points:points2,\ninitialCount:points2.leng\
-th,occupied:new Set(points2.map(([x,y])=>x+y*row2)),random:exhibitRandom(seed),reach:shape?8.4:1})}const state=cachedDlaShapes.get(shape);\nconst{occupied,random\
-,points,row}=state;const total=count+state.initialCount-1;let slice=performance.now();while(points.length<total){const launch=state.reach+6;\nconst kill=(launch*\
-2+8)**2;const angle=random()*2*Math.PI;let x=Math.round(launch*Math.cos(angle));let y=Math.round(launch*Math.sin(angle));for(let n=0;n<5e4&&x*\nx+y*y<kill;n++){c\
-onst index=x+y*row;if(!occupied.has(index)&&(occupied.has(index-1)||occupied.has(index+1)||occupied.has(index-row)||occupied.has(index+row))){occupied.\nadd(inde\
-x);points.push([x,y]);state.reach=Math.max(state.reach,Math.hypot(x,y));break}const direction=Math.floor(random()*4);if(direction<2)x+=direction?1:-1;else\ny+=di\
-rection===2?-1:1}if(performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;slice=performance.now()}}return points.\n\
-slice(0,total)}async function renderDla(options,panels,width,height,colors,isCurrent){const pixels=new Uint32Array(width*height).fill(colors.at(-1));for(const p\
-anel of panels){\nconst points=await growDla(options.seed,options.particles,isCurrent,panel.shape);if(!points||!isCurrent())return;const{left,top,step}=panel.vie\
-wport;const size=1/\n74;const radius=Math.max(1,.64*size/step);const recentStart=options.highlightFrom===void 0?points.length:points.length-(options.particles-op\
-tions.highlightFrom);\nfor(const[index,[x,y]]of points.entries()){const px=panel.x+(x*size-left)/step;const py=panel.y+(top-y*size)/step;const recent=index>=rece\
-ntStart;const color=recent?\n4285722111:colors[Math.floor((colors.length-2)*(.18+.32*index/points.length))];const drawRadius=recent?Math.max(1.6,radius*1.2):radi\
-us;if(px+drawRadius<panel.x||\npx-drawRadius>panel.x+panel.width-1)continue;const lowY=Math.max(panel.y,Math.ceil(py-drawRadius));const highY=Math.min(panel.y+pa\
-nel.height-1,Math.floor(py+drawRadius));\nconst radiusSquared=drawRadius**2;for(let row=lowY;row<=highY;row++){const halfSpan=Math.sqrt(Math.max(0,radiusSquared-\
-(row-py)**2));const lowX=Math.max(panel.x,\nMath.ceil(px-halfSpan));const highX=Math.min(panel.x+panel.width-1,Math.floor(px+halfSpan));if(lowX<=highX)pixels.fil\
-l(color,row*width+lowX,row*width+highX+1)}}}\nreturn pixels.buffer}async function renderPointExhibit(name,options,viewport,width,height,preview,colors,isCurrent)\
-{const{left,top,step}=viewport;const pixels=new Uint32Array(\nwidth*height).fill(colors.at(-1));const density=new Uint32Array(pixels.length);const tints=new Floa\
-t32Array(pixels.length);const orbit=createDensityOrbit(name,options?.\npreset);const samples=preview?13e4:22e5;let slice=performance.now();for(let i=-24;i<sample\
-s;i++){const[x,y,tint]=orbit();const column=Math.round((x-left)/step);\nconst row=Math.round((top-y)/step);if(i>=0&&column>=0&&column<width&&row>=0&&row<height){\
-const index=row*width+column;density[index]++;tints[index]+=tint}if((i&\n4095)===0&&performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));\
-if(!isCurrent())return;slice=performance.now()}}const ramp=new Uint8Array(\ncolors.buffer);const rgba=new Uint8Array(pixels.buffer);const normalization=name==="f\
-ern"?3.1:4.1;for(let i=0;i<density.length;i++){if(!density[i])continue;const brightness=Math.\nmin(1,.22+Math.log1p(density[i])/normalization);const color=Math.f\
-loor((.14+.3*tints[i]/density[i])*(colors.length-2));for(let channel=0;channel<3;channel++){rgba[i*\n4+channel]=Math.round(ramp[color*4+channel]*brightness)}}ret\
-urn pixels.buffer}function dlaPanels(width,height){const columns=width>=height;const length=columns?width:height;const extent=Math.floor(length/3);const offset=\
-Math.floor((length-\nextent*3)/2);return[0,1,2].map(shape=>({shape,x:columns?offset+shape*extent:0,y:columns?0:offset+shape*extent,width:columns?extent:width,hei\
-ght:columns?height:extent}))}function harperBands(p,q){if(q===1)return[[-4,4]];const extremum=(phase,twist)=>{const diagonal=Array.from({length:q},(_,index)=>2*\
-Math.cos(2*Math.PI*p*index/q+\nphase));const countBelow=energy=>{let count=0;let pivot=diagonal[0]-energy;let last=diagonal[q-1]-energy;let link=q===2?1+twist:tw\
-ist;for(let i=0;i<q-1;i++){if(Math.\nabs(pivot)<1e-12)pivot=-1e-12;if(pivot<0)count++;last-=link*link/pivot;if(i===q-2)break;link=(i===q-3?1:0)-link/pivot;pivot=\
-diagonal[i+1]-energy-1/pivot}return count+\nNumber(last<0)};return diagonal.map((_,index)=>{let low=-4.01;let high=4.01;for(let i=0;i<23;i++){const middle=(low+h\
-igh)/2;if(countBelow(middle)>index)high=middle;else\nlow=middle}return(low+high)/2})};const a=extremum(0,1);const b=extremum(Math.PI/q,-1);return a.map((value,i)\
-=>[Math.min(value,b[i]),Math.max(value,b[i])])}var butterflyCache=new Map;\nasync function renderButterfly(viewport,width,height,preview,colors,isCurrent){const{\
-left,top,step}=viewport;const denominatorLimit=preview?27:64;const pixels=new Uint32Array(\nwidth*height).fill(colors.at(-1));const right=left+(width-1)*step;con\
-st toRow=energy=>Math.round((top-energy)/step);const toColumn=flux=>Math.round((7*(flux-.5)-\nleft)/step);const grid=colors[Math.floor(colors.length*.08)];for(co\
-nst energy of[-4,-2,0,2,4]){const row=toRow(energy);if(row>=0&&row<height){const from=Math.min(\nwidth,Math.max(0,toColumn(0)));const to=Math.min(width,Math.max(\
-0,toColumn(1)+1));pixels.fill(grid,row*width+from,row*width+to)}}const coprime=(a,b)=>{while(b)[\na,b]=[b,a%b];return a===1};let slice=performance.now();for(let \
-q=denominatorLimit;q>=1;q--){const first=Math.max(0,Math.ceil(q*(.5+(left-step)/7)));const last=Math.\nmin(q,Math.floor(q*(.5+(right+step)/7)));for(let p=first;p\
-<=last;p++){if(!coprime(p,q))continue;const col=toColumn(p/q);if(col<0||col>=width)continue;const key=`${Math.\nmin(p,q-p)}/${q}`;if(!butterflyCache.has(key))but\
-terflyCache.set(key,harperBands(Math.min(p,q-p),q));for(const[low,high]of butterflyCache.get(key)){const color=colors[Math.\nmin(colors.length-2,Math.floor(color\
-s.length*(.21+.24*(low+high+8)/16)))];for(let row=Math.max(0,toRow(high));row<=Math.min(height-1,toRow(low));row++)pixels[row*\nwidth+col]=color}if(performance.n\
-ow()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;slice=performance.now()}}}return pixels.\nbuffer}function alternatingLyapu\
-nov(a,b,preview){let x=.42;const warmupPairs=preview?8:48;for(let pair=0;pair<warmupPairs;pair++){x=a*x*(1-x);x=b*x*(1-x)}let sum=0;const batches=preview?\n4:24;\
-for(let batch=0;batch<batches;batch++){let product=1;for(let pair=0;pair<4;pair++){product*=a*(1-2*x);x=a*x*(1-x);product*=b*(1-2*x);x=b*x*(1-x)}if(product===\n0\
-)return-Infinity;sum+=Math.log(Math.abs(product))}return sum/(8*batches)}async function renderLyapunov({left,top,step},width,height,preview,colors,isCurrent){co\
-nst pixels=new Uint32Array(\nwidth*height);const bands=colors.length-1;let sliceStart=performance.now();for(let row=0;row<height;row++){const b=top-row*step;for(\
-let column=0;column<width;column++){\nconst a=left+column*step;let color=bands;if(a>=0&&a<=4&&b>=0&&b<=4){const exponent=alternatingLyapunov(a,b,preview);const t\
-one=exponent<0?.32+.24*Math.min(1,Math.\nsqrt(-exponent)):.04+.14*(1-Math.min(1,exponent/Math.LN2));color=Math.floor(bands*tone)}pixels[row*width+column]=colors[\
-color]}if(performance.now()-sliceStart>=\n8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}return pixels\
-.buffer}var tribonacci=1.839286755214161;var real=(1-tribonacci)/2;var imaginary=Math.sqrt(1/tribonacci-real**2);var steps=[[1,0],[real-1,imaginary],[tribonacci\
-*real,-tribonacci*\nimaginary]];function tribonacciPrefix(length){let word=new Uint8Array(length);let next=new Uint8Array(length);for(let size=1;size<length;){le\
-t written=0;for(let i=0;i<\nsize&&written<length;i++){const letter=word[i];next[written++]=0;if(letter<2&&written<length)next[written++]=letter+1}[word,next]=[ne\
-xt,word];size=written}return word}\nfunction projectTribonacci(length){const word=tribonacciPrefix(length);const coordinates=new Float32Array(2*word.length);let \
-x=0,y=0;for(const[index,letter]of word.\nentries()){coordinates[2*index]=x;coordinates[2*index+1]=y;const[dx,dy]=steps[letter];x+=dx;y+=dy}return{word,coordinate\
-s}}var thumbnailPoints=32e3;var previewPoints=128e3;\nvar detailPoints=48e4;var coarseCloud;var detailCloud;function regionColors(palette){const colors=new Uint3\
-2Array(8);const bytes=new Uint8Array(colors.buffer);const rgb=palette.\nmap(hex=>[1,3,5].map(offset=>Number.parseInt(hex.slice(offset,offset+2),16)));bytes.set([\
-...rgb[0],255]);for(let mask=1;mask<colors.length;mask++){const regions=rgb.\nslice(1,4).filter((_,index)=>mask&1<<index);for(let channel=0;channel<3;channel++){\
-bytes[4*mask+channel]=Math.round(regions.reduce((sum,color)=>sum+color[channel],\n0)/regions.length)}bytes[4*mask+3]=255}return colors}async function renderRauzy\
-({left,top,step},width,height,preview,palette,isCurrent,thumbnail=false){const count=thumbnail?\nthumbnailPoints:preview?previewPoints:detailPoints;if(preview&&!\
-detailCloud&&(coarseCloud?.word.length??0)<count)coarseCloud=projectTribonacci(count);if(!preview)\ndetailCloud??=projectTribonacci(detailPoints);const{word,coor\
-dinates}=detailCloud??coarseCloud;const padding=thumbnail?0:Math.min(24,Math.ceil((preview?.005:.0027)/\nstep));const reach=Math.max(1,padding);const centering=t\
-humbnail?0:.5;const stride=Math.ceil(width/4)*4;const horizontal=new Uint8Array(stride*(height+reach+padding));\nlet sliceStart=performance.now();for(let index=0\
-;index<count;index++){const column=Math.floor((coordinates[2*index]-left)/step+centering);const row=Math.floor((top-\ncoordinates[2*index+1])/step+centering);if(\
-column>=-reach&&column<width+padding&&row>=-reach&&row<height+padding){const region=1<<word[index];const offset=(row+\nreach)*stride;const first=offset+Math.max(\
-0,column-padding);const last=offset+Math.min(width-1,column+reach);for(let pixel=first;pixel<=last;pixel++)horizontal[pixel]|=\nregion}if((index&8191)===0&&perfo\
-rmance.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}\nconst colors=regionColors(pa\
-lette);const pixels=new Uint32Array(width*height);const words=new Uint32Array(horizontal.buffer);const rowMasks=new Uint8Array(stride);\nconst rowWords=new Uint3\
-2Array(rowMasks.buffer);const wordStride=rowWords.length;for(let y=0;y<height;y++){const start=y*wordStride;rowWords.set(words.subarray(\nstart,start+wordStride)\
-);for(let dy=1;dy<=reach+padding;dy++){const source=start+dy*wordStride;for(let x=0;x<wordStride;x++)rowWords[x]|=words[source+x]}const offset=y*\nwidth;for(let \
-x=0;x<width;x++)pixels[offset+x]=colors[rowMasks[x]];if((y&31)===0&&performance.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,\n0));if(!isCu\
-rrent())return;sliceStart=performance.now()}}return pixels.buffer}var deepMandelbrotLevel=36n;var perturbationLimit=900n;function smoothEscape(iteration,magnitu\
-de){return iteration+1-Math.log2(Math.log2(magnitude)/2)}function fixedParameter({x,y,level},precision){const shift=precision-\nlevel;return[(x<<shift)/viewUnit,\
-(y<<shift)/viewUnit]}function createDeepSampler(view,scale,width,height,iterations,julia){const guardBits=64n;const precision=view.\nlevel+guardBits;const one=1n\
-<<precision;const bulbRadius=1n<<2n*precision-4n;const[parameterX,parameterY]=julia?fixedParameter(julia,precision):[0n,0n];const absolute=value=>value<\n0n?-val\
-ue:value;const parameterBound=absolute(parameterX)+absolute(parameterY);const radius=julia&&parameterBound>3n*one?parameterBound+one:4n*one;const escapeRadius=r\
-adius*\nradius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(Math.round(scale*2**Number(guardBits)/heig\
-ht));const quarterStep=step>>\n2n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;const pixelOffset=(index,quarter)=>BigInt\
-(index)*step+(quarter?BigInt(quarter)*\nquarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+one;if(bulbX*bulbX+cy22<=bulbRadius)\
-return true;const offset=cx2-(one>>2n);\nconst q=offset*offset+cy22;return q*(q+offset*one)<=cy22<<2n*precision-2n}function exactEscape(px,py){if(!julia&&isKnown\
-Interior(px,py))return null;const cx2=julia?\nparameterX:px;const cy2=julia?parameterY:py;let x2=julia?px:0n;let y2=julia?py:0n;for(let i=0;i<iterations;i++){con\
-st xx=x2*x2;const yy=y2*y2;const magnitude=xx+\nyy;if(magnitude>escapeRadius){return smoothEscape(i,Number(magnitude>>2n*precision-32n)/2**32)}y2=(x2*y2>>precisi\
-on-1n)+cy2;x2=(xx-yy>>precision)+cx2}return null}\nif(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,centerY)){return(column,row,dx=0,dy=0)=>exac\
-tEscape(left+pixelOffset(column,dx),top-pixelOffset(\nrow,dy))}const reach=step*BigInt(Math.max(width,height));const nearLandmark=!julia&&centerX>=-reach&&center\
-X<=reach&&centerY>=one-reach&&centerY<=one+reach;const refX=nearLandmark?\n0n:centerX;const refY=nearLandmark?one:centerY;const floatScale=2**Number(precision);c\
-onst orbitX=new Float64Array(iterations);const orbitY=new Float64Array(iterations);\nconst orbitMagnitude=new Float64Array(iterations);let orbitLength=0;let x=ju\
-lia?refX:0n;let y=julia?refY:0n;const cx=julia?parameterX:refX;const cy=julia?parameterY:\nrefY;const bailout=Number(escapeRadius>>2n*precision-32n)/2**32;for(le\
-t i=0;i<iterations;i++){const rx=Number(x)/floatScale;const ry=Number(y)/floatScale;orbitX[i]=\nrx;orbitY[i]=ry;orbitMagnitude[i]=rx*rx+ry*ry;orbitLength++;const\
- xx=x*x;const yy=y*y;if(xx+yy>escapeRadius)break;y=(x*y>>precision-1n)+cy;x=(xx-yy>>precision)+\ncx}const deltaLeft=Number(left-refX)/floatScale;const deltaTop=N\
-umber(top-refY)/floatScale;const deltaStep=Number(step)/floatScale;const deltaQuarter=Number(quarterStep)/\nfloatScale;return(column,row,sampleX=0,sampleY=0)=>{c\
-onst offsetX=deltaLeft+column*deltaStep+sampleX*deltaQuarter;const offsetY=deltaTop-row*deltaStep-sampleY*deltaQuarter;\nconst dcX=julia?0:offsetX;const dcY=juli\
-a?0:offsetY;let dx=julia?offsetX:0;let dy=julia?offsetY:0;for(let i=0;i<orbitLength;i++){const rx=orbitX[i];const ry=orbitY[i];\nconst px=rx+dx;const py=ry+dy;co\
-nst magnitude=px*px+py*py;if(magnitude>bailout)return smoothEscape(i,magnitude);if(magnitude<1e-8*orbitMagnitude[i]){return exactEscape(\nleft+pixelOffset(column\
-,sampleX),top-pixelOffset(row,sampleY))}const nextX=(2*rx+dx)*dx-(2*ry+dy)*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}return orbitLength<\niterations?exactEsca\
-pe(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY)):null}}function makeMandelbrotColors(palette){const bands=4096;const colors=new Uint32Array(\nba\
-nds+1);const bytes=new Uint8Array(colors.buffer);if(Array.isArray(palette)){const[hue,hueRange,saturation=.72]=palette;for(let index=0;index<bands;index++){cons\
-t wave=.5-\n.5*Math.cos(2*Math.PI*index/bands);const angle=hue+hueRange*wave;const light=.19+.68*wave;const amplitude=saturation*Math.min(light,1-light);for(let \
-channel=0;channel<\n3;channel++){bytes[4*index+channel]=Math.round(255*(light+amplitude*Math.cos((angle+120*channel)*Math.PI/180)))}bytes[4*index+3]=255}bytes.se\
-t(saturation===0?[10,\n10,10,255]:[8,10,23,255],bands*4)}else{const stops=palette.stops;let upper=1;for(let index=0;index<bands;index++){const position=index/ban\
-ds;while(position>stops[upper][0])\nupper++;const[left,from]=stops[upper-1];const[right,to]=stops[upper];const span=(position-left)/(right-left);const mix=span*s\
-pan*(3-2*span);for(let channel=0;channel<\n3;channel++){const shift=16-8*channel;const start=from>>shift&255;const end=to>>shift&255;bytes[4*index+channel]=Math.\
-round(start+(end-start)*mix)}bytes[4*index+\n3]=255}bytes.set([2,3,10,255],bands*4)}return colors}function shallowViewport(view,scale,width,height){const level=N\
-umber(view.level);const zoomScale=2**-level;\nconst step=scale*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomScale-(width-1)*step/2;const top=N\
-umber(view.y)/Number(viewUnit)*zoomScale+(height-\n1)*step/2;return{left,top,step}}function createShallowSampler(view,scale,width,height,iterations){const{left,t\
-op,step}=shallowViewport(view,scale,width,height);\nreturn(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;const cy2=cy*cy;\
-const offset=cx-.25;const q=offset*offset+cy2;if(q*\n(q+offset)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x=0;let y=0;for(let i=0;i<iterations;i++){const xx\
-=x*x;const yy=y*y;if(xx+yy>16)return smoothEscape(i,\nxx+yy);y=2*x*y+cy;x=xx-yy+cx}return null}}function createJuliaSampler(view,scale,width,height,iterations,pa\
-rameter){const{left,top,step}=shallowViewport(view,scale,\nwidth,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Number(value)/2**64);const bailout\
-=Math.max(4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{\nlet x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<iterations;i++){const \
-xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscape(\ni,magnitude);y=2*x*y+cy;x=xx-yy+cx}return null}}function createShipSampler(v\
-iew,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,\nheight);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*ste\
-p;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){const xx=x*x;\nconst yy=y*y;const magnitude=xx+yy;if(magnitude>16)return smoothEscap\
-e(i,magnitude);y=cy-2*Math.abs(x*y);x=xx-yy+cx}return null}}function createComplexVariant(name,view,scale,width,height,iterations,options){\nconst{left,top,step}\
-=shallowViewport(view,scale,width,height);const power=options?.power??2;return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=top-\n(row+dy/4)\
-*step;let x=name==="phoenix"?px:0;let y=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i=0;i<iterations;i++){const xx=x*x,yy=y*y;const magnitude=xx+\n\
-yy;if(magnitude>16)return smoothEscape(i,magnitude);let re=xx-yy,im=2*x*y;for(let degree=2;degree<power;degree++)[re,im]=[re*x-im*y,re*y+im*x];if(name==="phoeni\
-\\\nx"){[x,y,previousX,previousY]=[re+.5667-.5*previousX,im-.5*previousY,x,y]}else{x=re+px;y=(name==="tricorn"?-im:im)+py}}return null}}function createNewtonSampl\
-er(view,scale,width,height,iterations,degree){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.min(iterations,120);const sector=2\
-*Math.PI/degree;const roots=Array.from({length:degree},\n(_,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{let x=left+(c\
-olumn+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<\nlimit;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitud\
-e))return null;if(Math.abs(magnitude-1)<3e-6){const root=(degree+\nMath.round(Math.atan2(y,x)/sector))%degree;const[rx,ry]=roots[root];if((x-rx)**2+(y-ry)**2<1e-\
-12)return root+.85/(1+i*.08)}let re=xx-yy,im=2*x*y;for(let exponent=2;exponent<\ndegree-1;exponent++)[re,im]=[re*x-im*y,re*y+im*x];const denominator=degree*(re*r\
-e+im*im);y=(degree-1)*y/degree-im/denominator;x=(degree-1)*x/degree+re/denominator}\nreturn null}}async function renderMandelbrotWasm(kernel2,{view,scale,palette\
-,width,height,preview},iterations,colors,isCurrent){const{left,top,step}=shallowViewport(\nview,scale,width,height);const frame=kernel2.mandelbrot_frame(width,he\
-ight,iterations,preview?0:1,left,top,step,palette.frequency??.28,palette.offset??0,colors.\nlength);try{new Uint32Array(kernel2.memory.buffer,kernel2.mandelbrot_\
-colors(frame),colors.length).set(colors);const rowsPerCall=Math.max(1,Math.min(8,Math.floor(\n4096/width)));let sliceStart=performance.now();for(let refine=0;ref\
-ine<(preview?1:2);refine++){for(let row=0;row<height;row+=rowsPerCall){kernel2.mandelbrot_rows(\nframe,row,Math.min(row+rowsPerCall,height),refine);if(performanc\
-e.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;\nsliceStart=performance.now()}}}return new Uint8Array(kernel2.me\
-mory.buffer,kernel2.mandelbrot_pixels(frame),width*height*4).slice().buffer}finally{kernel2.mandelbrot_free(\nframe)}}async function renderMandelbrot({name="mand\
-elbrot",options,view,scale,palette,width,height,preview,thumbnail},isCurrent,kernel2,onKernelError){if(name===\n"rauzy")return renderRauzy(shallowViewport(view,s\
-cale,width,height),width,height,preview,palette,isCurrent,thumbnail);const quadratic=name==="mandelbrot"||name===\n"julia";const deep=quadratic&&view.level>=deep\
-MandelbrotLevel;const level=Number(view.level);const iterations=deep?Math.max(640,Math.ceil(135+3*level)):Math.round(\n135+12*Math.max(0,level+view.phase));const\
- newtonDegree=options?.degree??3;const colors=makeMandelbrotColors(palette);if(name==="dla"){const compare=options.compare&&\nMath.max(width,height)>=3;const pan\
-els=compare?dlaPanels(width,height):[{shape:options.shape,x:0,y:0,width,height}];for(const panel of panels){const panelScale=compare?\nscale*panel.height/Math.mi\
-n(panel.width,panel.height):scale;panel.viewport=shallowViewport(view,panelScale,panel.width,panel.height)}return renderDla(options,panels,\nwidth,height,colors,\
-isCurrent)}if(["fern","flame","dejong","clifford"].includes(name)){return renderPointExhibit(name,options,shallowViewport(view,scale,width,height),\nwidth,height\
-,preview,colors,isCurrent)}if(name==="butterfly")return renderButterfly(shallowViewport(view,scale,width,height),width,height,preview,colors,isCurrent);\nif(name\
-==="lyapunov")return renderLyapunov(shallowViewport(view,scale,width,height),width,height,preview,colors,isCurrent);if(name==="buddha")return renderBuddhabrot(\n\
-options,shallowViewport(view,scale,width,height),width,height,colors,isCurrent);if(name==="automaton")return renderAutomaton(options.rule,shallowViewport(view,s\
-cale,\nwidth,height),width,height,colors);const julia=name==="julia"?options:void 0;if(name==="mandelbrot"&&!deep&&kernel2){try{return await renderMandelbrotWasm\
-(kernel2,\n{view,scale,palette,width,height,preview},iterations,colors,isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}const pixels=new Uint32Array(wi\
-dth*height);\nlet sample;if(deep)sample=createDeepSampler(view,scale,width,height,iterations,julia);else if(julia)sample=createJuliaSampler(view,scale,width,heig\
-ht,iterations,\njulia);else if(name==="ship")sample=createShipSampler(view,scale,width,height,iterations);else if(name==="newton")sample=createNewtonSampler(view\
-,scale,width,height,\niterations,newtonDegree);else if(["multibrot","tricorn","phoenix"].includes(name))sample=createComplexVariant(name,view,scale,width,height,\
-iterations,options);else\nsample=createShallowSampler(view,scale,width,height,iterations);const bands=colors.length-1;const frequency=palette.frequency??.28;cons\
-t offset=palette.offset??\n0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-Nu\
-mber(deepMandelbrotLevel))/\n24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log\
-1p(escape)+detail*escape};const colorIndex=value=>{\nif(value===-1)return bands;if(name==="newton"){const root=Math.floor(value);return Math.floor(bands*(.02+(ro\
-ot+(value-root)*.8)*.45/newtonDegree))}const phase=value*\nfrequency+offset;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};let sliceStart=\
-performance.now();for(let row=0;row<height;row++){for(let column=0;column<\nwidth;column++){const index=row*width+column;const value=tone(sample(column,row));pix\
-els[index]=colors[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%\n8===0&&performance.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(\
-resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}if(performance.now()-\nsliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCu\
-rrent())return;sliceStart=performance.now()}}if(tones){const output=new Uint8Array(pixels.\nbuffer);const ramp=new Uint8Array(colors.buffer);const differs=(a,b)=\
->Math.abs(a-b)>.14;for(let row=0;row<height;row++){for(let column=0;column<width;column++){\nconst index=row*width+column;const value=tones[index];const acrossX=\
-column>0&&differs(value,tones[index-1])||column+1<width&&differs(value,tones[index+1]);const acrossY=row>\n0&&differs(value,tones[index-width])||row+1<height&&di\
-ffers(value,tones[index+width]);if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal=(column+row)%2===\n0?1:-1;const dy=acrossY?diagonal:0;const a=4*colorInd\
-ex(tone(sample(column,row,-dx,-dy)));const b=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<\n3;channel++){const address=index*4+channel;\
-output[address]=2*output[address]+ramp[a+channel]+ramp[b+channel]+2>>2}}if(deep&&column%8===0&&performance.now()-sliceStart>=\n8){await new Promise(resolve=>setT\
-imeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}if(performance.now()-sliceStart>=8){await new Promise(\nresolve=>setTimeout(resolve,0));i\
-f(!isCurrent())return;sliceStart=performance.now()}}}return pixels.buffer}var mandelbrotWasmUrl="data:application/wasm;base64,AGFzbQEAAAABRwtgA39/fwF/YAJ/fwF/YA\
-J/fwBgAX8Bf2AKf39/f3x8fHx8fwF/YAAAYAF/AGAEf39/fwBgA39/fwBgBH9/f38Bf2ABfAF8\\\nAzQzAwQDAgUCBgYCAwcIAggBBgkBCQUFBwUCAgIGBgYBAgIIBwYCAAEAAgIBAgICAgIKCgoKBAUBcAESEgUD\
-AQARBgkBfwFBgIDAAAsHaQYGbWVtb3J5AgARbWFuZGVsYnJvdF9jb2xvcnMAABBtYW5kZWxicm90\\\nX2ZyYW1lAAEPbWFuZGVsYnJvdF9mcmVlAAYRbWFuZGVsYnJvdF9waXhlbHMACQ9tYW5kZWxicm90X3Jvd3\
-MACgkXAQBBAQsREQ4iJCUmKSorLBwdHh8XGCMK5aQBMwcAIAAoAjgL8wMBCH8CQAJAAkACQCAJQf//\\\n//8DSw0AIAlBAnQiCkH9////B08NAAJAAkAgCg0AQQQhC0EAIQwMAQsgChCCgICAACILRQ0CAkAgC0F8\
-ai0AAEEDcUUNACAKRQ0AIAtBACAK/AsACyAJIQwLIAEgAGwiDUH/////A0sNACANQQJ0IgpB/f///wdP\\\nDQACQCAKRQ0AAkACQCAKEIKAgIAAIg5FDQACQCAOQXxqLQAAQQNxRQ0AIApFDQAgDkEAIAr8CwALIA\
-MNAUEEIQNBACEPIA0hEEEAIREMBgtBBCAKEIOAgIAAAAsCQCAKEIKAgIAAIgNFDQAgA0F8ai0AAEEDcUUN\\\nBCAKRQ0EIANBACAK/AsADAQLQQQgChCDgICAAAALQQAhECANQQAgAxshEUEEIQ5BACEPQQQhAwwD\
-CxCEgICAAAALQQQgChCDgICAAAALIA0hECANIQ8gDSERCwJAQdgAEIKAgIAAIgpFDQAgCiARNgJUIAogAzYC\\\nUCAKIA82AkwgCiANNgJIIAogDjYCRCAKIBA2AkAgCiAJNgI8IAogCzYCOCAKIAw2AjQgCiACNg\
-IwIAogATYCLCAKIAA2AiggCiAIOQMgIAogBzkDGCAKIAY5AxAgCiAFOQMIIAogBDkDACAKDwtBCEHYABCFgICA\\\nAAALtSgBCH8CQAJAAkACQCAAQfUBSQ0AQQAhAUFQQQAoAuSLwIAAa0F3cUF9aiAATQ0DIABB\
-C2oiAUF4cSECQQAoAryLwIAAIgNFDQJBHyEEIABB9f//B08NASACQSYgAUEIdmciAGt2QQFxIABBAXRrQT5qIQQM\\\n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\\\nIAcgAkEDcjYCBCAHIAJqIgAgAUEBcjYCBCAAIA\
-FqIAE2AgACQCABQYACSQ0AIAAgARCtgICAAAwCCwJAAkBBACgCuIvAgAAiBUEBIAFBA3Z0IgZxDQBBACAFIAZyNgK4i8CAACABQfgBcUGwicCAAGoiASEFDAEL\\\nIAFB+AFxIgFBsInAgABqIQUgAUG4icCAAGoo\
-AgAhAQsgBSAANgIIIAEgADYCDCAAIAU2AgwgACABNgIIDAELIAcgASACaiIAQQNyNgIEIAcgAGoiACAAKAIEQQFyNgIECyAHQQhqIgENAQsCQAJAAkBBACgCwIvA\\\ngAAiACACTw0AAkBBACgCxIvAgAAiACACSw\
-0AQQAhASACQQAoAuSLwIAAIgBqQS9qQQAgAGtxIgBFDQJBAC0A7IvAgAAhB0EAQQE6AOyLwIAAQZCMwIAAIQVBgIDEgABBkIzAgABNDQIgAEGAgMSAAEGQjMCAAGtL\\\nDQIgB0H/AXENAkGAgMSAAEGQjMCAAGsh\
-CAwDC0EAIAAgAmsiATYCxIvAgABBAEEAKALMi8CAACIAIAJqIgc2AsyLwIAAIAcgAUEBcjYCBCAAIAJBA3I2AgQgAEEIaiEBDAMLQQAoAsiLwIAAIQECQAJAIAAgAmsi\\\nB0EPSw0AQQBBADYCyIvAgABBAEEANg\
-LAi8CAACABIABBA3I2AgQgASAAaiIAIAAoAgRBAXI2AgQMAQtBACAHNgLAi8CAAEEAIAEgAmoiBTYCyIvAgAAgBSAHQQFyNgIEIAEgAGogBzYCACABIAJBA3I2AgQLIAFB\\\nCGoPCyAAQRB2IABB//8DcUEAR2oi\
-B0AAIgBBf0YNAUEAIQEgAEEQdCIFRQ0BIAdBEHQiAEFwaiAAIAVBACAAa0YbIQgLQQBBACgC0IvAgAAgCGoiADYC0IvAgABBAEEAKALUi8CAACIBIAAgASAASxs2AtSLwIAA\\\nAkACQAJAAkACQAJAAkACQAJAAk\
-BBACgCzIvAgAAiAUUNAEGgicCAACEAA0AgBSAAKAIAIgcgACgCBCIGakYNAiAAKAIIIgANAAwDCwtBACgC3IvAgAAiAEUNBSAFIABJDQUMBwsgASAFTw0AIAcgAUsNACAAKAIM\\\nRQ0BC0EAQQAoAtyLwIAAIgAg\
-BSAAIAVJGzYC3IvAgAAgBSAIaiEHQaCJwIAAIQACQAJAAkACQANAIAAoAgAiBiAHRg0BIAAoAggiAA0ADAILCyAAKAIMRQ0BC0GgicCAACEAA0ACQCAAKAIAIgcgAUsNACABIAcg\\\nACgCBGoiB0kNAwsgACgCCC\
-EADAALCyAAIAU2AgAgACAAKAIEIAhqNgIEIAVBD2pBeHFBeGoiBSACQQNyNgIEIAZBD2pBeHFBeGoiByAFIAJqIgBrIQEgB0EAKALMi8CAAEYNAiAHQQAoAsiLwIAARg0DAkAgBygC\\\nBCICQQNxQQFHDQAgByAC\
-QXhxIgIQp4CAgAAgAiABaiEBIAcgAmoiBygCBCECCyAHIAJBfnE2AgQgACABQQFyNgIEIAAgAWogATYCAAJAIAFBgAJJDQAgACABEK2AgIAADAYLAkACQEEAKAK4i8CAACICQQEgAUED\\\ndnQiB3ENAEEAIAIgB3\
-I2AriLwIAAIAFB+AFxQbCJwIAAaiIBIQIMAQsgAUH4AXEiAUGwicCAAGohAiABQbiJwIAAaigCACEBCyACIAA2AgggASAANgIMIAAgAjYCDCAAIAE2AggMBQtBACAFQQ9qQXhxIgBBeGoi\\\nBjYCzIvAgABBACAF\
-IABrIAhBWGoiAGpBCGoiBDYCxIvAgAAgBiAEQQFyNgIEIAUgAGpBKDYCBEEAQYCAgAE2AtiLwIAAIAEgB0FgakF4cUF4aiIAIAAgAUEQakkbIgZBGzYCBCAGQQhqIgBBAP0AAqCJwIAA/QsC\\\nAEEAIAg2AqSJwI\
-AAQQAgBTYCoInAgABBACAANgKoicCAAEEAQQA2AqyJwIAAIAZBHGohAANAIABBBzYCACAAQQRqIgAgB0kNAAsgBiABRg0GIAYgBigCBEF+cTYCBCABIAYgAWsiAEEBcjYCBCAGIAA2AgACQCAA\\\nQYACSQ0AIAEg\
-ABCtgICAAAwHCwJAAkBBACgCuIvAgAAiB0EBIABBA3Z0IgVxDQBBACAHIAVyNgK4i8CAACAAQfgBcUGwicCAAGoiACEHDAELIABB+AFxIgBBsInAgABqIQcgAEG4icCAAGooAgAhAAsgByABNgII\\\nIAAgATYCDC\
-ABIAc2AgwgASAANgIIDAYLIAAgBiAIajYCBEEAQQAoAsyLwIAAIgBBD2pBeHEiAUF4aiIHNgLMi8CAAEEAIAAgAWtBACgCxIvAgAAgCGoiAWpBCGoiBTYCxIvAgAAgByAFQQFyNgIEIAAgAWpBKDYC\\\nBEEAQYCA\
-gAE2AtiLwIAADAULQQAgADYCzIvAgABBAEEAKALEi8CAACABaiIBNgLEi8CAACAAIAFBAXI2AgQMAgtBACAANgLIi8CAAEEAQQAoAsCLwIAAIAFqIgE2AsCLwIAAIAAgAUEBcjYCBCAAIAFqIAE2AgAM\\\nAQtBAC\
-AFNgLci8CAAAwBCyAFQQhqDwtBACAINgKkicCAAEEAIAU2AqCJwIAAQQBBsInAgAA2AryJwIAAQQBBuInAgAA2AsSJwIAAQQBBsInAgAA2AriJwIAAQQBBwInAgAA2AsyJwIAAQQBBuInAgAA2AsCJwIAA\\\nQQBB\
-yInAgAA2AtSJwIAAQQBBwInAgAA2AsiJwIAAQQBB0InAgAA2AtyJwIAAQQBByInAgAA2AtCJwIAAQQBB2InAgAA2AuSJwIAAQQBB0InAgAA2AtiJwIAAQQBB4InAgAA2AuyJwIAAQQBB2InAgAA2AuCJwIAA\\\nQQ\
-BB6InAgAA2AvSJwIAAQQBB4InAgAA2AuiJwIAAQQBBACgC6IvAgAAiAEF/IAAbNgLgi8CAAEEAQQA2AqyJwIAAQQBB8InAgAA2AvyJwIAAQQBB6InAgAA2AvCJwIAAQQBB8InAgAA2AviJwIAAQQBB+InAgAA2\\\n\
-AoSKwIAAQQBB+InAgAA2AoCKwIAAQQBBgIrAgAA2AoyKwIAAQQBBgIrAgAA2AoiKwIAAQQBBiIrAgAA2ApSKwIAAQQBBiIrAgAA2ApCKwIAAQQBBkIrAgAA2ApyKwIAAQQBBkIrAgAA2ApiKwIAAQQBBmIrAgAA2\
-\\\nAqSKwIAAQQBBmIrAgAA2AqCKwIAAQQBBoIrAgAA2AqyKwIAAQQBBqIrAgAA2ArSKwIAAQQBBoIrAgAA2AqiKwIAAQQBBqIrAgAA2ArCKwIAAQQBBsIrAgAA2AryKwIAAQQBBuIrAgAA2AsSKwIAAQQBBsIrAgA\
-A2\\\nAriKwIAAQQBBuIrAgAA2AsCKwIAAQQBBwIrAgAA2AsyKwIAAQQBBwIrAgAA2AsiKwIAAQQBByIrAgAA2AtSKwIAAQQBByIrAgAA2AtCKwIAAQQBB0IrAgAA2AtyKwIAAQQBB0IrAgAA2AtiKwIAAQQBB2IrA\
-gAA2\\\nAuSKwIAAQQBB2IrAgAA2AuCKwIAAQQBB4IrAgAA2AuyKwIAAQQBB4IrAgAA2AuiKwIAAQQBB6IrAgAA2AvSKwIAAQQBB6IrAgAA2AvCKwIAAQQBB8IrAgAA2AvyKwIAAQQBB8IrAgAA2AviKwIAAQQBB+I\
-rAgAA2\\\nAoSLwIAAQQBBgIvAgAA2AoyLwIAAQQBB+IrAgAA2AoCLwIAAQQBBiIvAgAA2ApSLwIAAQQBBgIvAgAA2AoiLwIAAQQBBkIvAgAA2ApyLwIAAQQBBiIvAgAA2ApCLwIAAQQBBmIvAgAA2AqSLwIAAQQBB\
-kIvAgAA2\\\nApiLwIAAQQBBoIvAgAA2AqyLwIAAQQBBmIvAgAA2AqCLwIAAQQBBqIvAgAA2ArSLwIAAQQBBoIvAgAA2AqiLwIAAQQAgBUEPakF4cSIAQXhqIgE2AsyLwIAAQQBBqIvAgAA2ArCLwIAAQQAgBSAAay\
-AIQVhqIgBq\\\nQQhqIgc2AsSLwIAAIAEgB0EBcjYCBCAFIABqQSg2AgRBAEGAgIABNgLYi8CAAAtBACEBQQAoAsSLwIAAIgAgAk0NAEEAIAAgAmsiATYCxIvAgABBAEEAKALMi8CAACIAIAJqIgc2AsyLwIAAIAcg\
-AUEBcjYCBCAA\\\nIAJBA3I2AgQgAEEIag8LIAELHAACQCAARQ0AIAAgARCFgICAAAALEISAgIAAAAsXAEHMg8CAAEEjQeCDwIAAEI2AgIAAAAsNACABIAAQjICAgAAAC+EDAQR/AkACQAJAAkACQAJAAkACQAJAIA\
-AoAjQiAUUNACAA\\\nKAI4IgJBfGooAgAiA0F4cSIEQQRBCCADQQNxIgMbIAFBAnQiAWpJDQECQCADRQ0AIAQgAUEnaksNAwsgAhCHgICAAAsCQCAAKAJAIgFFDQAgACgCRCICQXxqKAIAIgNBeHEiBEEEQQggA0ED\
-cSIDGyABQQJ0IgFq\\\nSQ0DAkAgA0UNACAEIAFBJ2pLDQULIAIQh4CAgAALAkAgACgCTCIBRQ0AIAAoAlAiAkF8aigCACIDQXhxIgRBBEEIIANBA3EiAxsgAUECdCIBakkNBQJAIANFDQAgBCABQSdqSw0HCyACEI\
-eAgIAACyAAQXxqKAIA\\\nIgFBeHFB3ABB4AAgAUEDcSIDG0kNBgJAIANFDQAgAUGAAU8NCAsgABCHgICAAA8LQcSGwIAAQfSGwIAAEIiAgIAAAAtBhIfAgABBtIfAgAAQiICAgAAAC0HEhsCAAEH0hsCAABCIgICA\
-AAALQYSHwIAAQbSHwIAA\\\nEIiAgIAAAAtBxIbAgABB9IbAgAAQiICAgAAAC0GEh8CAAEG0h8CAABCIgICAAAALQcSGwIAAQfSGwIAAEIiAgIAAAAtBhIfAgABBtIfAgAAQiICAgAAAC9cJAQV/IABBeGoiASAAQX\
-xqKAIAIgJBeHEiAGohAwJA\\\nAkACQCACQQFxDQAgAkECcUUNASABKAIAIgIgAGohAAJAIAEgAmsiAUEAKALIi8CAAEcNACADKAIEQQNxQQNHDQFBACAANgLAi8CAACADIAMoAgRBfnE2AgQgASAAQQFyNgIEIAMg\
-ADYCAA8LIAEgAhCngICAAAsC\\\nQAJAAkACQAJAAkACQAJAAkAgAygCBCICQQJxDQAgA0EAKALMi8CAAEYNAiADQQAoAsiLwIAARg0FIAMgAkF4cSICEKeAgIAAIAEgAiAAaiIAQQFyNgIEIAEgAGogADYCACABQQ\
-AoAsiLwIAARw0BQQAgADYCwIvA\\\ngAAPCyADIAJBfnE2AgQgASAAQQFyNgIEIAEgAGogADYCAAsgAEGAAkkNAkEfIQMgAEGAgIAISQ0BDAYLQQAgATYCzIvAgABBAEEAKALEi8CAACAAaiIANgLEi8CAACABIABB\
-AXI2AgQCQCABQQAoAsiLwIAARw0A\\\nQQBBADYCwIvAgABBAEEANgLIi8CAAAsgAEEAKALYi8CAACIETQ0GQVBBACgC5IvAgAAiAWtBd3FBA0YNBkEAKALMi8CAACIARQ0GQQAhAkEAKALEi8CAACIFQSlJDQQgAU\
-UNA0GgicCAACEBA0ACQCABKAIAIgMg\\\nAEsNACAAIAMgASgCBGpJDQYLIAEoAgghAQwACwsgAEEmIABBCHZnIgNrdkEBcSADQQF0ckE+cyEDDAQLAkACQEEAKAK4i8CAACIDQQEgAEEDdnQiAnENAEEAIAMgAnI2\
-AriLwIAAIABB+AFxQbCJwIAAaiIAIQMM\\\nAQsgAEH4AXEiAEGwicCAAGohAyAAQbiJwIAAaigCACEACyADIAE2AgggACABNgIMIAEgAzYCDCABIAA2AggPC0EAIAE2AsiLwIAAQQBBACgCwIvAgAAgAGoiADYCwI\
-vAgAAgASAAQQFyNgIEIAEgAGogADYCAA8L\\\nEJSAgIAAAAsCQEEAKAKoicCAACIBRQ0AQQAhAgNAIAJBAWohAiABKAIIIgENAAsLQQAgAkEAKALoi8CAACIBIAIgAUsbQX8gARs2AuCLwIAAIAUgBE0NAUEAQX82\
-AtiLwIAADwsgAUIANwIQIAEgAzYCHCADQQJ0\\\nQaCIwIAAaiECAkACQEEAKAK8i8CAAEEBIAN0IgRxDQAgAiABNgIAIAEgAjYCGCABIAE2AgwgASABNgIIQQBBACgCvIvAgAAgBHI2AryLwIAADAELAkACQAJAIA\
-IoAgAiBCgCBEF4cSAARw0AIAQhAwwBCyAAQQBB\\\nGSADQQF2ayADQR9GG3QhAgNAIAQgAkEddkEEcWoiBSgCECIDRQ0CIAJBAXQhAiADIQQgAygCBEF4cSAARw0ACwsgAygCCCIAIAE2AgwgAyABNgIIIAFBADYC\
-GCABIAM2AgwgASAANgIIDAELIAVBEGogATYCACAB\\\nIAQ2AhggASABNgIMIAEgATYCCAtBACEBQQBBACgC4IvAgABBf2oiADYC4IvAgAAgAEUNAQsPCwJAQQAoAqiJwIAAIgBFDQBBACEBA0AgAUEBaiEBIAAoAg\
-giAA0ACwtBACABQQAoAuiLwIAAIgAgASAASxtBfyAA\\\nGzYC4IvAgAALEAAgAEHdACABEI2AgIAAAAsHACAAKAJEC7AiEAN/AXwFfwV8A38BfAF/AnwBewF/BnwGewJ/AnwEfwF9AkACQCADDQAgASACTw0BIAAo\
-AjwiBEF+aiEFIARBf2oiBrghByAAKAJQIQggACgCVCEJ\\\nIAAoAkQhCiAAKAI4IQsgACgCSCEMIAArAyAhDSAAKwMYIQ4gACgCMCEDIAArAwAhDyAAKwMQIRAgACsDCCERIAAoAigiEkECSSETAkACQANAIAEgEm\
-whFCARIBAgAbiioSEVQQAhFgJAAkACQAJAAkACQAJAAkAC\\\nQAJAAkAgEw0AIBUgFaIiF0QAAAAAAADQP6IhGCAV/RQhGUEAIRoDQCAPIBAgGkEBcriioCEbRAAAAAAAAPC/IRxEAAAAAAAA8L8hHQJAAkACQAJA\
-IBcgDyAQIBq4oqAiHkQAAAAAAADQv6AiHyAfoqAiICAfICCg\\\noiAYZQ0ARAAAAAAAAPC/IR0gFyAeRAAAAAAAAPA/oCIfIB+ioEQAAAAAAACwP2UNAAJAIBcgG0QAAAAAAADQv6AiHyAfoqAiICAfICCgoiAYZQ\
-0AIBcgG0QAAAAAAADwP6AiHyAfoqBEAAAAAAAAsD9lDQACQCAD\\\nRQ0AIB79FCAb/SIBISFBACEARAAAAAAAAPC/IRxBACEW/QwAAAAAAAAAAAAAAAAAAAAAIiIhI0QAAAAAAADwvyEdA0ACQCAjICP98gEiJCAi\
-ICL98gEiJf3wASIm/QwAAAAAAAAwQAAAAAAAADBA/Ur9xAEiJyAW\\\nQX9zcSIoRQ0AAkAgKEEBcUUNAEQAAAAAAAAAACAAuEQAAAAAAADwP6AgJv0hABCygICAAEQAAAAAAADgP6IQsoCAgAChIh8gHyAfYhsiH0\
-QAAAAAAAAAACAfRAAAAAAAAAAAZBsQsICAgAAhHQsCQCAoQQJxRQ0A\\\nRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAm/SEBELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAAIB9EAAAAAAAA\
-AABkGxCwgICAACEcCyAWICdyIhZB/wFxQQNGDQULIBkgIyAiICL98AH9\\\n8gH98AEhIyAhICUgJP3xAf3wASEiIAMgAEEBaiIARw0ADAQLCyAaIBRqIQBEAAAAAAAA8L8hHAwDC0QAAAAAAADwvyEdIANFDQBBAC\
-EARAAAAAAAAAAAIR9EAAAAAAAAAAAhIAJAA0AgHyAfoiIpICAgIKIiKqAi\\\nHUQAAAAAAAAwQGQNASAVICAgHyAfoKKgISAgHiApICqhoCEfIAMgAEEBaiIARw0AC0QAAAAAAADwvyEdDAELRAAAAAAAAAAAIAC4\
-RAAAAAAAAPA/oCAdELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIf\\\nRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgICAACEdCyAXIBtEAAAAAAAA0L+gIh8gH6KgIiAgHyAgoKIgGGUNACADRQ0AIBcgG0\
-QAAAAAAADwP6AiHyAfoqBEAAAAAAAAsD9lDQBBACEARAAAAAAAAAAAIR9EAAAA\\\nAAAAAAAhIAJAA0AgHyAfoiIpICAgIKIiKqAiHkQAAAAAAAAwQGQNASAVICAgHyAfoKKgISAgGyApICqhoCEfIAMgAEEBaiIA\
-Rw0ADAILC0QAAAAAAAAAACAAuEQAAAAAAADwP6AgHhCygICAAEQAAAAAAADgP6IQ\\\nsoCAgAChIh8gHyAfYhsiH0QAAAAAAAAAACAfRAAAAAAAAAAAZBsQsICAgAAhHAsgGiAUaiEAIB1EAAAAAAAA8L9hDQAgDS\
-AOIB2ioCIfIB+coSAHovwDIhYgBSAWIAVJGyIWIARJDQEgFiAEQYyDwIAAEIuAgIAA\\\nAAtEAAAAAAAA8L8hHSAGIRYgBEUNAwsgACAMTw0DIAogAEECdCIoaiALIBZBAnRqKAIANgIAAkAgCUUNACAAIAlPDQUg\
-CCAoaiAdtjgCAAsgBiEWAkAgHEQAAAAAAADwv2ENACANIA4gHKKgIh8gH5yhIAei/AMi\\\nFiAFIBYgBUkbIhYgBE8NBgsgAEEBaiIAIAxPDQYgCiAAQQJ0IihqIAsgFkECdGooAgA2AgACQCAJRQ0AIAAgCU8NCC\
-AIIChqIBy2OAIACyAaQQNqIQAgGkECaiIWIRogACASSQ0ACwsgFiASTw0JIBUgFaIiICAP\\\nIBAgFriioCIbRAAAAAAAANC/oCIfIB+ioCIpIB8gKaCiICBEAAAAAAAA0D+iZQ0HIANFDQcgICAbRAAAAAAAAPA/\
-oCIfIB+ioEQAAAAAAACwP2UNB0EAIQBEAAAAAAAAAAAhH0QAAAAAAAAAACEgAkADQCAfIB+i\\\nIikgICAgoiIqoCIdRAAAAAAAADBAZA0BIBUgICAfIB+goqAhICAbICkgKqGgIR8gAyAAQQFqIgBHDQAMCQsLRA\
-AAAAAAAAAAIAC4RAAAAAAAAPA/oCAdELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIf\\\nRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgICAACIfRAAAAAAAAPC/YQ0HIA0gDiAfoqAiICAgnKEgB6L8AyIA\
-IAUgACAFSRsiGiAETw0GDAgLIAZBAEGcg8CAABCLgICAAAALIAAgDEGsg8CAABCLgICAAAALIAAg\\\nCUG8g8CAABCLgICAAAALIBYgBEGMg8CAABCLgICAAAALIAAgDEGsg8CAABCLgICAAAALIAAgCUG8g8CAAB\
-CLgICAAAALIBogBEGMg8CAABCLgICAAAALRAAAAAAAAPC/IR8gBiEaIAQNACAGQQBBnIPAgAAQi4CA\\\ngAAACyAWIBRqIgAgDE8NAiAKIABBAnQiFmogCyAaQQJ0aigCADYCACAJRQ0AIAAgCU8NAyAIIBZqIB+2\
-OAIACyABQQFqIgEgAkcNAAwECwsgACAMQayDwIAAEIuAgIAAAAsgACAJQbyDwIAAEIuAgIAAAAsgASAC\\\nTw0AIAAoAigiFkUNACAAKAI8IhRBfmohEiAUQX9qIgi4IQ0gACgCRCErIAAoAkghLCAAKAI4IQQgAC\
-sDICEOIAArAxghESAAKAIwIQMgACsDCCEPIAArAxAhHSAAKwMAIQcgACgCLCEtIAAoAlQhCiAAKAJQIQsD\\\nQCABIgYgFmwhJyAGuCEQQQAhACAGQQFqIgEgLUkhLgJAAkACQANAAkACQAJAAkACQAJAAkACQAJA\
-AkACQAJAAkAgACAnaiIaIApPDQAgAEEBaiEJIAsgGkECdCIFaiIMKgIAIS8gAEUNASAvIAxBfGoqAgCTi7tE\\\n7FG4HoXrwT9kRQ0BQQEhDAwCCyAaIApBvILAgAAQi4CAgAAACwJAIAkgFkkNAEEAIQwMAQsgGk\
-EBaiIMIApPDQEgLyALIAxBAnRqKgIAk4u7ROxRuB6F68E/ZCEMCyAGRQ0BAkAgGiAWayIoIApPDQAgLyALIChB\\\nAnRqKgIAk4u7ROxRuB6F68E/ZEUNAkQAAAAAAADQP0QAAAAAAAAAACAMGyEfRAAAAAAAANC/\
-RAAAAAAAANA/IAAgBmpBAXEbISAMAwsgKCAKQdyCwIAAEIuAgIAAAAsgDCAKQcyCwIAAEIuAgIAAAAtBACEoAkAg\\\nLkUNACAaIBZqIiggCk8NAiAvIAsgKEECdGoqAgCTi7tE7FG4HoXrwT9kISgLIAwgKHJBAU\
-cNB0QAAAAAAADQP0QAAAAAAAAAACAMGyEfRAAAAAAAANC/RAAAAAAAANA/IAAgBmpBAXEbRAAAAAAAAAAAICgbISAL\\\nIA8gHSAgIBCgoqEhGyAHIB0gHyAAuCIqoKKgIRVEAAAAAAAA8L8hGEQAAAAAAADwvyEc\
-IA8gHSAQICChoqEiKSApoiIgIAcgHSAqIB+hoqAiF0QAAAAAAADQv6AiHyAfoqAiKiAfICqgoiAgRAAAAAAAANA/omUN\\\nAkQAAAAAAADwvyEcICAgF0QAAAAAAADwP6AiHyAfoqBEAAAAAAAAsD9lDQIgGyAboi\
-IgIBVEAAAAAAAA0L+gIh8gH6KgIiogHyAqoKIgIEQAAAAAAADQP6JlDQEgICAVRAAAAAAAAPA/oCIfIB+ioEQAAAAAAACw\\\nP2UNAQJAIAMNAEQAAAAAAADwvyEYDAULICn9FCAb/SIBISEgF/0UIBX9IgEhGUEA\
-IQBEAAAAAAAA8L8hGEEAIQz9DAAAAAAAAAAAAAAAAAAAAAAiIiEjRAAAAAAAAPC/IRwDQAJAICMgI/3yASIkICIgIv3yASIl\\\n/fABIib9DAAAAAAAADBAAAAAAAAAMED9Sv3EASITIAxBf3NxIihFDQACQCAoQQ\
-FxRQ0ARAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAm/SEAELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAA\\\nIB9EAAAAAAAAAABkGxCwgICAACEcCwJAIChBAnFFDQBEAAAAAAAAAAAgALhE\
-AAAAAAAA8D+gICb9IQEQsoCAgABEAAAAAAAA4D+iELKAgIAAoSIfIB8gH2IbIh9EAAAAAAAAAAAgH0QAAAAAAAAAAGQbELCAgIAA\\\nIRgLIAwgE3IiDEH/AXFBA0YNBQsgISAjICIgIv3wAf3yAf3wASEjIBkgJS\
-Ak/fEB/fABISIgAyAAQQFqIgBHDQAMBAsLICggCkHsgsCAABCLgICAAAALRAAAAAAAAPC/IRwgA0UNAEEAIQBEAAAAAAAAAAAhH0QA\\\nAAAAAAAAACEgAkADQCAfIB+iIiogICAgoiIeoCIcRAAAAAAAADBAZA0B\
-ICkgICAfIB+goqAhICAXICogHqGgIR8gAyAAQQFqIgBHDQALRAAAAAAAAPC/IRwMAQtEAAAAAAAAAAAgALhEAAAAAAAA8D+gIBwQsoCA\\\ngABEAAAAAAAA4D+iELKAgIAAoSIfIB8gH2IbIh9EAAAAAAAAAAAgH0\
-QAAAAAAAAAAGQbELCAgIAAIRwLIBsgG6IiICAVRAAAAAAAANC/oCIfIB+ioCIpIB8gKaCiICBEAAAAAAAA0D+iZQ0AIANFDQAgICAVRAAA\\\nAAAAAPA/oCIfIB+ioEQAAAAAAACwP2UNAEEAIQBEAAAAAAAAAAAh\
-H0QAAAAAAAAAACEgAkADQCAfIB+iIikgICAgoiIqoCIeRAAAAAAAADBAZA0BIBsgICAfIB+goqAhICAVICkgKqGgIR8gAyAAQQFqIgBHDQAM\\\nAgsLRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAeELKAgIAARAAAAA\
-AAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgICAACEYCyAcRAAAAAAAAPC/YQ0AIA4gESAcoqAiHyAfnKEg\\\nDaL8AyIAIBIgACASSRsiACAUSQ0BIAAgFEGMg8CAABCLgICA\
-AAALIAghACAUDQAgCEEAQZyDwIAAEIuAgIAAAAsgBCAAQQJ0aigCACEAIAghDAJAIBhEAAAAAAAA8L9hDQAgDiARIBiioCIfIB+coSANovwDIgwg\\\nEiAMIBJJGyIMIBRPDQMLIBogLE8NAyArIAVqIhogAEH/AX\
-EgBCAMQQJ0aigCACIMQf8BcWogGigCACIaQQF0Qf4DcWpBAmpBAnYgGkGAgIB4cXIgAEEQdkH/AXEgDEEQdkH/AXFqIBpBD3ZB/gNxakEOdEGAgAJq\\\nQYCA/AdxciAAQYD+A3FBCHYgDEGA/gNxQQh2aiAaQQd2\
-Qf4DcWpBBnRBgAFqQYD+A3FyNgIACyAJIQAgCSAWRg0DDAALCyAMIBRBjIPAgAAQi4CAgAAACyAaICxB/ILAgAAQi4CAgAAACyABIAJHDQALCwtfAgF/\\\nAX4jgICAgABBIGsiAySAgICAACADIAE2AgwgAyAANg\
-IIIANBgYCAgACtQiCGIgQgA0EIaq2ENwMYIAMgBCADQQxqrYQ3AxBBgIDAgAAgA0EQaiACEI2AgIAAAAsNACABIAAQroCAgAAAC0cBAX8jgICAgABBIGsi\\\nAySAgICAACADIAE2AhAgAyAANgIMIANBATsBHCAD\
-IAI2AhggAyADQQxqNgIUIANBFGoQj4CAgAAAC4gOAg5/B3sgACgCBCECIAAoAgAhAwJAAkAgASgCCCIEQYCAgMABcUUNAAJAAkAgBEGAgICAAXENAAJAIAJB\\\nEEkNACACIAMgA0EDakF8cSIFayIGaiIHQQNxIQ\
-hBACEJQQAhCgJAIAMgBUYNAEEAIQogAyEAA0AgCiAALAAAQb9/SmohCiAAQQFqIQAgBkEBaiIGDQALCwJAIAhFDQAgBSAHQfz///8HcWoiACwAAEG/f0ohCSAI\\\nQQFGDQAgCSAALAABQb9/SmohCSAIQQJGDQAg\
-CSAALAACQb9/SmohCQsgB0ECdiEIIAkgCmohBgNAIAUhCSAIRQ0DIAhBwAEgCEHAAUkbIgdBA3EhCwJAAkAgB0ECdCIMQfAHcSINDQBBACEKDAELQQAhCiAJIQAC\\\nQCAMQXBqIgVBMEkNACAJIAVBBHZBAWoiDk\
-H8////AXEiD0EEdGohAP0MAAAAAAAAAAAAAAAAAAAAACEQIAkhCiAPIQUDQCAK/QACACIRIAr9AAIQIhL9DQwNDg8cHR4fAAECAwABAgMgCv0AAiAiEyAK/QACMCIU\\\n/Q0AAQIDAAECAwwNDg8cHR4f/Q0AAQID\
-BAUGBxgZGhscHR4fIhX9TUEH/a0BIBVBBv2tAf1Q/QwBAQEBAQEBAQEBAQEBAQEBIhX9TiARIBL9DQgJCgsYGRobAAECAwABAgMgEyAU/Q0AAQIDAAECAwgJCgsYGRob\\\n/Q0AAQIDBAUGBxgZGhscHR4fIhb9TU\
-EH/a0BIBZBBv2tAf1QIBX9TiARIBL9DQQFBgcUFRYXAAECAwABAgMgEyAU/Q0AAQIDAAECAwQFBgcUFRYX/Q0AAQIDBAUGBxgZGhscHR4fIhb9TUEH/a0BIBZBBv2tAf1Q\\\nIBX9TiARIBL9DQABAgMQERITAAEC\
-AwABAgMgEyAU/Q0AAQIDAAECAwABAgMQERIT/Q0AAQIDBAUGBxgZGhscHR4fIhH9TUEH/a0BIBFBBv2tAf1QIBX9TiAQ/a4B/a4B/a4B/a4BIRAgCkHAAGohCiAFQXxqIgUN\\\nAAsgECAQIBH9DQgJCgsMDQ4PAA\
-ECAwABAgP9rgEiESARIBH9DQQFBgcAAQIDAAECAwABAgP9rgH9GwAhCiAOIA9GDQELIAkgDWohBQNAIABBCGr9XQIAIhH9TUEH/a0BIBFBBv2tAf1Q/QwBAQEBAQEBAQEBAQEB\\\nAQEBIhH9TiIS/RsBIBL9GwAg\
-AP1dAgAiEv1NQQf9rQEgEkEG/a0B/VAgEf1OIhH9GwEgEf0bACAKampqaiEKIABBEGoiACAFRw0ACwsgCCAHayEIIAkgDGohBSAKQQh2Qf+B/AdxIApB/4H8B3FqQYGABGxBEHYg\\\nBmohBiALRQ0ACyAJIAdB/A\
-FxQQJ0aiIKKAIAIgBBf3NBB3YgAEEGdnJBgYKECHEhAAJAIAtBAUYNACAKKAIEIgVBf3NBB3YgBUEGdnJBgYKECHEgAGohACALQQJGDQAgCigCCCIKQX9zQQd2IApBBnZyQYGChAhx\\\nIABqIQALIABBCHZB/4Ec\
-cSAAQf+B/AdxakGBgARsQRB2IAZqIQYMAgsCQCACDQBBACEGDAILIAJBA3EhCkEAIQBBACEGAkAgAkEESQ0AIAJBDHEhBUEAIQZBACEAA0AgBiADIABq/VwAAP0Mv7+/v7+/v7+/v7+/\\\nv7+/v/0nIhH9GwBBAX\
-FqIBH9hwH9pwEiEf0bAWsgEf0bAmsgEf0bA2shBiAFIABBBGoiAEcNAAsgCkUNAgsgAyAAaiEAA0AgBiAALAAAQb9/SmohBiAAQQFqIQAgCkF/aiIKDQAMAgsLAkACQAJAIAEvAQ4iCA0A\\\nQQAhAgwBCyADIAJq\
-IQZBACECIAMhCiAIIQUDQCAKIgAgBkYNAgJAAkAgACwAACIKQX9MDQAgAEEBaiEKDAELAkAgCkFgTw0AIABBAmohCgwBCyAAQQRBAyAKQW9LG2ohCgsgCiAAayACaiECIAVBf2oiBQ0ACwtB\\\nACEFCyAIIAVrIQ\
-YLIAYgAS8BDCIASQ0BCyABKAIAIAMgAiABKAIEKAIMEYCAgIAAgICAgAAPCyAAIAZrIQdBACEAQQAhCQJAAkACQCAEQR12QQNxDgQCAAECAgsgByEJDAELIAdB/v8DcUEBdiEJCyAEQf///wBx\\\nIQggASgCBCEK\
-IAEoAgAhBQJAAkADQCAAQf//A3EgCUH//wNxTw0BQQEhBiAAQQFqIQAgBSAIIAooAhARgYCAgACAgICAAEUNAAwCCwtBASEGIAUgAyACIAooAgwRgICAgACAgICAAA0AIAcgCWtB//8DcSECQQAh\\\nAANAAkAgAE\
-H//wNxIAJJDQBBAA8LQQEhBiAAQQFqIQAgBSAIIAooAhARgYCAgACAgICAAEUNAAsLIAYLOAIBfwF+I4CAgIAAQRBrIgEkgICAgAAgACkCACECIAEgADYCDCABIAI3AgQgAUEEahCagICAAAAL9AQB\\\nCH8jgICA\
-gABBEGsiBCSAgICAAAJAAkACQCADQQFxDQAgAi0AACIFDQFBACEFDAILIAAgAiADQQF2IAEoAgwRgICAgACAgICAACEFDAELIAEoAgwhBkEAIQcDQCACQQFqIQgCQAJAAkACQAJAIAXAQX9KDQAgBUH/\\\nAXEiCU\
-GAAUYNASAJQcABRw0DIAQgATYCBCAEIAA2AgAgBEKggICABjcCCCADIAdBA3RqIgUoAgAgBCAFKAIEEYGAgIAAgICAgABFDQJBASEFDAYLAkAgACAIIAVB/wFxIgUgBhGAgICAAICAgIAADQAgCCAFaiEC\\\nDAQL\
-QQEhBQwFCwJAIAAgAkEDaiIFIAIvAAEiAiAGEYCAgIAAgICAgAANACAFIAJqIQIMAwtBASEFDAQLIAdBAWohByAIIQIMAQtBoICAgAYhCgJAIAVBAXFFDQAgAkEFaiEIIAIoAAEhCgtBACEJAkACQCAFQQJx\\\nDQ\
-BBACELIAghAgwBCyAIQQJqIQIgCC8AACELCwJAAkAgBUEEcQ0AIAIhCAwBCyACQQJqIQggAi8AACEJCwJAAkAgBUEIcQ0AIAghAgwBCyAIQQJqIQIgCC8AACEHCwJAIAVBEHFFDQAgAyALQf//A3FBA3RqLwEE\\\n\
-IQsLAkAgBUEgcUUNACADIAlB//8DcUEDdGovAQQhCQsgBCAJOwEOIAQgCzsBDCAEIAo2AgggBCABNgIEIAQgADYCAAJAIAMgB0EDdGoiBSgCACAEIAUoAgQRgYCAgACAgICAAEUNAEEBIQUMAwsgB0EBaiEHCyAC\
-\\\nLQAAIgUNAAtBACEFCyAEQRBqJICAgIAAIAUL3wYCC38BfiOAgICAAEEQayICJICAgIAAQQohAyAAKAIAIgQhBQJAIARB6AdJDQBBCiEDIAQhBQNAIAJBBmogA2oiBkF8aiAFIgAgAEGQzgBuIgVBkM4AbGsiB0\
-H/\\\n/wNxQeQAbiIIQQF0LwDwg8CAADsAACAGQX5qIAcgCEHkAGxrQf//A3FBAXQvAPCDwIAAOwAAIANBfGohAyAAQf+s4gRLDQALCwJAAkAgBUEJSw0AIAUhAAwBCyACQQZqIANBfmoiA2ogBSAFQf//A3FB5ABu\
-IgBB\\\n5ABsa0H//wNxQQF0LwDwg8CAADsAAAsCQAJAIARFDQAgAEUNAQsgAkEGaiADQX9qIgNqIABBAXQtAPGDwIAAOgAAC0ErQX8gASgCCCIAQYCAgAFxIgUbIQQgAEGAgIAEcUEXdiEJIAJBBmogA2ohCgJAAk\
-AgBUEV\\\ndkEKIANrIgtqIgcgAS8BDCIITw0AAkACQAJAIABBgICACHENACAIIAdrIQxBACEDQQAhCAJAAkACQCAAQR12QQNxDgQCAAEAAgsgDCEIDAELIAxB/v8DcUEBdiEICyAAQf///wBxIQcgASgCBCEGIAEo\
-AgAhBQNA\\\nIANB//8DcSAIQf//A3FPDQJBASEAIANBAWohAyAFIAcgBigCEBGBgICAAICAgIAARQ0ADAULCyABIAEpAggiDadBgICA/3lxQbCAgIACcjYCCEEBIQAgASgCACIFIAEoAgQiBiAEIAkQkoCAgAANA0\
-EAIQMgCCAH\\\na0H//wNxIQcDQCADQf//A3EgB08NAkEBIQAgA0EBaiEDIAVBMCAGKAIQEYGAgIAAgICAgABFDQAMBAsLQQEhACAFIAYgBCAJEJKAgIAADQIgBSAKIAsgBigCDBGAgICAAICAgIAADQIgDCAIa0H/\
-/wNxIQhBACED\\\nA0ACQCADQf//A3EgCEkNAEEAIQAMBAtBASEAIANBAWohAyAFIAcgBigCEBGBgICAAICAgIAARQ0ADAMLC0EBIQAgBSAKIAsgBigCDBGAgICAAICAgIAADQEgASANNwIIQQAhAAwBC0EBIQAgAS\
-gCACIDIAEoAgQi\\\nBSAEIAkQkoCAgAANACADIAogCyAFKAIMEYCAgIAAgICAgAAhAAsgAkEQaiSAgICAACAAC0YAAkAgAkF/Rg0AIAAgAiABKAIQEYGAgIAAgICAgABFDQBBAQ8LAkAgAw0AQQAPCyAAIANBACAB\
-KAIMEYCAgIAAgICA\\\ngAALUgEBfyOAgICAAEEQayIAJICAgIAAIABBHDYCBCAAQdSHwIAANgIAIABBgoCAgACtQiCGIACthDcDCEG1gMCAACAAQQhqQfCHwIAAEI2AgIAAAAsXAEG4hcCAAEEzQcSHwIAAEI2AgI\
-AAAAvJAQECfyOAgICA\\\nAEEQayIEJICAgIAAQQBBACgC/IvAgAAiBUEBajYC/IvAgAACQCAFQQBIDQACQAJAQQAtAPSLwIAADQBBAEEBOgD0i8CAAEEAQQAoAvCLwIAAQQFqNgLwi8CAAEEAKAL4i8CAACIFQX9M\
-DQIgBUEBaiIBIAVODQEQ\\\nk4CAgAAACyAEQQhqIAAgASgCGBGCgICAAICAgIAADAELQQAgAUF/ajYC+IvAgABBAEEAOgD0i8CAACACRQ0AEJaAgIAAAAsACwMAAAsJACAAQQA2AgALEgAgAEEA/QACpIbAgAD9Cw\
-IACw4AQQBBAToAgIzAgAAA\\\nCwsAIAAQm4CAgAAAC4wBAQN/I4CAgIAAQRBrIgEkgICAgAACQCAAKAIAIgIoAgQiA0EBcUUNACACKAIAIQIgASADQQF2NgIEIAEgAjYCACABQeyFwIAAIAAoAggiAC0ACCAALQAJ\
-EJWAgIAAAAsgAUF/NgIAIAEg\\\nADYCDCABQYiGwIAAIAAoAggiAC0ACCAALQAJEJWAgIAAAAuAAQEDfwJAAkACQCAAKAIAIgFBAUgNACAAKAIEIgJBfGooAgAiAEF4cSIDQQRBCCAAQQNxIgAbIAFqSQ0BAkAgAE\
-UNACADIAFBJ2pLDQMLIAIQh4CA\\\ngAALDwtBxIbAgABB9IbAgAAQiICAgAAAC0GEh8CAAEG0h8CAABCIgICAAAALVAACQCAAKAIAQX9GDQAgASgCACAAKAIEIAAoAgggASgCBCgCDBGAgICAAICAgIAADwsgASgC\
-ACABKAIEIAAoAgwoAgAiACgCACAA\\\nKAIEEJCAgIAAC/0BAgJ/AX4jgICAgABBIGsiAiSAgICAAAJAIAEoAgBBf0cNACABKAIMIQMgAkEANgIYIAJCgICAgBA3AhAgAkEQakHUhcCAACADKAIAIgMoAgAgAygCBB\
-CQgICAABogAiACKAIYIgM2AgggAiAC\\\nKQIQIgQ3AwAgASADNgIIIAEgBDcCAAsgASgCCCEDIAFBADYCCCABKQIAIQQgAUKAgICAEDcCACACIAM2AhggAiAENwMQAkBBDBCCgICAACIBDQBBBEEMEIWAgIAAAAsg\
-ASACKAIYNgIIIAEgAikDEDcCACAAQZCI\\\nwIAANgIEIAAgATYCACACQSBqJICAgIAAC6EBAgJ/AX4jgICAgABBIGsiAiSAgICAAAJAIAEoAgBBf0cNACABKAIMIQMgAkEANgIcIAJCgICAgBA3AhQgAkEUakHUhc\
-CAACADKAIAIgMoAgAgAygCBBCQgICAABog\\\nAiACKAIcIgM2AhAgAiACKQIUIgQ3AwggASADNgIIIAEgBDcCAAsgAEGQiMCAADYCBCAAIAE2AgAgAkEgaiSAgICAAAufAQEBfyOAgICAAEEQayIDJICAgIAAAkAg\
-AiABaiIBIAJPDQBBAEEAEIOAgIAAAAsgA0EE\\\naiAAKAIAIgIgACgCBCACQQF0IgIgASACIAFLGyICQQggAkEISxsiAhChgICAAAJAIAMoAgRBAUcNACADKAIIIAMoAgwQg4CAgAAACyADKAIIIQEgACACNgIAIA\
-AgATYCBCADQRBqJICAgIAAC4sHAQZ/AkACQCAD\\\nQQBODQBBASEBQQQhAkEAIQMMAQsCQAJAAkACQAJAAkACQAJAAkAgAUUNACACQXxqIgQoAgAiBUF4cSIGQQRBCCAFQQNxIgcbIAFqSQ0BAkAgB0UNACAGIAFB\
-J2pLDQMLQVBBACgC5IvAgAAiCGtBd3FBfWogA00N\\\nB0EQIANBC2pBeHEgA0ELSRshASACQXhqIQkCQAJAAkACQAJAIAdFDQAgCSAGaiEHIAYgAU8NAyAHQQAoAsyLwIAARg0EIAdBACgCyIvAgABGDQIgBygCBC\
-IFQQJxDQogBUF4cSIFIAZqIgYgAUkNCiAHIAUQp4CA\\\ngAAgBiABayIHQRBJDQEgBCABIAQoAgBBAXFyQQJyNgIAIAkgAWoiASAHQQNyNgIEIAkgBmoiBiAGKAIEQQFyNgIEIAEgBxCogICAAAwJCyABQYACSQ0J\
-IAYgAU0NCSAJRQ0JIAYgAWsgCEEBdEsNCSACIQEMCgsg\\\nBCAGIAQoAgBBAXFyQQJyNgIAIAkgBmoiASABKAIEQQFyNgIEDAcLQQAoAsCLwIAAIAZqIgYgAUkNBwJAAkAgBiABayIHQQ9LDQAgBCAFQQFxIAZyQQ\
-JyNgIAIAkgBmoiASABKAIEQQFyNgIEQQAhB0EAIQEMAQsg\\\nBCABIAVBAXFyQQJyNgIAIAkgAWoiASAHQQFyNgIEIAkgBmoiBiAHNgIAIAYgBigCBEF+cTYCBAtBACABNgLIi8CAAEEAIAc2AsCLwIAADAYLIAYg\
-AWsiBkEPTQ0FIAQgASAFQQFxckECcjYCACAJIAFqIgEgBkED\\\ncjYCBCAHIAcoAgRBAXI2AgQgASAGEKiAgIAADAULQQAoAsSLwIAAIAZqIgYgAUsNAwwFCyADEIKAgIAAIgENBQwGC0HEhsCAAEH0hsCAABCIgI\
-CAAAALQYSHwIAAQbSHwIAAEIiAgIAAAAsgBCABIAVBAXFyQQJy\\\nNgIAIAkgAWoiByAGIAFrIgFBAXI2AgRBACABNgLEi8CAAEEAIAc2AsyLwIAACyAJRQ0AIAIhAQwBCyADEIKAgIAAIgFFDQECQEF8QXggBCgC\
-ACIGQQNxGyAGQXhxaiIGIAMgBiADSRsiBkUNACABIAIgBvwKAAAL\\\nIAIQh4CAgAALIAAgATYCBEEAIQEMAQtBASEBIABBATYCBAtBCCECCyAAIAJqIAM2AgAgACABNgIAC34BA38CQAJAAkAgACgCACIBRQ0AIA\
-AoAgQiAkF8aigCACIAQXhxIgNBBEEIIABBA3EiABsgAWpJDQECQCAA\\\nRQ0AIAMgAUEnaksNAwsgAhCHgICAAAsPC0HEhsCAAEH0hsCAABCIgICAAAALQYSHwIAAQbSHwIAAEIiAgIAAAAsSACAAQQD9AAK0hsCA\
-AP0LAgALWgEBfwJAAkACQCACIAAoAgAgACgCCCIDa00NACAAIAMgAhCg\\\ngICAACAAKAIIIQMMAQsgAkUNAQsgAkUNACAAKAIEIANqIAEgAvwKAAALIAAgAyACajYCCEEAC6gCAgV/AXsgACgCCCECAkACQCABQY\
-ABTw0AQQEhAwwBCwJAIAFBgBBPDQBBAiEDDAELQQNBBCABQYCABEkbIQML\\\nAkAgAyAAKAIAIAJrTQ0AIAAgAiADEKCAgIAACyAAKAIEIAJqIQQCQAJAIAFBgAFJDQAgAUESdv0PIAFBDHYiBf0XASABQQZ2Igb9\
-FwIgAf0XA/0M/z8/PwAAAAAAAAAAAAAAAP1O/QzwgICAAAAAAAAAAAAAAAAA\\\n/VAhBwJAIAFBgBBPDQAgBCAH/VgAAQMgBCAGQcABcjoAAAwCCwJAIAFB//8DSw0AIAQgB/1YAAIDIAQgB/1YAAECIAQgBUHgAX\
-I6AAAMAgsgBCAH/VoAAAAMAQsgBCABOgAACyAAIAMgAmo2AghBAAsUACAAQdSF\\\nwIAAIAEgAhCQgICAAAuSAwEEfyAAKAIMIQICQAJAAkACQCABQYACSQ0AIAAoAhghAwJAAkACQCACIABHDQAgAEEUQRAgACgC\
-FCICG2ooAgAiAQ0BQQAhAgwCCyAAKAIIIgEgAjYCDCACIAE2AggMAQsgAEEUaiAA\\\nQRBqIAIbIQQDQCAEIQUgASICQRRqIAJBEGogAigCFCIBGyEEIAJBFEEQIAEbaigCACIBDQALIAVBADYCAAsgA0UNAgJAAk\
-AgACAAKAIcQQJ0QaCIwIAAaiIBKAIARg0AIAMoAhAgAEYNASADIAI2AhQgAg0DDAQL\\\nIAEgAjYCACACRQ0EDAILIAMgAjYCECACDQEMAgsCQCACIAAoAggiBEYNACAEIAI2AgwgAiAENgIIDwtBAEEAKAK4i8CA\
-AEF+IAFBA3Z3cTYCuIvAgAAPCyACIAM2AhgCQCAAKAIQIgFFDQAgAiABNgIQIAEgAjYC\\\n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\\\nAAAAAACjDwsgBUQAAOD+Qi7mP6IgACAEIAVEdjx5Ne856j2ioCAAIABEAAAA\
-AAAAAECgoyIFIAAgAEQAAAAAAADgP6KiIgYgBSAFoiIEIASiIgUgBSAFRJ/GeNAJmsM/okSveI4dxXHMP6CiRAT6l5mZmdk/oKIg\\\nBCAFIAUgBUREUj7fEvHCP6JE3gPLlmRGxz+gokRZkyKUJEnSP6CiRJNVVV\
-VVVeU/oKKgoKKgIAahoKALCgAgABCvgICAAAvOAwUBfgF/AX4BfwV8AkACQAJAAkAgAL0iAUKAgICAgICACFMNACABQv/////////3\\\n/wBWDQNBgXghAgJAIAFCIIgiA0KAgMD/A1ENACADpyEEDAILQYCAwP8D\
-IQQgAacNAUQAAAAAAAAAAA8LAkAgAEQAAAAAAAAAAGINAEQAAAAAAADw/w8LIAFCAFMNASAARAAAAAAAAFBDor0iAUIgiKchBEHLdyEC\\\nCyAEQeK+JWoiBEH//z9xQZ7Bmv8Daq1CIIYgAUL/////D4OEv0QAAA\
-AAAADwv6AiACAAIABEAAAAAAAA4D+ioiIFob1CgICAgHCDvyIGRAAAIGVHFfc/oiIHIARBFHYgAmq3IgigIgkgByAIIAmhoCAAIAahIAWh\\\nIAAgAEQAAAAAAAAAQKCjIgAgBSAAIACiIgcgB6IiACAAIABEn8Z4\
-0Amawz+iRK94jh3Fccw/oKJEBPqXmZmZ2T+goiAHIAAgACAARERSPt8S8cI/okTeA8uWZEbHP6CiRFmTIpQkSdI/oKJEk1VVVVVV5T+goqCg\\\noqAiAEQAACBlRxX3P6IgACAGoEQAou8u/AXnPaKgoKAPCyAAIA\
-ChRAAAAAAAAAAAoyEACyAACwoAIAAQsYCAgAALC/8LAgBBgIDAAAugCCBpbmRleCBvdXQgb2YgYm91bmRzOiB0aGUgbGVuIGlzIMASIGJ1dCB0\\\naGUgaW5kZXggaXMgwABuYXRpdmUvbWFuZGVsYnJvdC5ycwAv\
-cnVzdGMvMjBkZGQwMTcxNmE4N2MwZmNmMDZhZTQ3NTJkODVhNGFiYzE1YmNkZi9saWJyYXJ5L3N0ZC9zcmMvc3lzL3N5bmMvcndsb2NrL25vX3Ro\\\ncmVhZHMucnMAL3J1c3RjLzIwZGRkMDE3MTZhODdjMGZjZj\
-A2YWU0NzUyZDg1YTRhYmMxNWJjZGYvbGlicmFyeS9hbGxvYy9zcmMvcmF3X3ZlYy9tb2QucnMAL2NhcmdvL3JlZ2lzdHJ5LzI1Y2RkNTdmYWU5ZjA0\\\nNjIvZGxtYWxsb2MtMC4yLjE0L3NyYy9kbG1hbGxvYy5y\
-cwA3ABAAFAAAAIsAAAAmAAAANwAQABQAAACNAAAATAAAADcAEAAUAAAAjgAAAEQAAAA3ABAAFAAAAI8AAABKAAAANwAQABQAAAChAAAALQAAADcAEAAU\\\nAAAAZwAAABQAAAA3ABAAFAAAAGMAAAAfAAAANwAQAB\
-QAAABsAAAAFAAAADcAEAAUAAAAbgAAABcAAABjYXBhY2l0eSBvdmVyZmxvdwAAAKoAEABQAAAAHQAAAAUAAAAwMDAxMDIwMzA0MDUwNjA3MDgwOTEwMTEx\\\nMjEzMTQxNTE2MTcxODE5MjAyMTIyMjMyNDI1MjYy\
-NzI4MjkzMDMxMzIzMzM0MzUzNjM3MzgzOTQwNDE0MjQzNDQ0NTQ2NDc0ODQ5NTA1MTUyNTM1NDU1NTY1NzU4NTk2MDYxNjI2MzY0NjU2NjY3Njg2OTcwNzE3\\\nMjczNzQ3NTc2Nzc3ODc5ODA4MTgyODM4NDg1OD\
-Y4Nzg4ODk5MDkxOTI5Mzk0OTU5Njk3OTg5OWF0dGVtcHQgdG8gZGl2aWRlIGJ5IHplcm8AAAADAAAADAAAAAQAAAAEAAAABQAAAAYAAAAAAAAACAAAAAQAAAAH\\\nAAAACAAAAAkAAAAKAAAACwAAABAAAAAEAAAA\
-DAAAAA0AAAAOAAAADwAAAFz26V/cAva58cFwbPJhwSSk2D2qiUWnWu5qjyYky4i1YXNzZXJ0aW9uIGZhaWxlZDogcHNpemUgPj0gc2l6ZSArIG1pbl9vdmVyaGVh\\\nZAAA+wAQAEAAAADpBAAACQAAAGFzc2VydG\
-lvbiBmYWlsZWQ6IHBzaXplIDw9IHNpemUgKyBtYXhfb3ZlcmhlYWQAAPsAEABAAAAA7wQAAA0AAAD7ABAAQAAAAE0FAAAeAAAAcndsb2NrIG92ZXJmbG93ZWQgcmVh\\\nZCBsb2Nrc0wAEABdAAAAGAAAACwAAAAA\
-AAAACAAAAAQAAAAQAAAAAwAAAAwAAAAEAAAAEQAAAABBoIjAAAvMAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAAABAP8PAAA=";var current;var ready;var kernel;self.onmessage=async({data:job})=>{current=job;if(!job)return;try{if((!job.name||job.name\
-==="mandelbrot")&&job.view.level<deepMandelbrotLevel&&\ntypeof WebAssembly!=="undefined"){ready??=fetch(mandelbrotWasmUrl).then(response=>{if(!response.ok)throw \
-new Error("WebAssembly unavailable");return response.arrayBuffer()}).\nthen(bytes=>WebAssembly.instantiate(bytes)).then(({instance})=>{kernel=instance.exports}).\
-catch(()=>{});if(!kernel&&!job.preview){await Promise.race([ready,new Promise(\nresolve=>setTimeout(resolve,24))]);if(current!==job)return}}const result=await re\
-nderMandelbrot(job,()=>current===job,kernel,()=>{kernel=void 0});if(result&&current===\njob)self.postMessage({id:job.id,result},[result])}catch{if(current===job)\
-self.postMessage({id:job.id})}};})();'],{type:"text/javascript"}));try{return new Worker(url)}finally{URL.revokeObjectURL(url)}}function createMandelbrotRenderer(present,onError){let worker;let pending;let active;let nextId=0;function finish(id2,result){if(active?.id!==id2)return;const job=active;
+in(radius)}tint=(tint+(branch+.5)/branchCount)/2;return[x,y,tint]}}var cachedDlaSeed;var cachedDlaStates=new Map;\nvar dlaStateLimit=8;function dlaSeedPoints(sha\
+pe){if(shape===0)return[[0,0,0]];if(shape===1)return Array.from({length:17},(_,i)=>[i-8,0,0]);const points=[];for(let y=-8;y<=\n8;y++)for(let x=-8;x<=8;x++){cons\
+t r=x*x+y*y;if(r>=43&&r<=70)points.push([x,y,0])}return points}async function growDla(seed,count,isCurrent,shape=0,stick=100){if(cachedDlaSeed!==\nseed){cachedDl\
+aSeed=seed;cachedDlaStates.clear()}const key=`${shape}:${stick}`;if(!cachedDlaStates.has(key)){if(cachedDlaStates.size>=dlaStateLimit)cachedDlaStates.\ndelete(ca\
+chedDlaStates.keys().next().value);const row2=16384;const points2=dlaSeedPoints(shape);cachedDlaStates.set(key,{row:row2,points:points2,initialCount:points2.\nle\
+ngth,occupied:new Map(points2.map(([x,y],index)=>[x+y*row2,index])),random:exhibitRandom(seed),reach:shape?8.4:1})}const state=cachedDlaStates.get(key);const{\no\
+ccupied,random,points,row}=state;const probability=stick/100;const total=count+state.initialCount-1;let slice=performance.now();while(points.length<total){const\
+ launch=state.\nreach+6;const kill=(launch*2+8)**2;const angle=random()*2*Math.PI;let x=Math.round(launch*Math.cos(angle));let y=Math.round(launch*Math.sin(angle\
+));for(let n=0;n<\n5e4&&x*x+y*y<kill;n++){const index=x+y*row;const parent=occupied.get(index-1)??occupied.get(index+1)??occupied.get(index-row)??occupied.get(in\
+dex+row);if(parent!==\nvoid 0&&(probability>=1||random()<probability)){occupied.set(index,points.length);points.push([x,y,points[parent][2]+1]);state.reach=Math.\
+max(state.reach,Math.hypot(\nx,y));break}const direction=Math.floor(random()*4);const nextX=direction<2?x+(direction?1:-1):x;const nextY=direction<2?y:y+(directi\
+on===2?-1:1);if(!occupied.has(\nnextX+nextY*row))[x,y]=[nextX,nextY]}if(performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurren\
+t())return;slice=performance.now()}}\nreturn points.slice(0,total)}function dlaColorValue(mode,points){if(mode===1){const reach=Math.max(1,...points.map(([x,y])=\
+>Math.hypot(x,y)));return([x,y])=>.08+\n.8*Math.hypot(x,y)/reach}if(mode===2){const depth=Math.max(1,...points.map(point=>point[2]));return point=>.08+.8*point[2\
+]/depth}return(point,index)=>.18+.32*index/\npoints.length}async function renderDla(options,panels,width,height,colors,isCurrent){const pixels=new Uint32Array(wi\
+dth*height).fill(colors.at(-1));for(const panel of panels){\nconst points=await growDla(options.seed,options.particles,isCurrent,panel.shape,options.stick??100);\
+if(!points||!isCurrent())return;const{left,top,step}=panel.viewport;\nconst size=1/74;const radius=Math.max(1,.64*size/step);const recentStart=options.highlightF\
+rom===void 0?points.length:points.length-(options.particles-options.highlightFrom);\nconst colorValue=dlaColorValue(options.color??0,points);for(const[index,poin\
+t]of points.entries()){const[x,y]=point;const px=panel.x+(x*size-left)/step;const py=panel.\ny+(top-y*size)/step;const recent=index>=recentStart;const color=rece\
+nt?4285722111:colors[Math.floor((colors.length-2)*colorValue(point,index))];const drawRadius=recent?\nMath.max(1.6,radius*1.2):radius;if(px+drawRadius<panel.x||p\
+x-drawRadius>panel.x+panel.width-1)continue;const lowY=Math.max(panel.y,Math.ceil(py-drawRadius));const highY=Math.\nmin(panel.y+panel.height-1,Math.floor(py+dra\
+wRadius));const radiusSquared=drawRadius**2;for(let row=lowY;row<=highY;row++){const halfSpan=Math.sqrt(Math.max(0,radiusSquared-\n(row-py)**2));const lowX=Math.\
+max(panel.x,Math.ceil(px-halfSpan));const highX=Math.min(panel.x+panel.width-1,Math.floor(px+halfSpan));if(lowX<=highX)pixels.fill(\ncolor,row*width+lowX,row*wid\
+th+highX+1)}}}return pixels.buffer}async function renderPointExhibit(name,options,viewport,width,height,preview,colors,isCurrent){const{\nleft,top,step}=viewport\
+;const pixels=new Uint32Array(width*height).fill(colors.at(-1));const density=new Uint32Array(pixels.length);const tints=new Float32Array(\npixels.length);const \
+orbit=createDensityOrbit(name,options?.preset);const samples=preview?13e4:22e5;let slice=performance.now();for(let i=-24;i<samples;i++){const[\nx,y,tint]=orbit()\
+;const column=Math.round((x-left)/step);const row=Math.round((top-y)/step);if(i>=0&&column>=0&&column<width&&row>=0&&row<height){const index=row*\nwidth+column;d\
+ensity[index]++;tints[index]+=tint}if((i&4095)===0&&performance.now()-slice>8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;\nslice=p\
+erformance.now()}}const ramp=new Uint8Array(colors.buffer);const rgba=new Uint8Array(pixels.buffer);const normalization=name==="fern"?3.1:4.1;for(let i=0;i<\nden\
+sity.length;i++){if(!density[i])continue;const brightness=Math.min(1,.22+Math.log1p(density[i])/normalization);const color=Math.floor((.14+.3*tints[i]/density[i\
+])*\n(colors.length-2));for(let channel=0;channel<3;channel++){rgba[i*4+channel]=Math.round(ramp[color*4+channel]*brightness)}}return pixels.buffer}function dlaP\
+anels(width,height){const columns=width>=height;const length=columns?width:height;const extent=Math.floor(length/3);const offset=Math.floor((length-\nextent*3)/2\
+);return[0,1,2].map(shape=>({shape,x:columns?offset+shape*extent:0,y:columns?0:offset+shape*extent,width:columns?extent:width,height:columns?height:extent}))}fu\
+nction harperBands(p,q){if(q===1)return[[-4,4]];const extremum=(phase,twist)=>{const diagonal=Array.from({length:q},(_,index)=>2*Math.cos(2*Math.PI*p*index/q+\np\
+hase));const countBelow=energy=>{let count=0;let pivot=diagonal[0]-energy;let last=diagonal[q-1]-energy;let link=q===2?1+twist:twist;for(let i=0;i<q-1;i++){if(M\
+ath.\nabs(pivot)<1e-12)pivot=-1e-12;if(pivot<0)count++;last-=link*link/pivot;if(i===q-2)break;link=(i===q-3?1:0)-link/pivot;pivot=diagonal[i+1]-energy-1/pivot}re\
+turn count+\nNumber(last<0)};return diagonal.map((_,index)=>{let low=-4.01;let high=4.01;for(let i=0;i<23;i++){const middle=(low+high)/2;if(countBelow(middle)>in\
+dex)high=middle;else\nlow=middle}return(low+high)/2})};const a=extremum(0,1);const b=extremum(Math.PI/q,-1);return a.map((value,i)=>[Math.min(value,b[i]),Math.ma\
+x(value,b[i])])}var butterflyCache=new Map;\nasync function renderButterfly(viewport,width,height,preview,colors,isCurrent){const{left,top,step}=viewport;const d\
+enominatorLimit=preview?27:64;const pixels=new Uint32Array(\nwidth*height).fill(colors.at(-1));const right=left+(width-1)*step;const toRow=energy=>Math.round((to\
+p-energy)/step);const toColumn=flux=>Math.round((7*(flux-.5)-\nleft)/step);const grid=colors[Math.floor(colors.length*.08)];for(const energy of[-4,-2,0,2,4]){con\
+st row=toRow(energy);if(row>=0&&row<height){const from=Math.min(\nwidth,Math.max(0,toColumn(0)));const to=Math.min(width,Math.max(0,toColumn(1)+1));pixels.fill(g\
+rid,row*width+from,row*width+to)}}const coprime=(a,b)=>{while(b)[\na,b]=[b,a%b];return a===1};let slice=performance.now();for(let q=denominatorLimit;q>=1;q--){co\
+nst first=Math.max(0,Math.ceil(q*(.5+(left-step)/7)));const last=Math.\nmin(q,Math.floor(q*(.5+(right+step)/7)));for(let p=first;p<=last;p++){if(!coprime(p,q))co\
+ntinue;const col=toColumn(p/q);if(col<0||col>=width)continue;const key=`${Math.\nmin(p,q-p)}/${q}`;if(!butterflyCache.has(key))butterflyCache.set(key,harperBands\
+(Math.min(p,q-p),q));for(const[low,high]of butterflyCache.get(key)){const color=colors[Math.\nmin(colors.length-2,Math.floor(colors.length*(.21+.24*(low+high+8)/\
+16)))];for(let row=Math.max(0,toRow(high));row<=Math.min(height-1,toRow(low));row++)pixels[row*\nwidth+col]=color}if(performance.now()-slice>8){await new Promise\
+(resolve=>setTimeout(resolve,0));if(!isCurrent())return;slice=performance.now()}}}return pixels.\nbuffer}function alternatingLyapunov(a,b,preview){let x=.42;cons\
+t warmupPairs=preview?8:48;for(let pair=0;pair<warmupPairs;pair++){x=a*x*(1-x);x=b*x*(1-x)}let sum=0;const batches=preview?\n4:24;for(let batch=0;batch<batches;b\
+atch++){let product=1;for(let pair=0;pair<4;pair++){product*=a*(1-2*x);x=a*x*(1-x);product*=b*(1-2*x);x=b*x*(1-x)}if(product===\n0)return-Infinity;sum+=Math.log(\
+Math.abs(product))}return sum/(8*batches)}async function renderLyapunov({left,top,step},width,height,preview,colors,isCurrent){const pixels=new Uint32Array(\nwid\
+th*height);const bands=colors.length-1;let sliceStart=performance.now();for(let row=0;row<height;row++){const b=top-row*step;for(let column=0;column<width;colum\
+n++){\nconst a=left+column*step;let color=bands;if(a>=0&&a<=4&&b>=0&&b<=4){const exponent=alternatingLyapunov(a,b,preview);const tone=exponent<0?.32+.24*Math.min\
+(1,Math.\nsqrt(-exponent)):.04+.14*(1-Math.min(1,exponent/Math.LN2));color=Math.floor(bands*tone)}pixels[row*width+column]=colors[color]}if(performance.now()-sli\
+ceStart>=\n8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}return pixels.buffer}var tribonacci=1.839286\
+755214161;var real=(1-tribonacci)/2;var imaginary=Math.sqrt(1/tribonacci-real**2);var steps=[[1,0],[real-1,imaginary],[tribonacci*real,-tribonacci*\nimaginary]];\
+function tribonacciPrefix(length){let word=new Uint8Array(length);let next=new Uint8Array(length);for(let size=1;size<length;){let written=0;for(let i=0;i<\nsize\
+&&written<length;i++){const letter=word[i];next[written++]=0;if(letter<2&&written<length)next[written++]=letter+1}[word,next]=[next,word];size=written}return wo\
+rd}\nfunction projectTribonacci(length){const word=tribonacciPrefix(length);const coordinates=new Float32Array(2*word.length);let x=0,y=0;for(const[index,letter]\
+of word.\nentries()){coordinates[2*index]=x;coordinates[2*index+1]=y;const[dx,dy]=steps[letter];x+=dx;y+=dy}return{word,coordinates}}var thumbnailPoints=32e3;var\
+ previewPoints=128e3;\nvar detailPoints=48e4;var coarseCloud;var detailCloud;function regionColors(palette){const colors=new Uint32Array(8);const bytes=new Uint8\
+Array(colors.buffer);const rgb=palette.\nmap(hex=>[1,3,5].map(offset=>Number.parseInt(hex.slice(offset,offset+2),16)));bytes.set([...rgb[0],255]);for(let mask=1;\
+mask<colors.length;mask++){const regions=rgb.\nslice(1,4).filter((_,index)=>mask&1<<index);for(let channel=0;channel<3;channel++){bytes[4*mask+channel]=Math.roun\
+d(regions.reduce((sum,color)=>sum+color[channel],\n0)/regions.length)}bytes[4*mask+3]=255}return colors}async function renderRauzy({left,top,step},width,height,p\
+review,palette,isCurrent,thumbnail=false){const count=thumbnail?\nthumbnailPoints:preview?previewPoints:detailPoints;if(preview&&!detailCloud&&(coarseCloud?.word\
+.length??0)<count)coarseCloud=projectTribonacci(count);if(!preview)\ndetailCloud??=projectTribonacci(detailPoints);const{word,coordinates}=detailCloud??coarseClo\
+ud;const padding=thumbnail?0:Math.min(24,Math.ceil((preview?.005:.0027)/\nstep));const reach=Math.max(1,padding);const centering=thumbnail?0:.5;const stride=Math\
+.ceil(width/4)*4;const horizontal=new Uint8Array(stride*(height+reach+padding));\nlet sliceStart=performance.now();for(let index=0;index<count;index++){const col\
+umn=Math.floor((coordinates[2*index]-left)/step+centering);const row=Math.floor((top-\ncoordinates[2*index+1])/step+centering);if(column>=-reach&&column<width+pa\
+dding&&row>=-reach&&row<height+padding){const region=1<<word[index];const offset=(row+\nreach)*stride;const first=offset+Math.max(0,column-padding);const last=of\
+fset+Math.min(width-1,column+reach);for(let pixel=first;pixel<=last;pixel++)horizontal[pixel]|=\nregion}if((index&8191)===0&&performance.now()-sliceStart>=8){awa\
+it new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=performance.now()}}\nconst colors=regionColors(palette);const pixels=new Uint32A\
+rray(width*height);const words=new Uint32Array(horizontal.buffer);const rowMasks=new Uint8Array(stride);\nconst rowWords=new Uint32Array(rowMasks.buffer);const w\
+ordStride=rowWords.length;for(let y=0;y<height;y++){const start=y*wordStride;rowWords.set(words.subarray(\nstart,start+wordStride));for(let dy=1;dy<=reach+paddin\
+g;dy++){const source=start+dy*wordStride;for(let x=0;x<wordStride;x++)rowWords[x]|=words[source+x]}const offset=y*\nwidth;for(let x=0;x<width;x++)pixels[offset+x\
+]=colors[rowMasks[x]];if((y&31)===0&&performance.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,\n0));if(!isCurrent())return;sliceStart=perfo\
+rmance.now()}}return pixels.buffer}var deepMandelbrotLevel=36n;var perturbationLimit=900n;function smoothEscape(iteration,magnitude){return iteration+1-Math.log\
+2(Math.log2(magnitude)/2)}function fixedParameter({x,y,level},precision){const shift=precision-\nlevel;return[(x<<shift)/viewUnit,(y<<shift)/viewUnit]}function c\
+reateDeepSampler(view,scale,width,height,iterations,julia){const guardBits=64n;const precision=view.\nlevel+guardBits;const one=1n<<precision;const bulbRadius=1n\
+<<2n*precision-4n;const[parameterX,parameterY]=julia?fixedParameter(julia,precision):[0n,0n];const absolute=value=>value<\n0n?-value:value;const parameterBound=a\
+bsolute(parameterX)+absolute(parameterY);const radius=julia&&parameterBound>3n*one?parameterBound+one:4n*one;const escapeRadius=radius*\nradius;const centerX=(vi\
+ew.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(Math.round(scale*2**Number(guardBits)/height));const quarterStep=step>>\n2\
+n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;const pixelOffset=(index,quarter)=>BigInt(index)*step+(quarter?BigInt(qu\
+arter)*\nquarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+one;if(bulbX*bulbX+cy22<=bulbRadius)return true;const offset=cx2-(o\
+ne>>2n);\nconst q=offset*offset+cy22;return q*(q+offset*one)<=cy22<<2n*precision-2n}function exactEscape(px,py){if(!julia&&isKnownInterior(px,py))return null;con\
+st cx2=julia?\nparameterX:px;const cy2=julia?parameterY:py;let x2=julia?px:0n;let y2=julia?py:0n;for(let i=0;i<iterations;i++){const xx=x2*x2;const yy=y2*y2;cons\
+t magnitude=xx+\nyy;if(magnitude>escapeRadius){return smoothEscape(i,Number(magnitude>>2n*precision-32n)/2**32)}y2=(x2*y2>>precision-1n)+cy2;x2=(xx-yy>>precision\
+)+cx2}return null}\nif(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,centerY)){return(column,row,dx=0,dy=0)=>exactEscape(left+pixelOffset(column\
+,dx),top-pixelOffset(\nrow,dy))}const reach=step*BigInt(Math.max(width,height));const nearLandmark=!julia&&centerX>=-reach&&centerX<=reach&&centerY>=one-reach&&c\
+enterY<=one+reach;const refX=nearLandmark?\n0n:centerX;const refY=nearLandmark?one:centerY;const floatScale=2**Number(precision);const orbitX=new Float64Array(it\
+erations);const orbitY=new Float64Array(iterations);\nconst orbitMagnitude=new Float64Array(iterations);let orbitLength=0;let x=julia?refX:0n;let y=julia?refY:0n\
+;const cx=julia?parameterX:refX;const cy=julia?parameterY:\nrefY;const bailout=Number(escapeRadius>>2n*precision-32n)/2**32;for(let i=0;i<iterations;i++){const r\
+x=Number(x)/floatScale;const ry=Number(y)/floatScale;orbitX[i]=\nrx;orbitY[i]=ry;orbitMagnitude[i]=rx*rx+ry*ry;orbitLength++;const xx=x*x;const yy=y*y;if(xx+yy>e\
+scapeRadius)break;y=(x*y>>precision-1n)+cy;x=(xx-yy>>precision)+\ncx}const deltaLeft=Number(left-refX)/floatScale;const deltaTop=Number(top-refY)/floatScale;cons\
+t deltaStep=Number(step)/floatScale;const deltaQuarter=Number(quarterStep)/\nfloatScale;return(column,row,sampleX=0,sampleY=0)=>{const offsetX=deltaLeft+column*d\
+eltaStep+sampleX*deltaQuarter;const offsetY=deltaTop-row*deltaStep-sampleY*deltaQuarter;\nconst dcX=julia?0:offsetX;const dcY=julia?0:offsetY;let dx=julia?offset\
+X:0;let dy=julia?offsetY:0;for(let i=0;i<orbitLength;i++){const rx=orbitX[i];const ry=orbitY[i];\nconst px=rx+dx;const py=ry+dy;const magnitude=px*px+py*py;if(ma\
+gnitude>bailout)return smoothEscape(i,magnitude);if(magnitude<1e-8*orbitMagnitude[i]){return exactEscape(\nleft+pixelOffset(column,sampleX),top-pixelOffset(row,s\
+ampleY))}const nextX=(2*rx+dx)*dx-(2*ry+dy)*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}return orbitLength<\niterations?exactEscape(left+pixelOffset(column,samp\
+leX),top-pixelOffset(row,sampleY)):null}}function makeMandelbrotColors(palette){const bands=4096;const colors=new Uint32Array(\nbands+1);const bytes=new Uint8Arr\
+ay(colors.buffer);if(Array.isArray(palette)){const[hue,hueRange,saturation=.72]=palette;for(let index=0;index<bands;index++){const wave=.5-\n.5*Math.cos(2*Math.P\
+I*index/bands);const angle=hue+hueRange*wave;const light=.19+.68*wave;const amplitude=saturation*Math.min(light,1-light);for(let channel=0;channel<\n3;channel++)\
+{bytes[4*index+channel]=Math.round(255*(light+amplitude*Math.cos((angle+120*channel)*Math.PI/180)))}bytes[4*index+3]=255}bytes.set(saturation===0?[10,\n10,10,255\
+]:[8,10,23,255],bands*4)}else{const stops=palette.stops;let upper=1;for(let index=0;index<bands;index++){const position=index/bands;while(position>stops[upper][\
+0])\nupper++;const[left,from]=stops[upper-1];const[right,to]=stops[upper];const span=(position-left)/(right-left);const mix=span*span*(3-2*span);for(let channel=\
+0;channel<\n3;channel++){const shift=16-8*channel;const start=from>>shift&255;const end=to>>shift&255;bytes[4*index+channel]=Math.round(start+(end-start)*mix)}by\
+tes[4*index+\n3]=255}bytes.set([2,3,10,255],bands*4)}return colors}function shallowViewport(view,scale,width,height){const level=Number(view.level);const zoomSca\
+le=2**-level;\nconst step=scale*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomScale-(width-1)*step/2;const top=Number(view.y)/Number(viewUnit)*\
+zoomScale+(height-\n1)*step/2;return{left,top,step}}function createShallowSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,s\
+cale,width,height);\nreturn(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;const cy2=cy*cy;const offset=cx-.25;const q=off\
+set*offset+cy2;if(q*\n(q+offset)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x=0;let y=0;for(let i=0;i<iterations;i++){const xx=x*x;const yy=y*y;if(xx+yy>16)r\
+eturn smoothEscape(i,\nxx+yy);y=2*x*y+cy;x=xx-yy+cx}return null}}function createJuliaSampler(view,scale,width,height,iterations,parameter){const{left,top,step}=s\
+hallowViewport(view,scale,\nwidth,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Number(value)/2**64);const bailout=Math.max(4,Math.hypot(cx,cy)+1\
+)**2;return(column,row,dx=0,dy=0)=>{\nlet x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<iterations;i++){const xx=x*x;const yy=y*y;const magni\
+tude=xx+yy;if(magnitude>bailout)return smoothEscape(\ni,magnitude);y=2*x*y+cy;x=xx-yy+cx}return null}}function createShipSampler(view,scale,width,height,iteratio\
+ns){const{left,top,step}=shallowViewport(view,scale,width,\nheight);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;\
+let x=0;let y=0;for(let i=0;i<iterations;i++){const xx=x*x;\nconst yy=y*y;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(i,magnitude);y=cy-2*Math.abs(\
+x*y);x=xx-yy+cx}return null}}function createComplexVariant(name,view,scale,width,height,iterations,options){\nconst{left,top,step}=shallowViewport(view,scale,wid\
+th,height);const power=options?.power??2;return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=top-\n(row+dy/4)*step;let x=name==="phoenix"?px\
+:0;let y=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i=0;i<iterations;i++){const xx=x*x,yy=y*y;const magnitude=xx+\nyy;if(magnitude>16)return smoot\
+hEscape(i,magnitude);let re=xx-yy,im=2*x*y;for(let degree=2;degree<power;degree++)[re,im]=[re*x-im*y,re*y+im*x];if(name==="phoeni\\\nx"){[x,y,previousX,previousY]\
+=[re+.5667-.5*previousX,im-.5*previousY,x,y]}else{x=re+px;y=(name==="tricorn"?-im:im)+py}}return null}}function createNewtonSampler(view,scale,width,height,iter\
+ations,degree){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.min(iterations,120);const sector=2*Math.PI/degree;const roots=Arr\
+ay.from({length:degree},\n(_,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{let x=left+(column+dx/4)*step;let y=top-(row\
++dy/4)*step;for(let i=0;i<\nlimit;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magn\
+itude-1)<3e-6){const root=(degree+\nMath.round(Math.atan2(y,x)/sector))%degree;const[rx,ry]=roots[root];if((x-rx)**2+(y-ry)**2<1e-12)return root+.85/(1+i*.08)}le\
+t re=xx-yy,im=2*x*y;for(let exponent=2;exponent<\ndegree-1;exponent++)[re,im]=[re*x-im*y,re*y+im*x];const denominator=degree*(re*re+im*im);y=(degree-1)*y/degree-\
+im/denominator;x=(degree-1)*x/degree+re/denominator}\nreturn null}}async function renderMandelbrotWasm(kernel2,{view,scale,palette,width,height,preview},iteratio\
+ns,colors,isCurrent){const{left,top,step}=shallowViewport(\nview,scale,width,height);const frame=kernel2.mandelbrot_frame(width,height,iterations,preview?0:1,lef\
+t,top,step,palette.frequency??.28,palette.offset??0,colors.\nlength);try{new Uint32Array(kernel2.memory.buffer,kernel2.mandelbrot_colors(frame),colors.length).se\
+t(colors);const rowsPerCall=Math.max(1,Math.min(8,Math.floor(\n4096/width)));let sliceStart=performance.now();for(let refine=0;refine<(preview?1:2);refine++){for\
+(let row=0;row<height;row+=rowsPerCall){kernel2.mandelbrot_rows(\nframe,row,Math.min(row+rowsPerCall,height),refine);if(performance.now()-sliceStart>=8){await ne\
+w Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;\nsliceStart=performance.now()}}}return new Uint8Array(kernel2.memory.buffer,kernel2.mandelbrot_\
+pixels(frame),width*height*4).slice().buffer}finally{kernel2.mandelbrot_free(\nframe)}}async function renderMandelbrot({name="mandelbrot",options,view,scale,pale\
+tte,width,height,preview,thumbnail},isCurrent,kernel2,onKernelError){if(name===\n"rauzy")return renderRauzy(shallowViewport(view,scale,width,height),width,height\
+,preview,palette,isCurrent,thumbnail);const quadratic=name==="mandelbrot"||name===\n"julia";const deep=quadratic&&view.level>=deepMandelbrotLevel;const level=Num\
+ber(view.level);const iterations=deep?Math.max(640,Math.ceil(135+3*level)):Math.round(\n135+12*Math.max(0,level+view.phase));const newtonDegree=options?.degree??\
+3;const colors=makeMandelbrotColors(palette);if(name==="dla"){const compare=options.compare&&\nMath.max(width,height)>=3;const panels=compare?dlaPanels(width,hei\
+ght):[{shape:options.shape,x:0,y:0,width,height}];for(const panel of panels){const panelScale=compare?\nscale*panel.height/Math.min(panel.width,panel.height):sca\
+le;panel.viewport=shallowViewport(view,panelScale,panel.width,panel.height)}return renderDla(options,panels,\nwidth,height,colors,isCurrent)}if(["fern","flame","\
+dejong","clifford"].includes(name)){return renderPointExhibit(name,options,shallowViewport(view,scale,width,height),\nwidth,height,preview,colors,isCurrent)}if(n\
+ame==="butterfly")return renderButterfly(shallowViewport(view,scale,width,height),width,height,preview,colors,isCurrent);\nif(name==="lyapunov")return renderLyap\
+unov(shallowViewport(view,scale,width,height),width,height,preview,colors,isCurrent);if(name==="buddha")return renderBuddhabrot(\noptions,shallowViewport(view,sc\
+ale,width,height),width,height,colors,isCurrent);if(name==="automaton")return renderAutomaton(options.rule,shallowViewport(view,scale,\nwidth,height),width,heigh\
+t,colors);const julia=name==="julia"?options:void 0;if(name==="mandelbrot"&&!deep&&kernel2){try{return await renderMandelbrotWasm(kernel2,\n{view,scale,palette,w\
+idth,height,preview},iterations,colors,isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}const pixels=new Uint32Array(width*height);\nlet sample;if(deep\
+)sample=createDeepSampler(view,scale,width,height,iterations,julia);else if(julia)sample=createJuliaSampler(view,scale,width,height,iterations,\njulia);else if(n\
+ame==="ship")sample=createShipSampler(view,scale,width,height,iterations);else if(name==="newton")sample=createNewtonSampler(view,scale,width,height,\niterations\
+,newtonDegree);else if(["multibrot","tricorn","phoenix"].includes(name))sample=createComplexVariant(name,view,scale,width,height,iterations,options);else\nsample\
+=createShallowSampler(view,scale,width,height,iterations);const bands=colors.length-1;const frequency=palette.frequency??.28;const offset=palette.offset??\n0;con\
+st tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-Number(deepMandelbrotLevel))/\n24)\
+)*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log1p(escape)+detail*escape};const\
+ colorIndex=value=>{\nif(value===-1)return bands;if(name==="newton"){const root=Math.floor(value);return Math.floor(bands*(.02+(root+(value-root)*.8)*.45/newtonD\
+egree))}const phase=value*\nfrequency+offset;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};let sliceStart=performance.now();for(let row=0\
+;row<height;row++){for(let column=0;column<\nwidth;column++){const index=row*width+column;const value=tone(sample(column,row));pixels[index]=colors[colorIndex(va\
+lue)];if(tones)tones[index]=value;if(deep&&column%\n8===0&&performance.now()-sliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())ret\
+urn;sliceStart=performance.now()}}if(performance.now()-\nsliceStart>=8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStart=perfo\
+rmance.now()}}if(tones){const output=new Uint8Array(pixels.\nbuffer);const ramp=new Uint8Array(colors.buffer);const differs=(a,b)=>Math.abs(a-b)>.14;for(let row=\
+0;row<height;row++){for(let column=0;column<width;column++){\nconst index=row*width+column;const value=tones[index];const acrossX=column>0&&differs(value,tones[i\
+ndex-1])||column+1<width&&differs(value,tones[index+1]);const acrossY=row>\n0&&differs(value,tones[index-width])||row+1<height&&differs(value,tones[index+width])\
+;if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal=(column+row)%2===\n0?1:-1;const dy=acrossY?diagonal:0;const a=4*colorIndex(tone(sample(column,row,-dx,-\
+dy)));const b=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<\n3;channel++){const address=index*4+channel;output[address]=2*output[addres\
+s]+ramp[a+channel]+ramp[b+channel]+2>>2}}if(deep&&column%8===0&&performance.now()-sliceStart>=\n8){await new Promise(resolve=>setTimeout(resolve,0));if(!isCurren\
+t())return;sliceStart=performance.now()}}if(performance.now()-sliceStart>=8){await new Promise(\nresolve=>setTimeout(resolve,0));if(!isCurrent())return;sliceStar\
+t=performance.now()}}}return pixels.buffer}var mandelbrotWasmUrl="data:application/wasm;base64,AGFzbQEAAAABRwtgA39/fwF/YAJ/fwF/YAJ/fwBgAX8Bf2AKf39/f3x8fHx8fwF/Y\
+AAAYAF/AGAEf39/fwBgA39/fwBgBH9/f38Bf2ABfAF8\\\nAzQzAwQDAgUCBgYCAwcIAggBBgkBCQUFBwUCAgIGBgYBAgIIBwYCAAEAAgIBAgICAgIKCgoKBAUBcAESEgUDAQARBgkBfwFBgIDAAAsHaQYGbWVtb3J\
+5AgARbWFuZGVsYnJvdF9jb2xvcnMAABBtYW5kZWxicm90\\\nX2ZyYW1lAAEPbWFuZGVsYnJvdF9mcmVlAAYRbWFuZGVsYnJvdF9waXhlbHMACQ9tYW5kZWxicm90X3Jvd3MACgkXAQBBAQsREQ4iJCUmKSorLBwdH\
+h8XGCMK5aQBMwcAIAAoAjgL8wMBCH8CQAJAAkACQCAJQf//\\\n//8DSw0AIAlBAnQiCkH9////B08NAAJAAkAgCg0AQQQhC0EAIQwMAQsgChCCgICAACILRQ0CAkAgC0F8ai0AAEEDcUUNACAKRQ0AIAtBACAK/As\
+ACyAJIQwLIAEgAGwiDUH/////A0sNACANQQJ0IgpB/f///wdP\\\nDQACQCAKRQ0AAkACQCAKEIKAgIAAIg5FDQACQCAOQXxqLQAAQQNxRQ0AIApFDQAgDkEAIAr8CwALIAMNAUEEIQNBACEPIA0hEEEAIREMBgtBB\
+CAKEIOAgIAAAAsCQCAKEIKAgIAAIgNFDQAgA0F8ai0AAEEDcUUN\\\nBCAKRQ0EIANBACAK/AsADAQLQQQgChCDgICAAAALQQAhECANQQAgAxshEUEEIQ5BACEPQQQhAwwDCxCEgICAAAALQQQgChCDgICAAAALIA0\
+hECANIQ8gDSERCwJAQdgAEIKAgIAAIgpFDQAgCiARNgJUIAogAzYC\\\nUCAKIA82AkwgCiANNgJIIAogDjYCRCAKIBA2AkAgCiAJNgI8IAogCzYCOCAKIAw2AjQgCiACNgIwIAogATYCLCAKIAA2AiggCiAIOQMgI\
+AogBzkDGCAKIAY5AxAgCiAFOQMIIAogBDkDACAKDwtBCEHYABCFgICA\\\nAAALtSgBCH8CQAJAAkACQCAAQfUBSQ0AQQAhAUFQQQAoAuSLwIAAa0F3cUF9aiAATQ0DIABBC2oiAUF4cSECQQAoAryLwIAAIgNFDQJ\
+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\\\nBEEAQYCAgAE2AtiLwIAADAULQQAgADYCzIvAgAB\
+BAEEAKALEi8CAACABaiIBNgLEi8CAACAAIAFBAXI2AgQMAgtBACAANgLIi8CAAEEAQQAoAsCLwIAAIAFqIgE2AsCLwIAAIAAgAUEBcjYCBCAAIAFqIAE2AgAM\\\nAQtBACAFNgLci8CAAAwBCyAFQQhqDwtBACAIN\
+gKkicCAAEEAIAU2AqCJwIAAQQBBsInAgAA2AryJwIAAQQBBuInAgAA2AsSJwIAAQQBBsInAgAA2AriJwIAAQQBBwInAgAA2AsyJwIAAQQBBuInAgAA2AsCJwIAA\\\nQQBByInAgAA2AtSJwIAAQQBBwInAgAA2Asi\
+JwIAAQQBB0InAgAA2AtyJwIAAQQBByInAgAA2AtCJwIAAQQBB2InAgAA2AuSJwIAAQQBB0InAgAA2AtiJwIAAQQBB4InAgAA2AuyJwIAAQQBB2InAgAA2AuCJwIAA\\\nQQBB6InAgAA2AvSJwIAAQQBB4InAgAA2A\
+uiJwIAAQQBBACgC6IvAgAAiAEF/IAAbNgLgi8CAAEEAQQA2AqyJwIAAQQBB8InAgAA2AvyJwIAAQQBB6InAgAA2AvCJwIAAQQBB8InAgAA2AviJwIAAQQBB+InAgAA2\\\nAoSKwIAAQQBB+InAgAA2AoCKwIAAQQB\
+BgIrAgAA2AoyKwIAAQQBBgIrAgAA2AoiKwIAAQQBBiIrAgAA2ApSKwIAAQQBBiIrAgAA2ApCKwIAAQQBBkIrAgAA2ApyKwIAAQQBBkIrAgAA2ApiKwIAAQQBBmIrAgAA2\\\nAqSKwIAAQQBBmIrAgAA2AqCKwIAAQ\
+QBBoIrAgAA2AqyKwIAAQQBBqIrAgAA2ArSKwIAAQQBBoIrAgAA2AqiKwIAAQQBBqIrAgAA2ArCKwIAAQQBBsIrAgAA2AryKwIAAQQBBuIrAgAA2AsSKwIAAQQBBsIrAgAA2\\\nAriKwIAAQQBBuIrAgAA2AsCKwIA\
+AQQBBwIrAgAA2AsyKwIAAQQBBwIrAgAA2AsiKwIAAQQBByIrAgAA2AtSKwIAAQQBByIrAgAA2AtCKwIAAQQBB0IrAgAA2AtyKwIAAQQBB0IrAgAA2AtiKwIAAQQBB2IrAgAA2\\\nAuSKwIAAQQBB2IrAgAA2AuCKw\
+IAAQQBB4IrAgAA2AuyKwIAAQQBB4IrAgAA2AuiKwIAAQQBB6IrAgAA2AvSKwIAAQQBB6IrAgAA2AvCKwIAAQQBB8IrAgAA2AvyKwIAAQQBB8IrAgAA2AviKwIAAQQBB+IrAgAA2\\\nAoSLwIAAQQBBgIvAgAA2Aoy\
+LwIAAQQBB+IrAgAA2AoCLwIAAQQBBiIvAgAA2ApSLwIAAQQBBgIvAgAA2AoiLwIAAQQBBkIvAgAA2ApyLwIAAQQBBiIvAgAA2ApCLwIAAQQBBmIvAgAA2AqSLwIAAQQBBkIvAgAA2\\\nApiLwIAAQQBBoIvAgAA2A\
+qyLwIAAQQBBmIvAgAA2AqCLwIAAQQBBqIvAgAA2ArSLwIAAQQBBoIvAgAA2AqiLwIAAQQAgBUEPakF4cSIAQXhqIgE2AsyLwIAAQQBBqIvAgAA2ArCLwIAAQQAgBSAAayAIQVhqIgBq\\\nQQhqIgc2AsSLwIAAIAE\
+gB0EBcjYCBCAFIABqQSg2AgRBAEGAgIABNgLYi8CAAAtBACEBQQAoAsSLwIAAIgAgAk0NAEEAIAAgAmsiATYCxIvAgABBAEEAKALMi8CAACIAIAJqIgc2AsyLwIAAIAcgAUEBcjYCBCAA\\\nIAJBA3I2AgQgAEEIa\
+g8LIAELHAACQCAARQ0AIAAgARCFgICAAAALEISAgIAAAAsXAEHMg8CAAEEjQeCDwIAAEI2AgIAAAAsNACABIAAQjICAgAAAC+EDAQR/AkACQAJAAkACQAJAAkACQAJAIAAoAjQiAUUNACAA\\\nKAI4IgJBfGooAgA\
+iA0F4cSIEQQRBCCADQQNxIgMbIAFBAnQiAWpJDQECQCADRQ0AIAQgAUEnaksNAwsgAhCHgICAAAsCQCAAKAJAIgFFDQAgACgCRCICQXxqKAIAIgNBeHEiBEEEQQggA0EDcSIDGyABQQJ0IgFq\\\nSQ0DAkAgA0UNA\
+CAEIAFBJ2pLDQULIAIQh4CAgAALAkAgACgCTCIBRQ0AIAAoAlAiAkF8aigCACIDQXhxIgRBBEEIIANBA3EiAxsgAUECdCIBakkNBQJAIANFDQAgBCABQSdqSw0HCyACEIeAgIAACyAAQXxqKAIA\\\nIgFBeHFB3AB\
+B4AAgAUEDcSIDG0kNBgJAIANFDQAgAUGAAU8NCAsgABCHgICAAA8LQcSGwIAAQfSGwIAAEIiAgIAAAAtBhIfAgABBtIfAgAAQiICAgAAAC0HEhsCAAEH0hsCAABCIgICAAAALQYSHwIAAQbSHwIAA\\\nEIiAgIAAA\
+AtBxIbAgABB9IbAgAAQiICAgAAAC0GEh8CAAEG0h8CAABCIgICAAAALQcSGwIAAQfSGwIAAEIiAgIAAAAtBhIfAgABBtIfAgAAQiICAgAAAC9cJAQV/IABBeGoiASAAQXxqKAIAIgJBeHEiAGohAwJA\\\nAkACQCA\
+CQQFxDQAgAkECcUUNASABKAIAIgIgAGohAAJAIAEgAmsiAUEAKALIi8CAAEcNACADKAIEQQNxQQNHDQFBACAANgLAi8CAACADIAMoAgRBfnE2AgQgASAAQQFyNgIEIAMgADYCAA8LIAEgAhCngICAAAsC\\\nQAJAA\
+kACQAJAAkACQAJAAkAgAygCBCICQQJxDQAgA0EAKALMi8CAAEYNAiADQQAoAsiLwIAARg0FIAMgAkF4cSICEKeAgIAAIAEgAiAAaiIAQQFyNgIEIAEgAGogADYCACABQQAoAsiLwIAARw0BQQAgADYCwIvA\\\ngAA\
+PCyADIAJBfnE2AgQgASAAQQFyNgIEIAEgAGogADYCAAsgAEGAAkkNAkEfIQMgAEGAgIAISQ0BDAYLQQAgATYCzIvAgABBAEEAKALEi8CAACAAaiIANgLEi8CAACABIABBAXI2AgQCQCABQQAoAsiLwIAARw0A\\\nQ\
+QBBADYCwIvAgABBAEEANgLIi8CAAAsgAEEAKALYi8CAACIETQ0GQVBBACgC5IvAgAAiAWtBd3FBA0YNBkEAKALMi8CAACIARQ0GQQAhAkEAKALEi8CAACIFQSlJDQQgAUUNA0GgicCAACEBA0ACQCABKAIAIgMg\\\
+\nAEsNACAAIAMgASgCBGpJDQYLIAEoAgghAQwACwsgAEEmIABBCHZnIgNrdkEBcSADQQF0ckE+cyEDDAQLAkACQEEAKAK4i8CAACIDQQEgAEEDdnQiAnENAEEAIAMgAnI2AriLwIAAIABB+AFxQbCJwIAAaiIAIQM\
+M\\\nAQsgAEH4AXEiAEGwicCAAGohAyAAQbiJwIAAaigCACEACyADIAE2AgggACABNgIMIAEgAzYCDCABIAA2AggPC0EAIAE2AsiLwIAAQQBBACgCwIvAgAAgAGoiADYCwIvAgAAgASAAQQFyNgIEIAEgAGogADYCA\
+A8L\\\nEJSAgIAAAAsCQEEAKAKoicCAACIBRQ0AQQAhAgNAIAJBAWohAiABKAIIIgENAAsLQQAgAkEAKALoi8CAACIBIAIgAUsbQX8gARs2AuCLwIAAIAUgBE0NAUEAQX82AtiLwIAADwsgAUIANwIQIAEgAzYCHCA\
+DQQJ0\\\nQaCIwIAAaiECAkACQEEAKAK8i8CAAEEBIAN0IgRxDQAgAiABNgIAIAEgAjYCGCABIAE2AgwgASABNgIIQQBBACgCvIvAgAAgBHI2AryLwIAADAELAkACQAJAIAIoAgAiBCgCBEF4cSAARw0AIAQhAwwBC\
+yAAQQBB\\\nGSADQQF2ayADQR9GG3QhAgNAIAQgAkEddkEEcWoiBSgCECIDRQ0CIAJBAXQhAiADIQQgAygCBEF4cSAARw0ACwsgAygCCCIAIAE2AgwgAyABNgIIIAFBADYCGCABIAM2AgwgASAANgIIDAELIAVBEGo\
+gATYCACAB\\\nIAQ2AhggASABNgIMIAEgATYCCAtBACEBQQBBACgC4IvAgABBf2oiADYC4IvAgAAgAEUNAQsPCwJAQQAoAqiJwIAAIgBFDQBBACEBA0AgAUEBaiEBIAAoAggiAA0ACwtBACABQQAoAuiLwIAAIgAgA\
+SAASxtBfyAA\\\nGzYC4IvAgAALEAAgAEHdACABEI2AgIAAAAsHACAAKAJEC7AiEAN/AXwFfwV8A38BfAF/AnwBewF/BnwGewJ/AnwEfwF9AkACQCADDQAgASACTw0BIAAoAjwiBEF+aiEFIARBf2oiBrghByAAKAJ\
+QIQggACgCVCEJ\\\nIAAoAkQhCiAAKAI4IQsgACgCSCEMIAArAyAhDSAAKwMYIQ4gACgCMCEDIAArAwAhDyAAKwMQIRAgACsDCCERIAAoAigiEkECSSETAkACQANAIAEgEmwhFCARIBAgAbiioSEVQQAhFgJAAkACQ\
+AJAAkACQAJAAkAC\\\nQAJAAkAgEw0AIBUgFaIiF0QAAAAAAADQP6IhGCAV/RQhGUEAIRoDQCAPIBAgGkEBcriioCEbRAAAAAAAAPC/IRxEAAAAAAAA8L8hHQJAAkACQAJAIBcgDyAQIBq4oqAiHkQAAAAAAADQv6A\
+iHyAfoqAiICAfICCg\\\noiAYZQ0ARAAAAAAAAPC/IR0gFyAeRAAAAAAAAPA/oCIfIB+ioEQAAAAAAACwP2UNAAJAIBcgG0QAAAAAAADQv6AiHyAfoqAiICAfICCgoiAYZQ0AIBcgG0QAAAAAAADwP6AiHyAfoqBEA\
+AAAAAAAsD9lDQACQCAD\\\nRQ0AIB79FCAb/SIBISFBACEARAAAAAAAAPC/IRxBACEW/QwAAAAAAAAAAAAAAAAAAAAAIiIhI0QAAAAAAADwvyEdA0ACQCAjICP98gEiJCAiICL98gEiJf3wASIm/QwAAAAAAAAwQAA\
+AAAAAADBA/Ur9xAEiJyAW\\\nQX9zcSIoRQ0AAkAgKEEBcUUNAEQAAAAAAAAAACAAuEQAAAAAAADwP6AgJv0hABCygICAAEQAAAAAAADgP6IQsoCAgAChIh8gHyAfYhsiH0QAAAAAAAAAACAfRAAAAAAAAAAAZBsQs\
+ICAgAAhHQsCQCAoQQJxRQ0A\\\nRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAm/SEBELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgICAACEcCyAWICdyIhZB/wF\
+xQQNGDQULIBkgIyAiICL98AH9\\\n8gH98AEhIyAhICUgJP3xAf3wASEiIAMgAEEBaiIARw0ADAQLCyAaIBRqIQBEAAAAAAAA8L8hHAwDC0QAAAAAAADwvyEdIANFDQBBACEARAAAAAAAAAAAIR9EAAAAAAAAAAAhI\
+AJAA0AgHyAfoiIpICAgIKIiKqAi\\\nHUQAAAAAAAAwQGQNASAVICAgHyAfoKKgISAgHiApICqhoCEfIAMgAEEBaiIARw0AC0QAAAAAAADwvyEdDAELRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAdELKAgIAARAAAAAA\
+AAOA/ohCygICAAKEiHyAfIB9iGyIf\\\nRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgICAACEdCyAXIBtEAAAAAAAA0L+gIh8gH6KgIiAgHyAgoKIgGGUNACADRQ0AIBcgG0QAAAAAAADwP6AiHyAfoqBEAAAAAAAAs\
+D9lDQBBACEARAAAAAAAAAAAIR9EAAAA\\\nAAAAAAAhIAJAA0AgHyAfoiIpICAgIKIiKqAiHkQAAAAAAAAwQGQNASAVICAgHyAfoKKgISAgGyApICqhoCEfIAMgAEEBaiIARw0ADAILC0QAAAAAAAAAACAAuEQAAAA\
+AAADwP6AgHhCygICAAEQAAAAAAADgP6IQ\\\nsoCAgAChIh8gHyAfYhsiH0QAAAAAAAAAACAfRAAAAAAAAAAAZBsQsICAgAAhHAsgGiAUaiEAIB1EAAAAAAAA8L9hDQAgDSAOIB2ioCIfIB+coSAHovwDIhYgBSAWI\
+AVJGyIWIARJDQEgFiAEQYyDwIAAEIuAgIAA\\\nAAtEAAAAAAAA8L8hHSAGIRYgBEUNAwsgACAMTw0DIAogAEECdCIoaiALIBZBAnRqKAIANgIAAkAgCUUNACAAIAlPDQUgCCAoaiAdtjgCAAsgBiEWAkAgHEQAAAA\
+AAADwv2ENACANIA4gHKKgIh8gH5yhIAei/AMi\\\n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\\\nCH8jgICAgABBEGsiBCSAgICAAAJAAkACQCADQQF\
+xDQAgAi0AACIFDQFBACEFDAILIAAgAiADQQF2IAEoAgwRgICAgACAgICAACEFDAELIAEoAgwhBkEAIQcDQCACQQFqIQgCQAJAAkACQAJAIAXAQX9KDQAgBUH/\\\nAXEiCUGAAUYNASAJQcABRw0DIAQgATYCBCAEI\
+AA2AgAgBEKggICABjcCCCADIAdBA3RqIgUoAgAgBCAFKAIEEYGAgIAAgICAgABFDQJBASEFDAYLAkAgACAIIAVB/wFxIgUgBhGAgICAAICAgIAADQAgCCAFaiEC\\\nDAQLQQEhBQwFCwJAIAAgAkEDaiIFIAIvAAE\
+iAiAGEYCAgIAAgICAgAANACAFIAJqIQIMAwtBASEFDAQLIAdBAWohByAIIQIMAQtBoICAgAYhCgJAIAVBAXFFDQAgAkEFaiEIIAIoAAEhCgtBACEJAkACQCAFQQJx\\\nDQBBACELIAghAgwBCyAIQQJqIQIgCC8AA\
+CELCwJAAkAgBUEEcQ0AIAIhCAwBCyACQQJqIQggAi8AACEJCwJAAkAgBUEIcQ0AIAghAgwBCyAIQQJqIQIgCC8AACEHCwJAIAVBEHFFDQAgAyALQf//A3FBA3RqLwEE\\\nIQsLAkAgBUEgcUUNACADIAlB//8DcUE\
+DdGovAQQhCQsgBCAJOwEOIAQgCzsBDCAEIAo2AgggBCABNgIEIAQgADYCAAJAIAMgB0EDdGoiBSgCACAEIAUoAgQRgYCAgACAgICAAEUNAEEBIQUMAwsgB0EBaiEHCyAC\\\nLQAAIgUNAAtBACEFCyAEQRBqJICAg\
+IAAIAUL3wYCC38BfiOAgICAAEEQayICJICAgIAAQQohAyAAKAIAIgQhBQJAIARB6AdJDQBBCiEDIAQhBQNAIAJBBmogA2oiBkF8aiAFIgAgAEGQzgBuIgVBkM4AbGsiB0H/\\\n/wNxQeQAbiIIQQF0LwDwg8CAADs\
+AACAGQX5qIAcgCEHkAGxrQf//A3FBAXQvAPCDwIAAOwAAIANBfGohAyAAQf+s4gRLDQALCwJAAkAgBUEJSw0AIAUhAAwBCyACQQZqIANBfmoiA2ogBSAFQf//A3FB5ABuIgBB\\\n5ABsa0H//wNxQQF0LwDwg8CAA\
+DsAAAsCQAJAIARFDQAgAEUNAQsgAkEGaiADQX9qIgNqIABBAXQtAPGDwIAAOgAAC0ErQX8gASgCCCIAQYCAgAFxIgUbIQQgAEGAgIAEcUEXdiEJIAJBBmogA2ohCgJAAkAgBUEV\\\ndkEKIANrIgtqIgcgAS8BDCI\
+ITw0AAkACQAJAIABBgICACHENACAIIAdrIQxBACEDQQAhCAJAAkACQCAAQR12QQNxDgQCAAEAAgsgDCEIDAELIAxB/v8DcUEBdiEICyAAQf///wBxIQcgASgCBCEGIAEoAgAhBQNA\\\nIANB//8DcSAIQf//A3FPD\
+QJBASEAIANBAWohAyAFIAcgBigCEBGBgICAAICAgIAARQ0ADAULCyABIAEpAggiDadBgICA/3lxQbCAgIACcjYCCEEBIQAgASgCACIFIAEoAgQiBiAEIAkQkoCAgAANA0EAIQMgCCAH\\\na0H//wNxIQcDQCADQf/\
+/A3EgB08NAkEBIQAgA0EBaiEDIAVBMCAGKAIQEYGAgIAAgICAgABFDQAMBAsLQQEhACAFIAYgBCAJEJKAgIAADQIgBSAKIAsgBigCDBGAgICAAICAgIAADQIgDCAIa0H//wNxIQhBACED\\\nA0ACQCADQf//A3EgC\
+EkNAEEAIQAMBAtBASEAIANBAWohAyAFIAcgBigCEBGBgICAAICAgIAARQ0ADAMLC0EBIQAgBSAKIAsgBigCDBGAgICAAICAgIAADQEgASANNwIIQQAhAAwBC0EBIQAgASgCACIDIAEoAgQi\\\nBSAEIAkQkoCAgAA\
+NACADIAogCyAFKAIMEYCAgIAAgICAgAAhAAsgAkEQaiSAgICAACAAC0YAAkAgAkF/Rg0AIAAgAiABKAIQEYGAgIAAgICAgABFDQBBAQ8LAkAgAw0AQQAPCyAAIANBACABKAIMEYCAgIAAgICA\\\ngAALUgEBfyOAg\
+ICAAEEQayIAJICAgIAAIABBHDYCBCAAQdSHwIAANgIAIABBgoCAgACtQiCGIACthDcDCEG1gMCAACAAQQhqQfCHwIAAEI2AgIAAAAsXAEG4hcCAAEEzQcSHwIAAEI2AgIAAAAvJAQECfyOAgICA\\\nAEEQayIEJIC\
+AgIAAQQBBACgC/IvAgAAiBUEBajYC/IvAgAACQCAFQQBIDQACQAJAQQAtAPSLwIAADQBBAEEBOgD0i8CAAEEAQQAoAvCLwIAAQQFqNgLwi8CAAEEAKAL4i8CAACIFQX9MDQIgBUEBaiIBIAVODQEQ\\\nk4CAgAAAC\
+yAEQQhqIAAgASgCGBGCgICAAICAgIAADAELQQAgAUF/ajYC+IvAgABBAEEAOgD0i8CAACACRQ0AEJaAgIAAAAsACwMAAAsJACAAQQA2AgALEgAgAEEA/QACpIbAgAD9CwIACw4AQQBBAToAgIzAgAAA\\\nCwsAIAA\
+Qm4CAgAAAC4wBAQN/I4CAgIAAQRBrIgEkgICAgAACQCAAKAIAIgIoAgQiA0EBcUUNACACKAIAIQIgASADQQF2NgIEIAEgAjYCACABQeyFwIAAIAAoAggiAC0ACCAALQAJEJWAgIAAAAsgAUF/NgIAIAEg\\\nADYCD\
+CABQYiGwIAAIAAoAggiAC0ACCAALQAJEJWAgIAAAAuAAQEDfwJAAkACQCAAKAIAIgFBAUgNACAAKAIEIgJBfGooAgAiAEF4cSIDQQRBCCAAQQNxIgAbIAFqSQ0BAkAgAEUNACADIAFBJ2pLDQMLIAIQh4CA\\\ngAA\
+LDwtBxIbAgABB9IbAgAAQiICAgAAAC0GEh8CAAEG0h8CAABCIgICAAAALVAACQCAAKAIAQX9GDQAgASgCACAAKAIEIAAoAgggASgCBCgCDBGAgICAAICAgIAADwsgASgCACABKAIEIAAoAgwoAgAiACgCACAA\\\nK\
+AIEEJCAgIAAC/0BAgJ/AX4jgICAgABBIGsiAiSAgICAAAJAIAEoAgBBf0cNACABKAIMIQMgAkEANgIYIAJCgICAgBA3AhAgAkEQakHUhcCAACADKAIAIgMoAgAgAygCBBCQgICAABogAiACKAIYIgM2AgggAiAC\\\
+\nKQIQIgQ3AwAgASADNgIIIAEgBDcCAAsgASgCCCEDIAFBADYCCCABKQIAIQQgAUKAgICAEDcCACACIAM2AhggAiAENwMQAkBBDBCCgICAACIBDQBBBEEMEIWAgIAAAAsgASACKAIYNgIIIAEgAikDEDcCACAAQZC\
+I\\\nwIAANgIEIAAgATYCACACQSBqJICAgIAAC6EBAgJ/AX4jgICAgABBIGsiAiSAgICAAAJAIAEoAgBBf0cNACABKAIMIQMgAkEANgIcIAJCgICAgBA3AhQgAkEUakHUhcCAACADKAIAIgMoAgAgAygCBBCQgICAA\
+Bog\\\nAiACKAIcIgM2AhAgAiACKQIUIgQ3AwggASADNgIIIAEgBDcCAAsgAEGQiMCAADYCBCAAIAE2AgAgAkEgaiSAgICAAAufAQEBfyOAgICAAEEQayIDJICAgIAAAkAgAiABaiIBIAJPDQBBAEEAEIOAgIAAAAs\
+gA0EE\\\naiAAKAIAIgIgACgCBCACQQF0IgIgASACIAFLGyICQQggAkEISxsiAhChgICAAAJAIAMoAgRBAUcNACADKAIIIAMoAgwQg4CAgAAACyADKAIIIQEgACACNgIAIAAgATYCBCADQRBqJICAgIAAC4sHAQZ/A\
+kACQCAD\\\nQQBODQBBASEBQQQhAkEAIQMMAQsCQAJAAkACQAJAAkACQAJAAkAgAUUNACACQXxqIgQoAgAiBUF4cSIGQQRBCCAFQQNxIgcbIAFqSQ0BAkAgB0UNACAGIAFBJ2pLDQMLQVBBACgC5IvAgAAiCGtBd3F\
+BfWogA00N\\\nB0EQIANBC2pBeHEgA0ELSRshASACQXhqIQkCQAJAAkACQAJAIAdFDQAgCSAGaiEHIAYgAU8NAyAHQQAoAsyLwIAARg0EIAdBACgCyIvAgABGDQIgBygCBCIFQQJxDQogBUF4cSIFIAZqIgYgAUkNC\
+iAHIAUQp4CA\\\ngAAgBiABayIHQRBJDQEgBCABIAQoAgBBAXFyQQJyNgIAIAkgAWoiASAHQQNyNgIEIAkgBmoiBiAGKAIEQQFyNgIEIAEgBxCogICAAAwJCyABQYACSQ0JIAYgAU0NCSAJRQ0JIAYgAWsgCEEBdEs\
+NCSACIQEMCgsg\\\nBCAGIAQoAgBBAXFyQQJyNgIAIAkgBmoiASABKAIEQQFyNgIEDAcLQQAoAsCLwIAAIAZqIgYgAUkNBwJAAkAgBiABayIHQQ9LDQAgBCAFQQFxIAZyQQJyNgIAIAkgBmoiASABKAIEQQFyNgIEQ\
+QAhB0EAIQEMAQsg\\\nBCABIAVBAXFyQQJyNgIAIAkgAWoiASAHQQFyNgIEIAkgBmoiBiAHNgIAIAYgBigCBEF+cTYCBAtBACABNgLIi8CAAEEAIAc2AsCLwIAADAYLIAYgAWsiBkEPTQ0FIAQgASAFQQFxckECcjY\
+CACAJIAFqIgEgBkED\\\ncjYCBCAHIAcoAgRBAXI2AgQgASAGEKiAgIAADAULQQAoAsSLwIAAIAZqIgYgAUsNAwwFCyADEIKAgIAAIgENBQwGC0HEhsCAAEH0hsCAABCIgICAAAALQYSHwIAAQbSHwIAAEIiAgIAAA\
+AsgBCABIAVBAXFyQQJy\\\nNgIAIAkgAWoiByAGIAFrIgFBAXI2AgRBACABNgLEi8CAAEEAIAc2AsyLwIAACyAJRQ0AIAIhAQwBCyADEIKAgIAAIgFFDQECQEF8QXggBCgCACIGQQNxGyAGQXhxaiIGIAMgBiADSRs\
+iBkUNACABIAIgBvwKAAAL\\\nIAIQh4CAgAALIAAgATYCBEEAIQEMAQtBASEBIABBATYCBAtBCCECCyAAIAJqIAM2AgAgACABNgIAC34BA38CQAJAAkAgACgCACIBRQ0AIAAoAgQiAkF8aigCACIAQXhxIgNBBEEII\
+ABBA3EiABsgAWpJDQECQCAA\\\nRQ0AIAMgAUEnaksNAwsgAhCHgICAAAsPC0HEhsCAAEH0hsCAABCIgICAAAALQYSHwIAAQbSHwIAAEIiAgIAAAAsSACAAQQD9AAK0hsCAAP0LAgALWgEBfwJAAkACQCACIAAoAgA\
+gACgCCCIDa00NACAAIAMgAhCg\\\ngICAACAAKAIIIQMMAQsgAkUNAQsgAkUNACAAKAIEIANqIAEgAvwKAAALIAAgAyACajYCCEEAC6gCAgV/AXsgACgCCCECAkACQCABQYABTw0AQQEhAwwBCwJAIAFBgBBPDQBBA\
+iEDDAELQQNBBCABQYCABEkbIQML\\\nAkAgAyAAKAIAIAJrTQ0AIAAgAiADEKCAgIAACyAAKAIEIAJqIQQCQAJAIAFBgAFJDQAgAUESdv0PIAFBDHYiBf0XASABQQZ2Igb9FwIgAf0XA/0M/z8/PwAAAAAAAAAAAAA\
+AAP1O/QzwgICAAAAAAAAAAAAAAAAA\\\n/VAhBwJAIAFBgBBPDQAgBCAH/VgAAQMgBCAGQcABcjoAAAwCCwJAIAFB//8DSw0AIAQgB/1YAAIDIAQgB/1YAAECIAQgBUHgAXI6AAAMAgsgBCAH/VoAAAAMAQsgBCABO\
+gAACyAAIAMgAmo2AghBAAsUACAAQdSF\\\nwIAAIAEgAhCQgICAAAuSAwEEfyAAKAIMIQICQAJAAkACQCABQYACSQ0AIAAoAhghAwJAAkACQCACIABHDQAgAEEUQRAgACgCFCICG2ooAgAiAQ0BQQAhAgwCCyAAKAI\
+IIgEgAjYCDCACIAE2AggMAQsgAEEUaiAA\\\nQRBqIAIbIQQDQCAEIQUgASICQRRqIAJBEGogAigCFCIBGyEEIAJBFEEQIAEbaigCACIBDQALIAVBADYCAAsgA0UNAgJAAkAgACAAKAIcQQJ0QaCIwIAAaiIBKAIAR\
+g0AIAMoAhAgAEYNASADIAI2AhQgAg0DDAQL\\\nIAEgAjYCACACRQ0EDAILIAMgAjYCECACDQEMAgsCQCACIAAoAggiBEYNACAEIAI2AgwgAiAENgIIDwtBAEEAKAK4i8CAAEF+IAFBA3Z3cTYCuIvAgAAPCyACIAM\
+2AhgCQCAAKAIQIgFFDQAgAiABNgIQIAEgAjYC\\\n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\\\nAAAAAACjDwsgBUQAAOD+Qi7mP6IgACAEIAVEdjx5Ne856j2ioCAAIABEAAAAAAAAAECgoyIFIAAgAEQAAAAAAADgP6K\
+iIgYgBSAFoiIEIASiIgUgBSAFRJ/GeNAJmsM/okSveI4dxXHMP6CiRAT6l5mZmdk/oKIg\\\nBCAFIAUgBUREUj7fEvHCP6JE3gPLlmRGxz+gokRZkyKUJEnSP6CiRJNVVVVVVeU/oKKgoKKgIAahoKALCgAgABCvg\
+ICAAAvOAwUBfgF/AX4BfwV8AkACQAJAAkAgAL0iAUKAgICAgICACFMNACABQv/////////3\\\n/wBWDQNBgXghAgJAIAFCIIgiA0KAgMD/A1ENACADpyEEDAILQYCAwP8DIQQgAacNAUQAAAAAAAAAAA8LAkAgAEQ\
+AAAAAAAAAAGINAEQAAAAAAADw/w8LIAFCAFMNASAARAAAAAAAAFBDor0iAUIgiKchBEHLdyEC\\\nCyAEQeK+JWoiBEH//z9xQZ7Bmv8Daq1CIIYgAUL/////D4OEv0QAAAAAAADwv6AiACAAIABEAAAAAAAA4D+io\
+iIFob1CgICAgHCDvyIGRAAAIGVHFfc/oiIHIARBFHYgAmq3IgigIgkgByAIIAmhoCAAIAahIAWh\\\nIAAgAEQAAAAAAAAAQKCjIgAgBSAAIACiIgcgB6IiACAAIABEn8Z40Amawz+iRK94jh3Fccw/oKJEBPqXmZm\
+Z2T+goiAHIAAgACAARERSPt8S8cI/okTeA8uWZEbHP6CiRFmTIpQkSdI/oKJEk1VVVVVV5T+goqCg\\\noqAiAEQAACBlRxX3P6IgACAGoEQAou8u/AXnPaKgoKAPCyAAIAChRAAAAAAAAAAAoyEACyAACwoAIAAQs\
+YCAgAALC/8LAgBBgIDAAAugCCBpbmRleCBvdXQgb2YgYm91bmRzOiB0aGUgbGVuIGlzIMASIGJ1dCB0\\\naGUgaW5kZXggaXMgwABuYXRpdmUvbWFuZGVsYnJvdC5ycwAvcnVzdGMvMjBkZGQwMTcxNmE4N2MwZmN\
+mMDZhZTQ3NTJkODVhNGFiYzE1YmNkZi9saWJyYXJ5L3N0ZC9zcmMvc3lzL3N5bmMvcndsb2NrL25vX3Ro\\\ncmVhZHMucnMAL3J1c3RjLzIwZGRkMDE3MTZhODdjMGZjZjA2YWU0NzUyZDg1YTRhYmMxNWJjZGYvb\
+GlicmFyeS9hbGxvYy9zcmMvcmF3X3ZlYy9tb2QucnMAL2NhcmdvL3JlZ2lzdHJ5LzI1Y2RkNTdmYWU5ZjA0\\\nNjIvZGxtYWxsb2MtMC4yLjE0L3NyYy9kbG1hbGxvYy5ycwA3ABAAFAAAAIsAAAAmAAAANwAQABQ\
+AAACNAAAATAAAADcAEAAUAAAAjgAAAEQAAAA3ABAAFAAAAI8AAABKAAAANwAQABQAAAChAAAALQAAADcAEAAU\\\nAAAAZwAAABQAAAA3ABAAFAAAAGMAAAAfAAAANwAQABQAAABsAAAAFAAAADcAEAAUAAAAbgAAA\
+BcAAABjYXBhY2l0eSBvdmVyZmxvdwAAAKoAEABQAAAAHQAAAAUAAAAwMDAxMDIwMzA0MDUwNjA3MDgwOTEwMTEx\\\nMjEzMTQxNTE2MTcxODE5MjAyMTIyMjMyNDI1MjYyNzI4MjkzMDMxMzIzMzM0MzUzNjM3Mzg\
+zOTQwNDE0MjQzNDQ0NTQ2NDc0ODQ5NTA1MTUyNTM1NDU1NTY1NzU4NTk2MDYxNjI2MzY0NjU2NjY3Njg2OTcwNzE3\\\nMjczNzQ3NTc2Nzc3ODc5ODA4MTgyODM4NDg1ODY4Nzg4ODk5MDkxOTI5Mzk0OTU5Njk3O\
+Tg5OWF0dGVtcHQgdG8gZGl2aWRlIGJ5IHplcm8AAAADAAAADAAAAAQAAAAEAAAABQAAAAYAAAAAAAAACAAAAAQAAAAH\\\nAAAACAAAAAkAAAAKAAAACwAAABAAAAAEAAAADAAAAA0AAAAOAAAADwAAAFz26V/cAva\
+58cFwbPJhwSSk2D2qiUWnWu5qjyYky4i1YXNzZXJ0aW9uIGZhaWxlZDogcHNpemUgPj0gc2l6ZSArIG1pbl9vdmVyaGVh\\\nZAAA+wAQAEAAAADpBAAACQAAAGFzc2VydGlvbiBmYWlsZWQ6IHBzaXplIDw9IHNpe\
+mUgKyBtYXhfb3ZlcmhlYWQAAPsAEABAAAAA7wQAAA0AAAD7ABAAQAAAAE0FAAAeAAAAcndsb2NrIG92ZXJmbG93ZWQgcmVh\\\nZCBsb2Nrc0wAEABdAAAAGAAAACwAAAAAAAAACAAAAAQAAAAQAAAAAwAAAAwAAAA\
+EAAAAEQAAAABBoIjAAAvMAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAP8\
+PAAA=";var current;var ready;var kernel;self.onmessage=async({data:job})=>{current=job;if(!job)return;try{if((!job.name||job.name==="mandelbrot")&&job.view.leve\
+l<deepMandelbrotLevel&&\ntypeof WebAssembly!=="undefined"){ready??=fetch(mandelbrotWasmUrl).then(response=>{if(!response.ok)throw new Error("WebAssembly unavaila\
+ble");return response.arrayBuffer()}).\nthen(bytes=>WebAssembly.instantiate(bytes)).then(({instance})=>{kernel=instance.exports}).catch(()=>{});if(!kernel&&!job.\
+preview){await Promise.race([ready,new Promise(\nresolve=>setTimeout(resolve,24))]);if(current!==job)return}}const result=await renderMandelbrot(job,()=>current=\
+==job,kernel,()=>{kernel=void 0});if(result&&current===\njob)self.postMessage({id:job.id,result},[result])}catch{if(current===job)self.postMessage({id:job.id})}}\
+;})();'],{type:"text/javascript"}));try{return new Worker(url)}finally{URL.revokeObjectURL(url)}}function createMandelbrotRenderer(present,onError){let worker;let pending;let active;let nextId=0;function finish(id2,result){if(active?.id!==id2)return;const job=active;
 active=void 0;try{if(!result)throw new Error("Mandelbrot rendering failed");present(job,new ImageData(new Uint8ClampedArray(result),job.width,job.height));if(pending)
 send(pending)}catch(error){pending=void 0;onError(error)}}function send(job){active=job;pending=void 0;if(worker){worker.postMessage(job)}else{renderMandelbrot(
 job,()=>active===job).then(result=>finish(job.id,result),()=>finish(job.id))}}try{worker=createRasterWorker();worker.onmessage=({data})=>finish(data.id,data.result);
@@ -5655,48 +5671,49 @@ span:2.65,narrowAspect:1.12,yScale:1,centerX:toViewFixed(.3),focus:[toViewFixed(
 .52,.23,2.2]]},dla:{group:"growth",raster:true,maxLevel:6n,label:"拡散律速凝集",english:"Diffusion-Limited Aggregation",detail:"ランダムに移動する粒子が結晶に触れると付着し、枝を伸\
 ばします。",span:3.25,yScale:1,focus:[0n,0n],highlights:[["結晶の核",0,0,2],["枝の分岐",.18,.18,2.6]],options:{seed:{initial:103,min:0,max:4294967295,
 integer:true},particles:{initial:850,min:1,max:3e3,integer:true},shape:{initial:0,choices:{0:"点",1:"直線",2:"円周"},legacy:0},compare:{initial:0,choices:{
-0:"単体",1:"比較"},legacy:0},showRecent:{initial:0,choices:{0:"オフ",1:"オン"},legacy:0}}},flame:{group:"growth",raster:true,maxLevel:5n,label:"フラクタルフレー\
-ム",english:"Fractal Flame",detail:"点を回転させたり曲げたりして、よく通る場所を明るく描きます。",span:3,yScale:1,focus:[toViewFixed(
-.35),toViewFixed(.25)],highlights:[["光の重なり",0,0,1],["輪郭の細い帯",.38,.3,2.1]],options:{preset:{initial:0,choices:{0:"炎",1:"花弁"}}}},butterfly:{
-group:"growth",raster:true,maxLevel:5n,label:"ホフスタッターの蝶",english:"Hofstadter Butterfly",detail:"磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計\
-算します。",span:9.6,yScale:1,focus:[-viewUnit,0n],highlights:[["蝶の全体",0,0,0],["小さな翼",-1.17,.7,2.3]]},menger:{group:"solid",solid:true,maxLevel:4n,
-label:"メンガーのスポンジ",english:"Menger Sponge",detail:"立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。",
-span:3,yScale:1,focus:[0n,0n],highlights:[["外から立方体を見る",0,0,0],["穴の内側を見る",0,0,.6]],options:{...solidOptions,inside:{initial:0,min:0,
-max:1,integer:true}},validOptions:({inside,depth})=>!inside||depth!==0},hilbert:{group:"geometry",maxLevel:7n,label:"ヒルベルト曲線",english:"Hilbert Cur\
-ve",detail:"正方形を4区画に分け、向きを変えた曲線を一本につなぎます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["四つの区画",
-0,0,0],["折り返しの連なり",-.55,.55,2]],options:curveOptions(5,1,7)},moore:{group:"geometry",maxLevel:7n,label:"ムーア曲線",english:"Moore Curve",detail:"\
-4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["閉じた経路",0,0,0],
-["区画をつなぐ線",0,.53,2]],options:curveOptions(5,1,7)},peano:{group:"geometry",maxLevel:6n,label:"ペアノ曲線",english:"Peano Curve",detail:"正方形を3×\
-3に分け、折り返しながら各区画をたどります。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["九つの区画",0,0,0],["中央の折り返し",
-0,0,2.5]],options:curveOptions(3,1,4)},levy:{group:"geometry",maxLevel:7n,label:"レヴィのC曲線",english:"Lévy C Curve",detail:"各線分を直角に折れる2本の線分に置き換え続けます。",
-span:2.55,yScale:1,focus:[0n,0n],highlights:[["C字の輪郭",0,0,0],["輪郭の細部",.45,.2,1.9]],options:curveOptions(10,1,13)},kochline:{group:"geometry",maxLevel:7n,
-label:"コッホ曲線",english:"Koch Curve",detail:"一本の線を三等分し、中央を山形に置き換え続けます。",span:2.55,yScale:1,focus:[0n,0n],
-highlights:[["曲線の全体",0,0,0],["中央の山",0,.24,2]],options:curveOptions(4,1,7)},terdragon:{group:"geometry",maxLevel:7n,label:"ター・ドラゴン曲線",
-english:"Terdragon",detail:"各線分を120度で折り返す3本の線分に置き換えます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",
-0,0,0],["折り目のまとまり",0,0,2]],options:curveOptions(6,1,8)},arrowhead:{group:"geometry",maxLevel:7n,label:"シェルピンスキーの矢じり曲線",
-english:"Sierpiński Arrowhead",detail:"60度の折り返しを重ねて、三角形のすき間を残す線を描きます。",span:2.55,yScale:1,focus:[0n,0n],
-highlights:[["曲線の全体",0,0,0],["左の三角形",-.49,-.2,2]],options:curveOptions(6,1,8)},minkowski:{group:"geometry",maxLevel:7n,label:"ミンコフスキー曲線",
-english:"Minkowski Sausage",detail:"直角に折れる8本の線分で、線の両側に細かい凹凸を作ります。",span:2.55,yScale:1,focus:[0n,0n],highlights:[
-["曲線の全体",0,0,0],["中央の凹凸",0,0,2]],options:curveOptions(3,1,4)},kochisland:{group:"geometry",maxLevel:7n,label:"二次コッホ島",english:"Q\
-uadratic Koch Island",detail:"正方形の各辺を直角に折りながら、閉じた海岸線を描きます。",span:2.65,yScale:1,focus:[0n,0n],highlights:[
-["島の全体",0,0,0],["海岸線の角",-.38,.37,1.8]],options:curveOptions(3,1,4)},cantor:{group:"geometry",maxLevel:13n,label:"カントール・ダスト",
-english:"Cantor Dust",detail:"正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。",span:2.55,yScale:1,focus:[toViewFixed(
--.9),toViewFixed(.9)],highlights:[["四隅の島",0,0,0],["左上の小さな島",-.91,.91,3.2]]},ford:{group:"geometry",maxLevel:13n,label:"フォード円",english:"\
-Ford Circles",detail:"既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。",span:3.3,yScale:1,focus:[0n,toViewFixed(
--.75)],highlights:[["1/2の接点",0,-.75,2.5],["2/5の接点",-.2,-.75,5]],fraction:{numerator:2,denominator:5,maxDenominator:64}},multibrot:{group:"complex",raster:true,
-maxLevel:35n,label:"マルチブロ集合",english:"Multibrot Set",detail:"zの累乗を3〜5次に変え、境界の対称性を見比べます。",span:3.8,yScale:1,
-focus:[viewUnit,0n],highlights:[["集合の全体",0,0,0],["右側の境界",.65,.05,1.8]],options:{power:iterationDegree}},tricorn:{group:"complex",raster:true,
-maxLevel:35n,label:"トライコーン",english:"Tricorn",detail:"複素共役を取ってから二乗すると、3本の角を持つ形が現れます。",span:3.9,
-yScale:1,focus:[-viewUnit,0n],highlights:[["三つの角",-.25,0,0],["左の角の先端",-1.7,0,2]]},phoenix:{group:"complex",raster:true,maxLevel:35n,label:"フ\
-ェニックス",english:"Phoenix Fractal",detail:"二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。",span:3.45,
-yScale:1,focus:[0n,0n],highlights:[["羽根の全体",0,0,0],["羽根の境界",.36,.35,1.6]]},buddha:{group:"complex",raster:true,maxLevel:4n,label:"ブッダブロ",
-english:"Buddhabrot",detail:"発散する軌道が通った位置を数え、光の密度で表示します。",span:3.8,yScale:1,focus:[0n,0n],highlights:[["軌道\
-の全体",0,0,0],["光が集まる中心",0,-.3,1.65]],options:{samples:{initial:36e3,min:2e3,max:144e3,integer:true}}},lyapunov:{group:"growth",raster:true,maxLevel:8n,
-label:"Markus–Lyapunovフラクタル",english:"Markus–Lyapunov Fractal",detail:"横軸の係数Aと縦軸の係数Bを交互に使い、ロジスティック写像の安定域を明るく、カオス域を暗く描きます。",
-span:1.55,yScale:1,focus:[toViewFixed(3.22),toViewFixed(3.22)],narrowAspect:.9,highlights:[["安定域とカオス域",3.22,3.22,0],["帯が交わる境界",3.52,
-3.57,2.6]]},dejong:{group:"growth",raster:true,maxLevel:5n,label:"ピーター・デ・ヨング",english:"Peter de Jong Attractor",detail:"正弦と余弦で点を移動し、軌道が集まる領域\
-を明るく描きます。",span:2.9,yScale:1,focus:[0n,0n],highlights:[["重なる軌道",0,0,0],["密度の高い帯",.42,.38,1.6]]},clifford:{group:"growth",
-raster:true,maxLevel:5n,label:"Cliffordアトラクター",english:"Clifford Attractor",detail:"二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。",
+0:"単体",1:"比較"},legacy:0},showRecent:{initial:0,choices:{0:"オフ",1:"オン"},legacy:0},stick:{initial:100,min:5,max:100,integer:true,legacy:100},color:{
+initial:0,choices:{0:"付着した順",1:"中心からの距離",2:"根からの道のり"},legacy:0}}},flame:{group:"growth",raster:true,maxLevel:5n,label:"フラク\
+タルフレーム",english:"Fractal Flame",detail:"点を回転させたり曲げたりして、よく通る場所を明るく描きます。",span:3,yScale:1,
+focus:[toViewFixed(.35),toViewFixed(.25)],highlights:[["光の重なり",0,0,1],["輪郭の細い帯",.38,.3,2.1]],options:{preset:{initial:0,choices:{0:"炎",1:"\
+花弁"}}}},butterfly:{group:"growth",raster:true,maxLevel:5n,label:"ホフスタッターの蝶",english:"Hofstadter Butterfly",detail:"磁束に対するエネルギー帯を描きます。磁束 p/\
+q は停止後に分母64まで、操作中は27まで計算します。",span:9.6,yScale:1,focus:[-viewUnit,0n],highlights:[["蝶の全体",0,0,0],["小さな翼",
+-1.17,.7,2.3]]},menger:{group:"solid",solid:true,maxLevel:4n,label:"メンガーのスポンジ",english:"Menger Sponge",detail:"立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグ\
+で回転し、内部にも入れます。",span:3,yScale:1,focus:[0n,0n],highlights:[["外から立方体を見る",0,0,0],["穴の内側を見る",0,0,.6]],options:{
+...solidOptions,inside:{initial:0,min:0,max:1,integer:true}},validOptions:({inside,depth})=>!inside||depth!==0},hilbert:{group:"geometry",maxLevel:7n,label:"ヒルベ\
+ルト曲線",english:"Hilbert Curve",detail:"正方形を4区画に分け、向きを変えた曲線を一本につなぎます。",span:2.55,yScale:1,focus:[0n,
+0n],highlights:[["四つの区画",0,0,0],["折り返しの連なり",-.55,.55,2]],options:curveOptions(5,1,7)},moore:{group:"geometry",maxLevel:7n,label:"ムーア曲線",
+english:"Moore Curve",detail:"4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[
+["閉じた経路",0,0,0],["区画をつなぐ線",0,.53,2]],options:curveOptions(5,1,7)},peano:{group:"geometry",maxLevel:6n,label:"ペアノ曲線",english:"P\
+eano Curve",detail:"正方形を3×3に分け、折り返しながら各区画をたどります。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["九つの区画",
+0,0,0],["中央の折り返し",0,0,2.5]],options:curveOptions(3,1,4)},levy:{group:"geometry",maxLevel:7n,label:"レヴィのC曲線",english:"Lévy C Curve",detail:"\
+各線分を直角に折れる2本の線分に置き換え続けます。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["C字の輪郭",0,0,0],["輪郭の細部",
+.45,.2,1.9]],options:curveOptions(10,1,13)},kochline:{group:"geometry",maxLevel:7n,label:"コッホ曲線",english:"Koch Curve",detail:"一本の線を三等分し、中央を山形に置き換え続けます\
+。",span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",0,0,0],["中央の山",0,.24,2]],options:curveOptions(4,1,7)},terdragon:{group:"geometry",maxLevel:7n,
+label:"ター・ドラゴン曲線",english:"Terdragon",detail:"各線分を120度で折り返す3本の線分に置き換えます。",span:2.55,yScale:1,focus:[
+0n,0n],highlights:[["曲線の全体",0,0,0],["折り目のまとまり",0,0,2]],options:curveOptions(6,1,8)},arrowhead:{group:"geometry",maxLevel:7n,label:"シェル\
+ピンスキーの矢じり曲線",english:"Sierpiński Arrowhead",detail:"60度の折り返しを重ねて、三角形のすき間を残す線を描きます。",
+span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",0,0,0],["左の三角形",-.49,-.2,2]],options:curveOptions(6,1,8)},minkowski:{group:"geometry",
+maxLevel:7n,label:"ミンコフスキー曲線",english:"Minkowski Sausage",detail:"直角に折れる8本の線分で、線の両側に細かい凹凸を作ります。",
+span:2.55,yScale:1,focus:[0n,0n],highlights:[["曲線の全体",0,0,0],["中央の凹凸",0,0,2]],options:curveOptions(3,1,4)},kochisland:{group:"geometry",maxLevel:7n,
+label:"二次コッホ島",english:"Quadratic Koch Island",detail:"正方形の各辺を直角に折りながら、閉じた海岸線を描きます。",span:2.65,
+yScale:1,focus:[0n,0n],highlights:[["島の全体",0,0,0],["海岸線の角",-.38,.37,1.8]],options:curveOptions(3,1,4)},cantor:{group:"geometry",maxLevel:13n,label:"\
+カントール・ダスト",english:"Cantor Dust",detail:"正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。",span:2.55,
+yScale:1,focus:[toViewFixed(-.9),toViewFixed(.9)],highlights:[["四隅の島",0,0,0],["左上の小さな島",-.91,.91,3.2]]},ford:{group:"geometry",maxLevel:13n,
+label:"フォード円",english:"Ford Circles",detail:"既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。",
+span:3.3,yScale:1,focus:[0n,toViewFixed(-.75)],highlights:[["1/2の接点",0,-.75,2.5],["2/5の接点",-.2,-.75,5]],fraction:{numerator:2,denominator:5,maxDenominator:64}},
+multibrot:{group:"complex",raster:true,maxLevel:35n,label:"マルチブロ集合",english:"Multibrot Set",detail:"zの累乗を3〜5次に変え、境界の対称性を見比べます。",
+span:3.8,yScale:1,focus:[viewUnit,0n],highlights:[["集合の全体",0,0,0],["右側の境界",.65,.05,1.8]],options:{power:iterationDegree}},tricorn:{group:"co\
+mplex",raster:true,maxLevel:35n,label:"トライコーン",english:"Tricorn",detail:"複素共役を取ってから二乗すると、3本の角を持つ形が現れます。",
+span:3.9,yScale:1,focus:[-viewUnit,0n],highlights:[["三つの角",-.25,0,0],["左の角の先端",-1.7,0,2]]},phoenix:{group:"complex",raster:true,maxLevel:35n,
+label:"フェニックス",english:"Phoenix Fractal",detail:"二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。",
+span:3.45,yScale:1,focus:[0n,0n],highlights:[["羽根の全体",0,0,0],["羽根の境界",.36,.35,1.6]]},buddha:{group:"complex",raster:true,maxLevel:4n,label:"\
+ブッダブロ",english:"Buddhabrot",detail:"発散する軌道が通った位置を数え、光の密度で表示します。",span:3.8,yScale:1,focus:[0n,0n],
+highlights:[["軌道の全体",0,0,0],["光が集まる中心",0,-.3,1.65]],options:{samples:{initial:36e3,min:2e3,max:144e3,integer:true}}},lyapunov:{group:"gr\
+owth",raster:true,maxLevel:8n,label:"Markus–Lyapunovフラクタル",english:"Markus–Lyapunov Fractal",detail:"横軸の係数Aと縦軸の係数Bを交互に使い、ロジスティック写像の安定域を明るく、カオス域を暗く\
+描きます。",span:1.55,yScale:1,focus:[toViewFixed(3.22),toViewFixed(3.22)],narrowAspect:.9,highlights:[["安定域とカオス域",3.22,3.22,0],["帯が交わる境界",
+3.52,3.57,2.6]]},dejong:{group:"growth",raster:true,maxLevel:5n,label:"ピーター・デ・ヨング",english:"Peter de Jong Attractor",detail:"正弦と余弦で点を移動し、軌道が\
+集まる領域を明るく描きます。",span:2.9,yScale:1,focus:[0n,0n],highlights:[["重なる軌道",0,0,0],["密度の高い帯",.42,.38,1.6]]},clifford:{
+group:"growth",raster:true,maxLevel:5n,label:"Cliffordアトラクター",english:"Clifford Attractor",detail:"二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。",
 span:2.9,yScale:1,focus:[0n,0n],highlights:[["軌道の輪郭",0,0,0],["中心の折り返し",.05,-.2,1.6]]},plant:{group:"growth",maxLevel:7n,label:"Lシステムの植物",
 english:"L-System Plants",detail:"文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。",span:2.7,yScale:1,focus:[0n,0n],highlights:[
 ["株の全体",0,0,0],["枝の分かれ目",0,.1,1.6]],options:{preset:{initial:0,choices:{0:"低木",1:"草",2:"海藻"}}}},automaton:{group:"growth",raster:true,
@@ -5832,18 +5849,20 @@ querySelector("#tree-angle-value");const dlaOptions=root2.querySelector("#dla-op
 "#dla-shape");const dlaParticles=root2.querySelector("#dla-particles");const dlaPlay=dlaOptions.querySelector('[data-action="dla-play"]');const dlaSpeed=root2.querySelector(
 "#dla-speed");const dlaSpeedValue=root2.querySelector("#dla-speed-value");const dlaTimeline=root2.querySelector("#dla-timeline");const dlaBack=dlaOptions.querySelector(
 '[data-action="dla-back"]');const dlaStep=dlaOptions.querySelector('[data-action="dla-step"]');const dlaRecent=root2.querySelector("#dla-recent");const dlaCompare=root2.
-querySelector("#dla-compare");const flameOptions=root2.querySelector("#flame-options");const flamePreset=root2.querySelector("#flame-preset");const plantPreset=root2.
+querySelector("#dla-compare");const dlaStick=root2.querySelector("#dla-stick");const dlaStickValue=root2.querySelector("#dla-stick-value");const dlaColor=root2.
+querySelector("#dla-color");const flameOptions=root2.querySelector("#flame-options");const flamePreset=root2.querySelector("#flame-preset");const plantPreset=root2.
 querySelector("#plant-preset");const automatonRule=root2.querySelector("#automaton-rule");const penroseMode=root2.querySelector("#penrose-mode");const spongeOptions=root2.
 querySelector("#sponge-options");const spongeDepth=root2.querySelector("#sponge-depth");const spongeDepthValue=root2.querySelector("#sponge-depth-value");const spongeInside=spongeOptions.
 querySelector("button");const dlaLimits=diagrams.dla.options;const buddhaSamplesRange=diagrams.buddha.options.samples;const fordFraction=diagrams.ford.fraction;
 function setInputRange(input,{min,max}){input.min=min;input.max=max}function setSelectChoices(select,choices){select.replaceChildren(...Object.entries(choices).
 map(([value,label])=>new Option(label,value)))}setSelectChoices(pathPlayback,diagrams.dragon.options.playback.choices);setInputRange(dlaSeed,dlaLimits.seed);setInputRange(
-dlaTimeline,dlaLimits.particles);setInputRange(fordNumerator,{min:0,max:fordFraction.maxDenominator});setInputRange(fordDenominator,{min:1,max:fordFraction.maxDenominator});
-fordNumerator.value=fordFraction.numerator;fordDenominator.value=fordFraction.denominator;setSelectChoices(dlaShape,dlaLimits.shape.choices);setSelectChoices(flamePreset,
-diagrams.flame.options.preset.choices);setSelectChoices(plantPreset,diagrams.plant.options.preset.choices);setSelectChoices(automatonRule,diagrams.automaton.options.
-rule.choices);setSelectChoices(penroseMode,diagrams.penrose.options.mode.choices);juliaPreset.prepend(...juliaPresets2.map(({label},index)=>new Option(label,String(
-index))));function updateSpongeControls(){const solid=diagrams[diagram].solid;spongeOptions.hidden=!solid;getCanvas().setAttribute("aria-label",solid?`${diagrams[diagram].
-label}。矢印キーで回転、プラス・マイナスキーでズーム`:diagram==="dla"&&diagramOptions.compare?"拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキーでズーム":
+dlaTimeline,dlaLimits.particles);setInputRange(dlaStick,dlaLimits.stick);setInputRange(fordNumerator,{min:0,max:fordFraction.maxDenominator});setInputRange(fordDenominator,
+{min:1,max:fordFraction.maxDenominator});fordNumerator.value=fordFraction.numerator;fordDenominator.value=fordFraction.denominator;setSelectChoices(dlaShape,dlaLimits.
+shape.choices);setSelectChoices(dlaColor,dlaLimits.color.choices);setSelectChoices(flamePreset,diagrams.flame.options.preset.choices);setSelectChoices(plantPreset,
+diagrams.plant.options.preset.choices);setSelectChoices(automatonRule,diagrams.automaton.options.rule.choices);setSelectChoices(penroseMode,diagrams.penrose.options.
+mode.choices);juliaPreset.prepend(...juliaPresets2.map(({label},index)=>new Option(label,String(index))));function updateSpongeControls(){const solid=diagrams[diagram].
+solid;spongeOptions.hidden=!solid;getCanvas().setAttribute("aria-label",solid?`${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`:
+diagram==="dla"&&diagramOptions.compare?"拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキーでズーム":
 "フラクタル。矢印キーで移動、プラス・マイナスキーでズーム");if(!solid)return;setInputRange(spongeDepth,diagrams[diagram].options.depth);
 spongeDepth.value=diagramOptions.depth;root2.querySelector("#solid-depth-label").textContent=diagram==="bulb"?"反復数の設定":"細分化の段階";spongeDepthValue.
 textContent=diagram==="bulb"?5+2*diagramOptions.depth:diagramOptions.depth;spongeDepth.setAttribute("aria-valuetext",spongeDepthValue.textContent);spongeInside.
@@ -5862,40 +5881,43 @@ Math.max(dlaLimits.particles.min,Math.min(dlaLimits.particles.max,count));clearD
 previous){dlaHighlightFrom=previous;dlaHighlightTimer=setTimeout(()=>{dlaHighlightFrom=void 0;requestDraw()},dlaHighlightMs)}updateDlaCount()}function seekDla(count,markAdded=false){
 setDlaPlaying(false);setDlaCount(count,markAdded);invalidateRaster()}function resetDla(){seekDla(dlaLimits.particles.min)}dlaSeed.onchange=()=>{if(!dlaSeed.validity.
 valid||!Number.isInteger(dlaSeed.valueAsNumber)){dlaSeed.value=diagramOptions.seed;return}diagramOptions.seed=dlaSeed.valueAsNumber;resetDla()};dlaShape.onchange=
-()=>{diagramOptions.shape=Number(dlaShape.value);resetDla()};dlaPlay.onclick=()=>{if(diagramOptions.particles>=dlaLimits.particles.max)resetDla();setDlaPlaying(
-!dlaTimer)};dlaSpeed.oninput=()=>{dlaSpeedValue.textContent=`${dlaSpeed.value} 粒子/秒`;dlaSpeed.setAttribute("aria-valuetext",`毎秒${dlaSpeed.value}粒子`)};
-dlaTimeline.oninput=()=>seekDla(dlaTimeline.valueAsNumber);dlaBack.onclick=()=>seekDla(diagramOptions.particles-1);dlaStep.onclick=()=>seekDla(diagramOptions.particles+
-1,true);dlaRecent.onchange=()=>{diagramOptions.showRecent=Number(dlaRecent.checked);clearDlaHighlight();invalidateRaster();requestDraw()};dlaCompare.onchange=()=>{
-diagramOptions.compare=Number(dlaCompare.checked);clearDlaHighlight();updatePointControls();updateSpongeControls();invalidateRaster();requestDraw()};dlaOptions.
-querySelector('[data-action="dla-reset"]').onclick=resetDla;flamePreset.onchange=()=>{diagramOptions.preset=Number(flamePreset.value);invalidateRaster();previewMotion();
-requestDraw()};plantPreset.onchange=()=>{diagramOptions.preset=Number(plantPreset.value);requestDraw()};automatonRule.onchange=()=>{diagramOptions.rule=Number(automatonRule.
-value);invalidateRaster();requestDraw()};function updatePointControls(){dlaOptions.hidden=diagram!=="dla";flameOptions.hidden=diagram!=="flame";if(diagram==="dl\
-a"){dlaSeed.value=diagramOptions.seed;dlaShape.value=diagramOptions.shape;dlaCompare.checked=Boolean(diagramOptions.compare);dlaRecent.checked=Boolean(diagramOptions.
-showRecent);dlaShape.hidden=dlaShape.labels[0].hidden=dlaCompare.checked;updateDlaCount()}if(diagram==="flame")flamePreset.value=diagramOptions.preset;plantPreset.
-parentElement.hidden=diagram!=="plant";if(diagram==="plant")plantPreset.value=diagramOptions.preset;automatonRule.parentElement.hidden=diagram!=="automaton";if(diagram===
-"automaton")automatonRule.value=diagramOptions.rule}function setPathPlaying(value){pathPlaying=value;pathTime=void 0;pathPlay.textContent=value?"一時停止":diagramOptions?.
-progress<1?"描画を再開":"線を描き始める"}function updateGeometryControls(){const generation=diagrams[diagram].options?.generation;pathOptions.hidden=
-diagramOptions?.progress===void 0;pathGeneration.parentElement.hidden=pathGenerationValue.hidden=!generation;if(generation){setInputRange(pathGeneration,generation);
-pathGeneration.value=diagramOptions.generation;pathGenerationValue.textContent=diagramOptions.generation;pathPlayback.value=diagramOptions.playback}fordOptions.
-hidden=diagram!=="ford";penroseMode.parentElement.hidden=diagram!=="penrose";if(diagram==="penrose")penroseMode.value=diagramOptions.mode;treeOptions.hidden=diagram!==
-"pythagoras";if(diagram==="pythagoras"){setInputRange(treeAngle,diagrams.pythagoras.options.angle);treeAngle.value=diagramOptions.angle;treeAngleValue.textContent=
-`${diagramOptions.angle}°`}setPathPlaying(false)}fordOptions.onsubmit=event=>{event.preventDefault();let p2=fordNumerator.valueAsNumber;let q2=fordDenominator.
-valueAsNumber;if(!Number.isInteger(p2)||!Number.isInteger(q2)||q2<1||q2>fordFraction.maxDenominator||p2<0||p2>q2){fordNumerator.setCustomValidity("分子は0以上、分母以下の整\
-数にしてください。");fordNumerator.reportValidity();return}let a2=p2,b2=q2;while(b2)[a2,b2]=[b2,a2%b2];p2/=a2;q2/=a2;const{x:x2}=fordCircle(p2,q2);moveToLandmark(
-[`${p2}/${q2}`,x2,-.75,Math.max(1,Math.log2(q2**2/2))])};fordOptions.oninput=()=>fordNumerator.setCustomValidity("");function updateComplexControls(){const isNewton=diagram===
-"newton";degreeOptions.hidden=!isNewton&&diagram!=="multibrot";degreeOptions.querySelector("label").textContent=isNewton?"根の数":"次数";if(!degreeOptions.
-hidden){const key=isNewton?"degree":"power";setSelectChoices(degreeSelect,diagrams[diagram].options[key].choices);degreeSelect.value=diagramOptions[key]}buddhaOptions.
-hidden=diagram!=="buddha";if(!buddhaOptions.hidden)buddhaSamples.textContent=`${diagramOptions.samples} 試行`}degreeSelect.onchange=()=>{diagramOptions[diagram===
-"newton"?"degree":"power"]=Number(degreeSelect.value);invalidateRaster();requestDraw()};function setBuddhaPlaying(value){clearTimeout(buddhaTimer);buddhaTimer=value?
-setTimeout(()=>{diagramOptions.samples=Math.min(buddhaSamplesRange.max,diagramOptions.samples+4e3);buddhaSamples.textContent=`${diagramOptions.samples} 試行`;
-setBuddhaPlaying(diagramOptions.samples<buddhaSamplesRange.max)},220):0;buddhaPlay.textContent=value?"積算を停止":"積算を再生";requestDraw()}buddhaPlay.
-onclick=()=>{if(!buddhaTimer&&diagramOptions.samples===buddhaSamplesRange.max){diagramOptions.samples=buddhaSamplesRange.min;buddhaSamples.textContent=`${diagramOptions.
-samples} 試行`}setBuddhaPlaying(!buddhaTimer)};pathGeneration.oninput=()=>{diagramOptions.generation=pathGeneration.valueAsNumber;if(pathPlaying)diagramOptions.
-progress=0;pathGenerationValue.textContent=pathGeneration.value;requestDraw()};pathPlayback.onchange=()=>{diagramOptions.playback=Number(pathPlayback.value)};treeAngle.
-oninput=()=>{diagramOptions.angle=treeAngle.valueAsNumber;treeAngleValue.textContent=`${treeAngle.value}°`;requestDraw()};pathPlay.onclick=()=>{if(!pathPlaying&&
-diagramOptions.progress===1)diagramOptions.progress=0;setPathPlaying(!pathPlaying);requestDraw()};function setJuliaPicking(value){pickingJulia=value;getCanvas().
-classList.toggle("picking",value);juliaPick.setAttribute("aria-pressed",String(value));juliaHint.textContent=value?"画面上の点を押してください。Enterで画面の中心を選べます。":
-""}juliaPick.onclick=()=>{if(pickingJulia){setJuliaPicking(false);return}prepareJuliaPicking();setJuliaPicking(true);getCanvas().focus()};juliaPreset.onchange=()=>{
+()=>{diagramOptions.shape=Number(dlaShape.value);resetDla()};function updateDlaStick(){dlaStick.value=diagramOptions.stick;dlaStickValue.textContent=`${diagramOptions.
+stick}%`;dlaStick.setAttribute("aria-valuetext",`${diagramOptions.stick}パーセント`)}dlaStick.oninput=()=>{diagramOptions.stick=dlaStick.valueAsNumber;updateDlaStick();
+clearDlaHighlight();invalidateRaster();requestDraw()};dlaColor.onchange=()=>{diagramOptions.color=Number(dlaColor.value);invalidateRaster();requestDraw()};dlaPlay.
+onclick=()=>{if(diagramOptions.particles>=dlaLimits.particles.max)resetDla();setDlaPlaying(!dlaTimer)};dlaSpeed.oninput=()=>{dlaSpeedValue.textContent=`${dlaSpeed.
+value} 粒子/秒`;dlaSpeed.setAttribute("aria-valuetext",`毎秒${dlaSpeed.value}粒子`)};dlaTimeline.oninput=()=>seekDla(dlaTimeline.valueAsNumber);dlaBack.onclick=
+()=>seekDla(diagramOptions.particles-1);dlaStep.onclick=()=>seekDla(diagramOptions.particles+1,true);dlaRecent.onchange=()=>{diagramOptions.showRecent=Number(dlaRecent.
+checked);clearDlaHighlight();invalidateRaster();requestDraw()};dlaCompare.onchange=()=>{diagramOptions.compare=Number(dlaCompare.checked);clearDlaHighlight();updatePointControls();
+updateSpongeControls();invalidateRaster();requestDraw()};dlaOptions.querySelector('[data-action="dla-reset"]').onclick=resetDla;flamePreset.onchange=()=>{diagramOptions.
+preset=Number(flamePreset.value);invalidateRaster();previewMotion();requestDraw()};plantPreset.onchange=()=>{diagramOptions.preset=Number(plantPreset.value);requestDraw()};
+automatonRule.onchange=()=>{diagramOptions.rule=Number(automatonRule.value);invalidateRaster();requestDraw()};function updatePointControls(){dlaOptions.hidden=diagram!==
+"dla";flameOptions.hidden=diagram!=="flame";if(diagram==="dla"){dlaSeed.value=diagramOptions.seed;dlaShape.value=diagramOptions.shape;dlaCompare.checked=Boolean(
+diagramOptions.compare);dlaRecent.checked=Boolean(diagramOptions.showRecent);dlaColor.value=diagramOptions.color;updateDlaStick();dlaShape.hidden=dlaShape.labels[0].
+hidden=dlaCompare.checked;updateDlaCount()}if(diagram==="flame")flamePreset.value=diagramOptions.preset;plantPreset.parentElement.hidden=diagram!=="plant";if(diagram===
+"plant")plantPreset.value=diagramOptions.preset;automatonRule.parentElement.hidden=diagram!=="automaton";if(diagram==="automaton")automatonRule.value=diagramOptions.
+rule}function setPathPlaying(value){pathPlaying=value;pathTime=void 0;pathPlay.textContent=value?"一時停止":diagramOptions?.progress<1?"描画を再開":"線を\
+描き始める"}function updateGeometryControls(){const generation=diagrams[diagram].options?.generation;pathOptions.hidden=diagramOptions?.progress===void 0;pathGeneration.
+parentElement.hidden=pathGenerationValue.hidden=!generation;if(generation){setInputRange(pathGeneration,generation);pathGeneration.value=diagramOptions.generation;
+pathGenerationValue.textContent=diagramOptions.generation;pathPlayback.value=diagramOptions.playback}fordOptions.hidden=diagram!=="ford";penroseMode.parentElement.
+hidden=diagram!=="penrose";if(diagram==="penrose")penroseMode.value=diagramOptions.mode;treeOptions.hidden=diagram!=="pythagoras";if(diagram==="pythagoras"){setInputRange(
+treeAngle,diagrams.pythagoras.options.angle);treeAngle.value=diagramOptions.angle;treeAngleValue.textContent=`${diagramOptions.angle}°`}setPathPlaying(false)}fordOptions.
+onsubmit=event=>{event.preventDefault();let p2=fordNumerator.valueAsNumber;let q2=fordDenominator.valueAsNumber;if(!Number.isInteger(p2)||!Number.isInteger(q2)||
+q2<1||q2>fordFraction.maxDenominator||p2<0||p2>q2){fordNumerator.setCustomValidity("分子は0以上、分母以下の整数にしてください。");fordNumerator.
+reportValidity();return}let a2=p2,b2=q2;while(b2)[a2,b2]=[b2,a2%b2];p2/=a2;q2/=a2;const{x:x2}=fordCircle(p2,q2);moveToLandmark([`${p2}/${q2}`,x2,-.75,Math.max(1,
+Math.log2(q2**2/2))])};fordOptions.oninput=()=>fordNumerator.setCustomValidity("");function updateComplexControls(){const isNewton=diagram==="newton";degreeOptions.
+hidden=!isNewton&&diagram!=="multibrot";degreeOptions.querySelector("label").textContent=isNewton?"根の数":"次数";if(!degreeOptions.hidden){const key=isNewton?
+"degree":"power";setSelectChoices(degreeSelect,diagrams[diagram].options[key].choices);degreeSelect.value=diagramOptions[key]}buddhaOptions.hidden=diagram!=="bu\
+ddha";if(!buddhaOptions.hidden)buddhaSamples.textContent=`${diagramOptions.samples} 試行`}degreeSelect.onchange=()=>{diagramOptions[diagram==="newton"?"degree":
+"power"]=Number(degreeSelect.value);invalidateRaster();requestDraw()};function setBuddhaPlaying(value){clearTimeout(buddhaTimer);buddhaTimer=value?setTimeout(()=>{
+diagramOptions.samples=Math.min(buddhaSamplesRange.max,diagramOptions.samples+4e3);buddhaSamples.textContent=`${diagramOptions.samples} 試行`;setBuddhaPlaying(
+diagramOptions.samples<buddhaSamplesRange.max)},220):0;buddhaPlay.textContent=value?"積算を停止":"積算を再生";requestDraw()}buddhaPlay.onclick=()=>{if(!buddhaTimer&&
+diagramOptions.samples===buddhaSamplesRange.max){diagramOptions.samples=buddhaSamplesRange.min;buddhaSamples.textContent=`${diagramOptions.samples} 試行`}setBuddhaPlaying(
+!buddhaTimer)};pathGeneration.oninput=()=>{diagramOptions.generation=pathGeneration.valueAsNumber;if(pathPlaying)diagramOptions.progress=0;pathGenerationValue.textContent=
+pathGeneration.value;requestDraw()};pathPlayback.onchange=()=>{diagramOptions.playback=Number(pathPlayback.value)};treeAngle.oninput=()=>{diagramOptions.angle=treeAngle.
+valueAsNumber;treeAngleValue.textContent=`${treeAngle.value}°`;requestDraw()};pathPlay.onclick=()=>{if(!pathPlaying&&diagramOptions.progress===1)diagramOptions.
+progress=0;setPathPlaying(!pathPlaying);requestDraw()};function setJuliaPicking(value){pickingJulia=value;getCanvas().classList.toggle("picking",value);juliaPick.
+setAttribute("aria-pressed",String(value));juliaHint.textContent=value?"画面上の点を押してください。Enterで画面の中心を選べます。":""}
+juliaPick.onclick=()=>{if(pickingJulia){setJuliaPicking(false);return}prepareJuliaPicking();setJuliaPicking(true);getCanvas().focus()};juliaPreset.onchange=()=>{
 diagramOptions={...juliaPresets2[Number(juliaPreset.value)].options};resetView();updateJuliaPreset()};juliaBack.onclick=async()=>{await returnToMandelbrot();juliaPick.
 focus()};function updateJuliaControls(canReturn){juliaSource.hidden=diagram!=="mandelbrot";juliaOptions.hidden=diagram!=="julia";juliaBack.hidden=!canReturn;if(diagram===
 "julia")updateJuliaPreset()}function updateJuliaPreset(){const index=juliaPresets2.findIndex(({options:{x:x2,y:y2,level}})=>x2===diagramOptions.x&&y2===diagramOptions.

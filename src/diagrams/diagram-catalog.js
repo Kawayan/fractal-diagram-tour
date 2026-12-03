@@ -115,6 +115,8 @@ export const diagrams = {
       shape: { initial: 0, choices: { 0: '点', 1: '直線', 2: '円周' }, legacy: 0 },
       compare: { initial: 0, choices: { 0: '単体', 1: '比較' }, legacy: 0 },
       showRecent: { initial: 0, choices: { 0: 'オフ', 1: 'オン' }, legacy: 0 },
+      stick: { initial: 100, min: 5, max: 100, integer: true, legacy: 100 },
+      color: { initial: 0, choices: { 0: '付着した順', 1: '中心からの距離', 2: '根からの道のり' }, legacy: 0 },
     },
   },
   flame: {

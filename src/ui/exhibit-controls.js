@@ -54,6 +54,9 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaStep = dlaOptions.querySelector('[data-action="dla-step"]');
   const dlaRecent = root.querySelector('#dla-recent');
   const dlaCompare = root.querySelector('#dla-compare');
+  const dlaStick = root.querySelector('#dla-stick');
+  const dlaStickValue = root.querySelector('#dla-stick-value');
+  const dlaColor = root.querySelector('#dla-color');
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
@@ -80,11 +83,13 @@ export function setupExhibitControls(root, juliaHint, {
   setSelectChoices(pathPlayback, diagrams.dragon.options.playback.choices);
   setInputRange(dlaSeed, dlaLimits.seed);
   setInputRange(dlaTimeline, dlaLimits.particles);
+  setInputRange(dlaStick, dlaLimits.stick);
   setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
   setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
   fordNumerator.value = fordFraction.numerator;
   fordDenominator.value = fordFraction.denominator;
   setSelectChoices(dlaShape, dlaLimits.shape.choices);
+  setSelectChoices(dlaColor, dlaLimits.color.choices);
   setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
   setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
@@ -199,6 +204,24 @@ export function setupExhibitControls(root, juliaHint, {
     diagramOptions.shape = Number(dlaShape.value);
     resetDla();
   };
+  function updateDlaStick() {
+    dlaStick.value = diagramOptions.stick;
+    dlaStickValue.textContent = `${diagramOptions.stick}%`;
+    dlaStick.setAttribute('aria-valuetext', `${diagramOptions.stick}パーセント`);
+  }
+  // Changing the probability regrows the same seed up to the current particle count.
+  dlaStick.oninput = () => {
+    diagramOptions.stick = dlaStick.valueAsNumber;
+    updateDlaStick();
+    clearDlaHighlight();
+    invalidateRaster();
+    requestDraw();
+  };
+  dlaColor.onchange = () => {
+    diagramOptions.color = Number(dlaColor.value);
+    invalidateRaster();
+    requestDraw();
+  };
   dlaPlay.onclick = () => {
     if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
     setDlaPlaying(!dlaTimer);
@@ -249,6 +272,8 @@ export function setupExhibitControls(root, juliaHint, {
       dlaShape.value = diagramOptions.shape;
       dlaCompare.checked = Boolean(diagramOptions.compare);
       dlaRecent.checked = Boolean(diagramOptions.showRecent);
+      dlaColor.value = diagramOptions.color;
+      updateDlaStick();
       dlaShape.hidden = dlaShape.labels[0].hidden = dlaCompare.checked;
       updateDlaCount();
     }

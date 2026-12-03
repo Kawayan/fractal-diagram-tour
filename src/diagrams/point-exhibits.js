@@ -123,32 +123,38 @@ export function createDensityOrbit(name, preset) {
 }
 
 let cachedDlaSeed;
-const cachedDlaShapes = new Map();
+const cachedDlaStates = new Map();
+const dlaStateLimit = 8;
 
 export function dlaSeedPoints(shape) {
-  if (shape === 0) return [[0, 0]];
-  if (shape === 1) return Array.from({ length: 17 }, (_, i) => [i - 8, 0]);
+  if (shape === 0) return [[0, 0, 0]];
+  if (shape === 1) return Array.from({ length: 17 }, (_, i) => [i - 8, 0, 0]);
   const points = [];
   for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
     const r = x * x + y * y;
-    if (r >= 43 && r <= 70) points.push([x, y]);
+    if (r >= 43 && r <= 70) points.push([x, y, 0]);
   }
   return points;
 }
 
-export async function growDla(seed, count, isCurrent, shape = 0) {
+// Each point is [x, y, depth], where depth counts attachments back to the seed.
+export async function growDla(seed, count, isCurrent, shape = 0, stick = 100) {
   if (cachedDlaSeed !== seed) {
     cachedDlaSeed = seed;
-    cachedDlaShapes.clear();
+    cachedDlaStates.clear();
   }
-  if (!cachedDlaShapes.has(shape)) {
+  const key = `${shape}:${stick}`;
+  if (!cachedDlaStates.has(key)) {
+    if (cachedDlaStates.size >= dlaStateLimit) cachedDlaStates.delete(cachedDlaStates.keys().next().value);
     const row = 16384;
     const points = dlaSeedPoints(shape);
-    cachedDlaShapes.set(shape, { row, points, initialCount: points.length,
-      occupied: new Set(points.map(([x, y]) => x + y * row)), random: exhibitRandom(seed), reach: shape ? 8.4 : 1 });
+    cachedDlaStates.set(key, { row, points, initialCount: points.length,
+      occupied: new Map(points.map(([x, y], index) => [x + y * row, index])),
+      random: exhibitRandom(seed), reach: shape ? 8.4 : 1 });
   }
-  const state = cachedDlaShapes.get(shape);
+  const state = cachedDlaStates.get(key);
   const { occupied, random, points, row } = state;
+  const probability = stick / 100;
   const total = count + state.initialCount - 1;
   let slice = performance.now();
   while (points.length < total) {
@@ -159,16 +165,20 @@ export async function growDla(seed, count, isCurrent, shape = 0) {
     let y = Math.round(launch * Math.sin(angle));
     for (let n = 0; n < 50000 && x * x + y * y < kill; n++) {
       const index = x + y * row;
-      if (!occupied.has(index) && (occupied.has(index - 1) || occupied.has(index + 1) ||
-          occupied.has(index - row) || occupied.has(index + row))) {
-        occupied.add(index);
-        points.push([x, y]);
+      const parent = occupied.get(index - 1) ?? occupied.get(index + 1) ??
+        occupied.get(index - row) ?? occupied.get(index + row);
+      // A walker that touches the cluster sticks with the chosen probability, otherwise it keeps walking.
+      // Skipping the draw at 100% keeps clusters from older shared links unchanged.
+      if (parent !== undefined && (probability >= 1 || random() < probability)) {
+        occupied.set(index, points.length);
+        points.push([x, y, points[parent][2] + 1]);
         state.reach = Math.max(state.reach, Math.hypot(x, y));
         break;
       }
       const direction = Math.floor(random() * 4);
-      if (direction < 2) x += direction ? 1 : -1;
-      else y += direction === 2 ? -1 : 1;
+      const nextX = direction < 2 ? x + (direction ? 1 : -1) : x;
+      const nextY = direction < 2 ? y : y + (direction === 2 ? -1 : 1);
+      if (!occupied.has(nextX + nextY * row)) [x, y] = [nextX, nextY];
     }
     if (performance.now() - slice > 8) {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -179,10 +189,22 @@ export async function growDla(seed, count, isCurrent, shape = 0) {
   return points.slice(0, total);
 }
 
+function dlaColorValue(mode, points) {
+  if (mode === 1) {
+    const reach = Math.max(1, ...points.map(([x, y]) => Math.hypot(x, y)));
+    return ([x, y]) => 0.08 + 0.8 * Math.hypot(x, y) / reach;
+  }
+  if (mode === 2) {
+    const depth = Math.max(1, ...points.map((point) => point[2]));
+    return (point) => 0.08 + 0.8 * point[2] / depth;
+  }
+  return (point, index) => 0.18 + 0.32 * index / points.length;
+}
+
 export async function renderDla(options, panels, width, height, colors, isCurrent) {
   const pixels = new Uint32Array(width * height).fill(colors.at(-1));
   for (const panel of panels) {
-    const points = await growDla(options.seed, options.particles, isCurrent, panel.shape);
+    const points = await growDla(options.seed, options.particles, isCurrent, panel.shape, options.stick ?? 100);
     if (!points || !isCurrent()) return;
     const { left, top, step } = panel.viewport;
     const size = 1 / 74;
@@ -190,11 +212,13 @@ export async function renderDla(options, panels, width, height, colors, isCurren
     const recentStart = options.highlightFrom === undefined
       ? points.length
       : points.length - (options.particles - options.highlightFrom);
-    for (const [index, [x, y]] of points.entries()) {
+    const colorValue = dlaColorValue(options.color ?? 0, points);
+    for (const [index, point] of points.entries()) {
+      const [x, y] = point;
       const px = panel.x + (x * size - left) / step;
       const py = panel.y + (top - y * size) / step;
       const recent = index >= recentStart;
-      const color = recent ? 0xff72edff : colors[Math.floor((colors.length - 2) * (0.18 + 0.32 * index / points.length))];
+      const color = recent ? 0xff72edff : colors[Math.floor((colors.length - 2) * colorValue(point, index))];
       const drawRadius = recent ? Math.max(1.6, radius * 1.2) : radius;
       if (px + drawRadius < panel.x || px - drawRadius > panel.x + panel.width - 1) continue;
       const lowY = Math.max(panel.y, Math.ceil(py - drawRadius));

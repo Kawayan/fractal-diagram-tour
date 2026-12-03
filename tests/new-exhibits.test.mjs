@@ -273,7 +273,7 @@ test('a DLA seed recreates exactly the same cluster prefix and shared state', as
     occupied.add(`${x},${y}`);
   }
   const camera = { x: 100n, y: -40n, level: 2n, phase: 0.2 };
-  for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2, compare: 1, showRecent: 1 }], ['pythagoras', { angle: 32 }],
+  for (const [diagram, options] of [['dla', { seed: 103, particles: 80, shape: 2, compare: 1, showRecent: 1, stick: 35, color: 2 }], ['pythagoras', { angle: 32 }],
     ['dragon', { generation: 8, progress: 0.25, playback: 1 }], ['flame', { preset: 1 }]]) {
     const hash = encodeSharedView(diagram, 1, camera, options);
     assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram, palette: 1, camera, options });
@@ -317,6 +317,47 @@ test('DLA comparison renders each seed at the same scale and marks only newly ad
     assert.notDeepEqual(comparison, seedOnly);
     assert.deepEqual(await render({ width, height }), comparison);
   }
+});
+
+test('a lower DLA sticking probability grows a connected, more compact cluster with valid depths', async () => {
+  const reach = (points) => Math.max(...points.map(([x, y]) => Math.hypot(x, y)));
+  const full = await growDla(31, 600, () => true);
+  assert.deepEqual(await growDla(31, 600, () => true, 0, 100), full);
+  const sticky = await growDla(31, 600, () => true, 0, 10);
+  assert.equal(sticky.length, 600);
+  assert.notDeepEqual(sticky, full);
+  assert(reach(sticky) < reach(full));
+  assert.deepEqual(await growDla(31, 300, () => true, 0, 10), sticky.slice(0, 300));
+  const depths = new Map();
+  for (const [index, [x, y, depth]] of sticky.entries()) {
+    const key = `${x},${y}`;
+    assert(!depths.has(key));
+    if (index === 0) assert.equal(depth, 0);
+    else {
+      const neighbors = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].map((point) => depths.get(point.join(',')));
+      assert(neighbors.some((value) => value === depth - 1));
+    }
+    depths.set(key, depth);
+  }
+});
+
+test('DLA color modes paint the same particles with different palette positions', async () => {
+  const job = {
+    name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 80, height: 80,
+    scale: 0.06, palette: palettes[7].escape,
+  };
+  const background = new Uint32Array(await renderMandelbrot({ ...job,
+    options: { seed: 9, particles: 1, shape: 0, compare: 0, showRecent: 0 } }, () => true))[0];
+  const frames = [];
+  for (const color of [0, 1, 2]) {
+    frames.push(new Uint32Array(await renderMandelbrot({ ...job,
+      options: { seed: 9, particles: 400, shape: 0, compare: 0, showRecent: 0, stick: 100, color } }, () => true)));
+  }
+  const filled = (frame) => frame.map((value) => Number(value !== background));
+  assert.deepEqual(filled(frames[1]), filled(frames[0]));
+  assert.deepEqual(filled(frames[2]), filled(frames[0]));
+  assert.notDeepEqual(frames[1], frames[0]);
+  assert.notDeepEqual(frames[2], frames[1]);
 });
 
 test('automaton rules 90 and 150 produce different first rows', () => {
