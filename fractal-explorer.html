@@ -6253,12 +6253,12 @@ focus()};function updateJuliaControls(canReturn){juliaSource.hidden=diagram!=="m
 y&&level===diagramOptions.level);juliaPreset.querySelector('[value="custom"]').hidden=index!==-1;juliaPreset.value=index===-1?"custom":String(index)}function stopAnimations(){
 setBuddhaPlaying(false);setDlaPlaying(false);clearDlaHighlight();setPathPlaying(false)}return{select(name,options,canReturn){setJuliaPicking(false);stopAnimations();
 diagram=name;diagramOptions=options??initialExhibitOptions(name);updateJuliaControls(canReturn);updateGeometryControls();updateComplexControls();updatePointControls();
-updateSpongeControls()},setEnabled(enabled){for(const input of inputs)input.disabled=!enabled;updateDlaStepButtons()},get options(){return diagramOptions},get renderOptions(){
-return diagram==="dla"&&dlaHighlightFrom!==void 0?{...diagramOptions,highlightFrom:dlaHighlightFrom}:diagramOptions},showDlaMeasure(measures){if(diagram==="dla")
-showDlaMeasure(measures)},get pickingJulia(){return pickingJulia},get pathPlaying(){return pathPlaying},stopAnimations,async pickJulia(point){await openJulia(point);
-juliaPreset.focus()},cancelJuliaPicking(){setJuliaPicking(false);juliaPick.focus()},advancePath(now){if(pathPlaying){const generation=diagramOptions.generation;
-const continued=advanceCurvePlayback(diagramOptions,diagrams[diagram].options.generation,now-(pathTime??now));pathTime=now;if(diagramOptions.generation!==generation){
-pathGeneration.value=diagramOptions.generation;pathGenerationValue.textContent=diagramOptions.generation}if(!continued)setPathPlaying(false)}},resetSolidOrientation(){
+updateSpongeControls()},setEnabled(enabled){for(const input of inputs)input.disabled=!enabled;if(diagram==="dla")updateDlaStepButtons()},get options(){return diagramOptions},
+get renderOptions(){return diagram==="dla"&&dlaHighlightFrom!==void 0?{...diagramOptions,highlightFrom:dlaHighlightFrom}:diagramOptions},showDlaMeasure(measures){
+if(diagram==="dla")showDlaMeasure(measures)},get pickingJulia(){return pickingJulia},get pathPlaying(){return pathPlaying},stopAnimations,async pickJulia(point){
+await openJulia(point);juliaPreset.focus()},cancelJuliaPicking(){setJuliaPicking(false);juliaPick.focus()},advancePath(now){if(pathPlaying){const generation=diagramOptions.
+generation;const continued=advanceCurvePlayback(diagramOptions,diagrams[diagram].options.generation,now-(pathTime??now));pathTime=now;if(diagramOptions.generation!==
+generation){pathGeneration.value=diagramOptions.generation;pathGenerationValue.textContent=diagramOptions.generation}if(!continued)setPathPlaying(false)}},resetSolidOrientation(){
 aimSponge(false)},aimSolidAtHighlight(index){if(diagram==="menger"){if(index===1&&diagramOptions.depth===0)diagramOptions.depth=1;aimSponge(index===1)}else{aimSponge(
 false);if(index===1)Object.assign(diagramOptions,{yaw:-.73,pitch:.12})}},rotateSolid(screenX,screenY){const{yaw,pitch}=diagrams[diagram].options;const turn=yaw.
 max-yaw.min;const nextYaw=diagramOptions.yaw+screenX*3.8;diagramOptions.yaw=((nextYaw-yaw.min)%turn+turn)%turn+yaw.min;diagramOptions.pitch=Math.min(pitch.max,Math.

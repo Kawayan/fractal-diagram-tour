@@ -544,7 +544,7 @@ export function setupExhibitControls(root, juliaHint, {
     },
     setEnabled(enabled) {
       for (const input of inputs) input.disabled = !enabled;
-      updateDlaStepButtons();
+      if (diagram === 'dla') updateDlaStepButtons();
     },
     get options() { return diagramOptions; },
     get renderOptions() {
