@@ -5,6 +5,7 @@ import { dlaComparing, dlaPanels } from '../../view/dla-layout.js';
 import { renderButterfly } from '../../diagrams/hofstadter.js';
 import { renderLyapunov } from '../../diagrams/lyapunov.js';
 import { renderRauzy } from '../../diagrams/rauzy.js';
+import { renderHyperbolic } from '../../diagrams/hyperbolic.js';
 
 export const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
@@ -310,6 +311,61 @@ function createNewtonSampler(view, scale, width, height, iterations, degree) {
   };
 }
 
+// Nova: Newton's method for z³ = 1 with c added after each step, started at the critical point z = 1.
+// Colors count the steps until the orbit settles; orbits that never settle stay dark.
+function createNovaSampler(view, scale, width, height, iterations) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  const limit = Math.min(iterations, 400);
+  const tolerance = 1e-12;
+  return (column, row, dx = 0, dy = 0) => {
+    const cx = left + (column + dx / 4) * step;
+    const cy = top - (row + dy / 4) * step;
+    let x = 1;
+    let y = 0;
+    for (let i = 0; i < limit; i++) {
+      const xx = x * x, yy = y * y;
+      const r2 = xx + yy;
+      if (r2 === 0 || r2 > 1e12) return null;
+      // (z³ − 1) / (3z²) = z / 3 − 1 / (3z²)
+      const inverseX = (xx - yy) / (r2 * r2), inverseY = -2 * x * y / (r2 * r2);
+      const nextX = x - (x / 3 - inverseX / 3) + cx;
+      const nextY = y - (y / 3 - inverseY / 3) + cy;
+      const moved = (nextX - x) ** 2 + (nextY - y) ** 2;
+      x = nextX;
+      y = nextY;
+      // Quadratic convergence squares the step, so the fractional part follows log log of the last move.
+      if (moved < tolerance) return i + 1 - Math.log2(Math.max(1, Math.log(moved) / Math.log(tolerance)));
+    }
+    return null;
+  };
+}
+
+// Magnet I: the renormalization map of the Ising model on a hierarchical lattice. Orbits
+// that escape are colored like the Mandelbrot set; those that settle at z = 1 stay dark.
+function createMagnetSampler(view, scale, width, height, iterations) {
+  const { left, top, step } = shallowViewport(view, scale, width, height);
+  return (column, row, dx = 0, dy = 0) => {
+    const cx = left + (column + dx / 4) * step;
+    const cy = top - (row + dy / 4) * step;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < iterations; i++) {
+      const magnitude = x * x + y * y;
+      if (magnitude > 1e4) return smoothEscape(i, magnitude);
+      if ((x - 1) ** 2 + y * y < 1e-10) return null;
+      const numeratorX = x * x - y * y + cx - 1, numeratorY = 2 * x * y + cy;
+      const denominatorX = 2 * x + cx - 2, denominatorY = 2 * y + cy;
+      const norm = denominatorX * denominatorX + denominatorY * denominatorY;
+      if (norm === 0) return null;
+      const qx = (numeratorX * denominatorX + numeratorY * denominatorY) / norm;
+      const qy = (numeratorY * denominatorX - numeratorX * denominatorY) / norm;
+      x = qx * qx - qy * qy;
+      y = 2 * qx * qy;
+    }
+    return null;
+  };
+}
+
 async function renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent) {
   const { left, top, step } = shallowViewport(view, scale, width, height);
   const frame = kernel.mandelbrot_frame(
@@ -357,6 +413,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
+  if (name === 'hyperbolic') return renderHyperbolic(shallowViewport(view, scale, width, height), width, height, preview, options.tiling, colors, isCurrent);
   if (name === 'lyapunov') return renderLyapunov(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   if (name === 'buddha') return renderBuddhabrot(options, shallowViewport(view, scale, width, height), width, height, colors, isCurrent);
   if (name === 'automaton') return renderAutomaton(options.rule, shallowViewport(view, scale, width, height), width, height, colors);
@@ -375,6 +432,8 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   else if (julia) sample = createJuliaSampler(view, scale, width, height, iterations, julia);
   else if (name === 'ship') sample = createShipSampler(view, scale, width, height, iterations);
   else if (name === 'newton') sample = createNewtonSampler(view, scale, width, height, iterations, newtonDegree);
+  else if (name === 'nova') sample = createNovaSampler(view, scale, width, height, iterations);
+  else if (name === 'magnet') sample = createMagnetSampler(view, scale, width, height, iterations);
   else if (['multibrot', 'tricorn', 'phoenix'].includes(name)) sample = createComplexVariant(name, view, scale, width, height, iterations, options);
   else sample = createShallowSampler(view, scale, width, height, iterations);
   const bands = colors.length - 1;

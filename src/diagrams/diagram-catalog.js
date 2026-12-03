@@ -1,5 +1,7 @@
 import { toViewFixed, viewUnit } from '../view/classic-view.js';
-import { kleinianPresets } from './kleinian.js';
+import { kleinianPresets, kleinianScale, kleinianSliceChoice } from './kleinian.js';
+import { maskitCenter } from './maskit.js';
+import { hyperbolicTilings } from './hyperbolic.js';
 
 export const classicMinLevel = -4n;
 // Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
@@ -95,7 +97,26 @@ export const diagrams = {
     detail: '2つのメビウス変換から作る群で、変換を繰り返しても点が集まる先の集合です。生成元を並べた語をたどり、その曲線を描きます。',
     span: 4.9, narrowAspect: 0.5, yScale: 1, focus: [toViewFixed(-0.3), toViewFixed(1.5)],
     highlights: [['集合の全体', 0, 0, 0], ['らせんの重なり', -0.3, 1.5, 2.5]],
-    options: { preset: { initial: 0, choices: Object.fromEntries(kleinianPresets.map(({ label }, index) => [index, label])) } },
+    options: {
+      preset: { initial: 0, choices: Object.fromEntries([...kleinianPresets.map(({ label }) => label), 'スライスで選んだ点']
+        .map((label, index) => [index, label])) },
+      // μ of a group picked on the Maskit slice, in millionths. Older links have none.
+      mx: { initial: 0, min: -2 * kleinianScale, max: 2 * kleinianScale, integer: true, legacy: 0 },
+      my: { initial: 1.95 * kleinianScale, min: 1.2 * kleinianScale, max: 4 * kleinianScale, integer: true, legacy: 1.95 * kleinianScale },
+    },
+  },
+  maskit: {
+    group: 'geometry', maxLevel: 10n, label: 'マスキット・スライス', english: 'Maskit Slice',
+    detail: '複素数 μ ごとに a(z) = μ + 1/z と b(z) = z + 2 で群を作り、その極限集合がつながった曲線になる μ を塗ります。境界は分数 p/q ごとのカスプを順につないだ曲線で、点を選ぶとその μ の極限集合を開けます。',
+    span: 3, narrowAspect: 1.3, yScale: 1, focus: [toViewFixed(-0.70459), toViewFixed(1.6176 - maskitCenter)],
+    highlights: [['スライスの全体', 0, 0, 0], ['黄金比のカスプ', -0.70459, 1.6176 - maskitCenter, 4]],
+  },
+  hyperbolic: {
+    group: 'geometry', raster: true, maxLevel: 36n, label: '双曲タイリング', english: 'Hyperbolic Tiling',
+    detail: 'ポアンカレ円板では、縁に近いほど長さが縮んで見えます。同じ大きさの正多角形が円の縁へ向かって無限に並び、拡大しても小さなタイルが続きます。',
+    span: 2.2, yScale: 1, focus: [toViewFixed(0.6), toViewFixed(0.8)],
+    highlights: [['円板の全体', 0, 0, 0], ['縁に近づくタイル', 0.57, 0.76, 4]],
+    options: { tiling: { initial: 0, choices: Object.fromEntries(hyperbolicTilings.map(({ label }, index) => [index, label])) } },
   },
   dragon: {
     group: 'geometry', maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
@@ -220,6 +241,18 @@ export const diagrams = {
     group: 'complex', raster: true, maxLevel: 35n, label: 'フェニックス', english: 'Phoenix Fractal', detail: '二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。', span: 3.45, yScale: 1, focus: [0n, 0n],
     highlights: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
   },
+  nova: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'Novaフラクタル', english: 'Nova Fractal',
+    detail: 'z³ = 1 を解くニュートン法の1歩ごとに複素数 c を加えます。収束するまでの回数で色を付け、収束しない点を暗く描きます。',
+    span: 3, yScale: 1, focus: [toViewFixed(-0.657), 0n],
+    highlights: [['馬蹄形の縁', -0.32, 0, 2], ['アンテナ上の小さな集合', -0.657, 0, 6.5]],
+  },
+  magnet: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'Magnetフラクタル', english: 'Magnet Fractal',
+    detail: '磁性体のモデルから生まれた有理関数の反復です。発散する点を色分けし、z = 1 に収束する点を暗く描きます。',
+    span: 5.6, yScale: 1, centerX: toViewFixed(1.35), focus: [toViewFixed(1.72), 0n],
+    highlights: [['泡の連なり', 1.35, 0, 0], ['大きな円の縁', 1.72, 0, 3]],
+  },
   buddha: {
     group: 'complex', raster: true, maxLevel: 4n, label: 'ブッダブロ', english: 'Buddhabrot', detail: '発散する軌道が通った位置を数え、光の密度で表示します。', span: 3.8, yScale: 1, focus: [0n, 0n],
     highlights: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
@@ -283,6 +316,13 @@ export const diagrams = {
     span: 3, yScale: 1, focus: [0n, 0n],
     highlights: [['断面の全体', 0, 0, 0], ['くびれた部分', 0, 0, 1.2]],
     options: { ...solidOptions, slice: { initial: 0, min: -60, max: 60, integer: true } }, ...iterationDepth(6),
+  },
+  kifs: {
+    group: 'solid', solid: true, maxLevel: 4n, label: '万華鏡IFS', english: 'Kaleidoscopic IFS',
+    detail: '空間を立方体の鏡で折り返して1つの区画に集め、少し回してから角を中心に3倍に広げます。メンガーのスポンジと同じ手順に回転を加えたもので、繰り返すたびに向きの違う面が結晶のように増えます。',
+    span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [['結晶の全体', 0, 0, 0], ['面の重なり', 0, 0, 1.2]],
+    options: solidOptions, depthLabel: '反復数の設定', depthValue: (depth) => 1 + depth,
   },
 };
 

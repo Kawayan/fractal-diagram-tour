@@ -10,9 +10,30 @@ vec4 squareQuaternion(vec4 q) {
 }
 
 // Distance estimates for each solid: 0 Menger sponge, 1 Sierpiński tetrahedron,
-// 2 Mandelbulb, 3 Mandelbox, 4 quaternion Julia slice.
+// 2 Mandelbulb, 3 Mandelbox, 4 quaternion Julia slice, 5 kaleidoscopic IFS.
 float scene(vec3 point) {
-#if SOLID == 4
+#if SOLID == 5
+  // Kaleidoscopic IFS: fold every point into one chamber of the cube's mirror group, turn
+  // it slightly, then scale it by 3 away from the corner, as the Menger sponge does. The
+  // turn breaks the symmetry between the copies, so each level adds facets at new angles.
+  const float scale = 3.0;
+  const mat3 turn = mat3(0.9950, 0.0000, -0.0998, 0.0169, 0.9856, 0.1683, 0.0984, -0.1692, 0.9807);
+  vec3 z = point * 1.3;
+  float size = 1.3;
+  for (int i = 0; i < 8; i++) {
+    if (i >= 1 + depth) break;
+    z = abs(z);
+    if (z.x < z.y) z.xy = z.yx;
+    if (z.x < z.z) z.xz = z.zx;
+    if (z.y < z.z) z.yz = z.zy;
+    z = turn * z;
+    z = scale * z - (scale - 1.0);
+    if (z.z < -1.0) z.z += 2.0;
+    size *= scale;
+  }
+  vec3 b = abs(z) - 1.0;
+  return (length(max(b, 0.0)) + min(max(b.x, max(b.y, b.z)), 0.0)) / size;
+#elif SOLID == 4
   // q -> q^2 + c on the 3D slice w = slice; the derivative grows by 2|q| per step.
   const vec4 c = vec4(-0.291, -0.399, 0.339, 0.437);
   vec4 z = vec4(point, slice);
@@ -87,6 +108,9 @@ float scene(vec3 point) {
 #endif
 }
 
+// The escape-time solids are costly per step, so they take fewer, coarser steps.
+const bool escapeSolid = SOLID >= 2 && SOLID <= 4;
+
 void main() {
   vec2 xy = (2.0 * gl_FragCoord.xy - resolution) / resolution.y;
   vec3 ray = normalize(forward + lens * (xy.x * right + xy.y * up));
@@ -97,11 +121,11 @@ void main() {
   vec3 farBox = max(t1, t2);
   float distance = max(0.0, max(nearBox.x, max(nearBox.y, nearBox.z)));
   float end = min(farBox.x, min(farBox.y, farBox.z));
-  for (int i = 0; i < (SOLID >= 2 ? 128 : 144); i++) {
+  for (int i = 0; i < (escapeSolid ? 128 : 144); i++) {
     if (distance > end) break;
     vec3 point = eye + ray * distance;
     float stepSize = scene(point);
-    if (stepSize < (SOLID >= 2 ? 0.0012 : 0.00075)) {
+    if (stepSize < (escapeSolid ? 0.0012 : 0.00075)) {
       vec2 d = vec2(0.0017, 0.0);
       vec3 gradient = vec3(scene(point + d.xyy) - scene(point - d.xyy),
         scene(point + d.yxy) - scene(point - d.yxy), scene(point + d.yyx) - scene(point - d.yyx));
@@ -119,7 +143,7 @@ void main() {
   pixel = vec4(background * (1.0 - 0.24 * min(dot(xy, xy), 1.0)), 1.0);
 }`;
 
-const solidIds = { menger: 0, tetra: 1, bulb: 2, box: 3, quatjulia: 4 };
+const solidIds = { menger: 0, tetra: 1, bulb: 2, box: 3, quatjulia: 4, kifs: 5 };
 
 export function createSolidRenderer(name) {
   const solid = solidIds[name];
@@ -150,7 +174,7 @@ export function createSolidRenderer(name) {
     draw(width, height, zoom, { yaw, pitch, depth, inside, slice = 0 }, palette, preview) {
       if (gl.isContextLost()) throw new Error('WebGL context lost');
       // The escape-time solids iterate per step, so they render fewer pixels.
-      const budget = solid >= 2 ? (preview ? 24000 : 95000) : (preview ? 85000 : 360000);
+      const budget = solid >= 2 && solid <= 4 ? (preview ? 24000 : 95000) : (preview ? 85000 : 360000);
       const ratio = Math.min(1, Math.sqrt(budget / (width * height)));
       const w = Math.max(1, Math.round(width * ratio));
       const h = Math.max(1, Math.round(height * ratio));

@@ -3,6 +3,7 @@ import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { dlaComparing } from '../view/dla-layout.js';
 import { advanceCurvePlayback } from './curve-playback.js';
+import { kleinianSliceChoice } from '../diagrams/kleinian.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
@@ -11,7 +12,7 @@ const ccaColorChoices = { 0: 'クラスターごと', 1: '中心からの距離'
 
 export function setupExhibitControls(root, juliaHint, {
   getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,
-  prepareJuliaPicking, openJulia, returnToMandelbrot,
+  prepareJuliaPicking, openJulia, returnToMandelbrot, openLimitSet,
 }) {
   let diagram;
   let diagramOptions;
@@ -30,6 +31,9 @@ export function setupExhibitControls(root, juliaHint, {
   const juliaOptions = root.querySelector('#julia-options');
   const juliaPreset = root.querySelector('#julia-preset');
   const juliaBack = juliaOptions.querySelector('button');
+  // The Maskit slice reuses the Julia picking mode to open the limit set of a chosen μ.
+  const maskitSource = root.querySelector('#maskit-source');
+  const maskitPick = maskitSource.querySelector('button');
   const pathOptions = root.querySelector('#path-options');
   const pathGeneration = root.querySelector('#path-generation');
   const pathGenerationValue = root.querySelector('#path-generation-value');
@@ -75,6 +79,7 @@ export function setupExhibitControls(root, juliaHint, {
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
   const kleinianPreset = root.querySelector('#kleinian-preset');
+  const hyperbolicTiling = root.querySelector('#hyperbolic-tiling');
   const solidSlice = root.querySelector('#solid-slice');
   const solidSliceValue = root.querySelector('#solid-slice-value');
   const automatonRule = root.querySelector('#automaton-rule');
@@ -112,6 +117,7 @@ export function setupExhibitControls(root, juliaHint, {
   setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
   setSelectChoices(kleinianPreset, diagrams.kleinian.options.preset.choices);
+  setSelectChoices(hyperbolicTiling, diagrams.hyperbolic.options.tiling.choices);
   setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
   setSelectChoices(penroseMode, diagrams.penrose.options.mode.choices);
   juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
@@ -363,6 +369,11 @@ export function setupExhibitControls(root, juliaHint, {
     diagramOptions.preset = Number(plantPreset.value);
     requestDraw();
   };
+  hyperbolicTiling.onchange = () => {
+    diagramOptions.tiling = Number(hyperbolicTiling.value);
+    invalidateRaster();
+    requestDraw();
+  };
   automatonRule.onchange = () => {
     diagramOptions.rule = Number(automatonRule.value);
     invalidateRaster();
@@ -384,7 +395,13 @@ export function setupExhibitControls(root, juliaHint, {
     plantPreset.parentElement.hidden = diagram !== 'plant';
     if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
     kleinianPreset.parentElement.hidden = diagram !== 'kleinian';
-    if (diagram === 'kleinian') kleinianPreset.value = diagramOptions.preset;
+    if (diagram === 'kleinian') {
+      // The slice choice is listed only while a picked group is shown.
+      kleinianPreset.querySelector(`[value="${kleinianSliceChoice}"]`).hidden = diagramOptions.preset !== kleinianSliceChoice;
+      kleinianPreset.value = diagramOptions.preset;
+    }
+    hyperbolicTiling.parentElement.hidden = diagram !== 'hyperbolic';
+    if (diagram === 'hyperbolic') hyperbolicTiling.value = diagramOptions.tiling;
     automatonRule.parentElement.hidden = diagram !== 'automaton';
     if (diagram === 'automaton') automatonRule.value = diagramOptions.rule;
   }
@@ -493,14 +510,16 @@ export function setupExhibitControls(root, juliaHint, {
     requestDraw();
   };
 
-  function setJuliaPicking(value) {
+  const pickButton = () => diagram === 'maskit' ? maskitPick : juliaPick;
+
+  function setJuliaPicking(value, hint = '画面上の点を押してください。Enterで画面の中心を選べます。') {
     pickingJulia = value;
     getCanvas().classList.toggle('picking', value);
-    juliaPick.setAttribute('aria-pressed', String(value));
-    juliaHint.textContent = value ? '画面上の点を押してください。Enterで画面の中心を選べます。' : '';
+    pickButton().setAttribute('aria-pressed', String(value));
+    juliaHint.textContent = value ? hint : '';
   }
 
-  juliaPick.onclick = () => {
+  juliaPick.onclick = maskitPick.onclick = () => {
     if (pickingJulia) {
       setJuliaPicking(false);
       return;
@@ -521,6 +540,7 @@ export function setupExhibitControls(root, juliaHint, {
 
   function updateJuliaControls(canReturn) {
     juliaSource.hidden = diagram !== 'mandelbrot';
+    maskitSource.hidden = diagram !== 'maskit';
     juliaOptions.hidden = diagram !== 'julia';
     juliaBack.hidden = !canReturn;
     if (diagram === 'julia') updateJuliaPreset();
@@ -569,12 +589,17 @@ export function setupExhibitControls(root, juliaHint, {
     get pathPlaying() { return pathPlaying; },
     stopAnimations,
     async pickJulia(point) {
+      if (diagram === 'maskit') {
+        if (await openLimitSet(point)) kleinianPreset.focus();
+        else setJuliaPicking(true, '境界より上の、塗られた範囲の点を選んでください。');
+        return;
+      }
       await openJulia(point);
       juliaPreset.focus();
     },
     cancelJuliaPicking() {
       setJuliaPicking(false);
-      juliaPick.focus();
+      pickButton().focus();
     },
     advancePath(now) {
       if (pathPlaying) {
