@@ -71,12 +71,12 @@ if (options.settle || options.preview || profileRaster) {
   const workerHooks = [
     [moduleWorker ? '    const result = await renderMandelbrot(' : '      const result = await renderMandelbrot(',
       '    const benchmarkStart = performance.now();'],
-    ['self.postMessage({ id: job.id, result }, [result]);',
-      'self.postMessage({ id: job.id, result, benchmarkMs: performance.now() - benchmarkStart }, [result]);', true],
+    ['self.postMessage({ id: job.id, result, measures }, [result]);',
+      'self.postMessage({ id: job.id, result, measures, benchmarkMs: performance.now() - benchmarkStart }, [result]);', true],
   ];
   const rendererHooks = [
-    ['worker.onmessage = ({ data }) => finish(data.id, data.result);',
-      'worker.onmessage = ({ data }) => { globalThis.benchReady?.(active, data); finish(data.id, data.result); };', true],
+    ['worker.onmessage = ({ data }) => finish(data.id, data.result, data.measures);',
+      'worker.onmessage = ({ data }) => { globalThis.benchReady?.(active, data); finish(data.id, data.result, data.measures); };', true],
     ['      job.id = ++nextId;',
       '      globalThis.benchSubmit?.(job);\n      job.id = ++nextId;', true],
     ['    active = job;\n    pending = undefined;',

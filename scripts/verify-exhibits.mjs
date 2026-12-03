@@ -313,7 +313,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         observer.observe(count, { childList: true });
         document.querySelector('[data-action=dla-play]').click();
       })`);
-      assert.deepEqual(speedChange, { counts: [2, 50], label: '毎秒480粒子' });
+      // The first frame grows one particle at the slow speed; the next uses the raised maximum.
+      assert.equal(speedChange.counts[0], 2);
+      assert(speedChange.counts[1] > 40, `DLA should speed up after raising the speed: ${speedChange.counts}`);
+      assert.equal(speedChange.label, '毎秒3000粒子');
       await waitFor('window.exhibitFrames.dla?.particles > 30');
       assert(await evaluate(`(() => {
         const { width, height } = document.querySelector('#classic-view');
