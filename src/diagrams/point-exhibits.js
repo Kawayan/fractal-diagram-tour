@@ -1,3 +1,5 @@
+import { measureDlaDimension } from './dla-dimension.js';
+
 export function exhibitRandom(seed) {
   let state = seed >>> 0;
   return () => {
@@ -187,6 +189,18 @@ export async function growDla(seed, count, isCurrent, shape = 0, stick = 100) {
     }
   }
   return points.slice(0, total);
+}
+
+// Measures each displayed cluster after rendering; the grown clusters are already cached.
+export async function measureDla(options, isCurrent) {
+  const shapes = options.compare ? [0, 1, 2] : [options.shape];
+  const measures = [];
+  for (const shape of shapes) {
+    const points = await growDla(options.seed, options.particles, isCurrent, shape, options.stick ?? 100);
+    if (!points) return;
+    measures.push({ shape, ...measureDlaDimension(points) });
+  }
+  return measures;
 }
 
 function dlaColorValue(mode, points) {

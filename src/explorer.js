@@ -947,7 +947,7 @@ async function start() {
           rasterFrameReady = true;
           rasterRecordingSource = source;
           recording.capture(source);
-        });
+        }, (measures) => exhibitControls.showDlaMeasure(measures));
         classicCanvas.addEventListener('contextlost', (event) => {
           if (classicCanvas !== event.currentTarget) return;
           if (isPattern()) discardClassicRenderer();

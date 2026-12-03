@@ -11,7 +11,8 @@ import { toViewFixed } from '../src/view/classic-view.js';
 import { dlaPanels } from '../src/view/dla-layout.js';
 import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
 import { palettes } from '../src/rendering/palettes.js';
-import { automatonRows, growDla } from '../src/diagrams/point-exhibits.js';
+import { automatonRows, growDla, measureDla } from '../src/diagrams/point-exhibits.js';
+import { dlaMeasureMinParticles, measureDlaDimension } from '../src/diagrams/dla-dimension.js';
 import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
 
 test('space-filling curve generations visit every grid point and Moore closes with one unit step', () => {
@@ -358,6 +359,24 @@ test('DLA color modes paint the same particles with different palette positions'
   assert.deepEqual(filled(frames[2]), filled(frames[0]));
   assert.notDeepEqual(frames[1], frames[0]);
   assert.notDeepEqual(frames[2], frames[1]);
+});
+
+test('the sandbox dimension recovers a line, a filled square, and the DLA range', async () => {
+  const line = [[0, 0, 0], ...Array.from({ length: 400 }, (_, i) => [i - 200, 0, 1])];
+  const square = [[0, 0, 0]];
+  for (let y = -40; y <= 40; y++) for (let x = -40; x <= 40; x++) if (x || y) square.push([x, y, 1]);
+  assert(Math.abs(measureDlaDimension(line).dimension - 1) < 0.05);
+  assert(Math.abs(measureDlaDimension(square).dimension - 2) < 0.05);
+  assert.equal(measureDlaDimension(line.slice(0, dlaMeasureMinParticles)), undefined);
+  const full = measureDlaDimension(await growDla(103, 3000, () => true));
+  const sticky = measureDlaDimension(await growDla(103, 3000, () => true, 0, 5));
+  assert(full.dimension > 1.6 && full.dimension < 1.8, String(full.dimension));
+  assert(sticky.dimension > full.dimension);
+  assert(full.samples.length >= 5);
+  const comparison = await measureDla({ seed: 103, particles: 600, shape: 0, compare: 1, stick: 100 }, () => true);
+  assert.deepEqual(comparison.map(({ shape }) => shape), [0, 1, 2]);
+  assert(comparison.every(({ dimension }) => dimension > 1.3 && dimension < 2));
+  assert.equal((await measureDla({ seed: 103, particles: 20, shape: 0, compare: 0 }, () => true))[0].dimension, undefined);
 });
 
 test('automaton rules 90 and 150 produce different first rows', () => {

@@ -1,3 +1,4 @@
+import { measureDla } from '../../diagrams/point-exhibits.js';
 import { deepMandelbrotLevel, renderMandelbrot } from './mandelbrot.js';
 import { mandelbrotWasmUrl } from './raster-worker-assets.js';
 
@@ -23,7 +24,9 @@ self.onmessage = async ({ data: job }) => {
     const result = await renderMandelbrot(job, () => current === job, kernel, () => {
       kernel = undefined;
     });
-    if (result && current === job) self.postMessage({ id: job.id, result }, [result]);
+    const isCurrent = () => current === job;
+    const measures = result && job.name === 'dla' ? await measureDla(job.options, isCurrent) : undefined;
+    if (result && current === job) self.postMessage({ id: job.id, result, measures }, [result]);
   } catch {
     if (current === job) self.postMessage({ id: job.id });
   }

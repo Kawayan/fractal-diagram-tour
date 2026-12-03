@@ -1,9 +1,18 @@
 import { diagrams, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { advanceCurvePlayback } from './curve-playback.js';
+import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
+const dlaSeriesColors = ['#a7f0e8', '#f5c26b', '#f58f9d'];
+const svgNamespace = 'http://www.w3.org/2000/svg';
+
+function svgElement(name, attributes) {
+  const element = document.createElementNS(svgNamespace, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  return element;
+}
 
 export function setupExhibitControls(root, juliaHint, {
   getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,
@@ -57,6 +66,9 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaStick = root.querySelector('#dla-stick');
   const dlaStickValue = root.querySelector('#dla-stick-value');
   const dlaColor = root.querySelector('#dla-color');
+  const dlaDimension = root.querySelector('#dla-dimension');
+  const dlaDimensionPlot = root.querySelector('#dla-dimension-plot');
+  const dlaDimensionSummary = root.querySelector('#dla-dimension-summary');
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
@@ -137,6 +149,56 @@ export function setupExhibitControls(root, juliaHint, {
     aimSponge(!diagramOptions.inside);
     resetView();
   };
+
+  function showDlaMeasure(measures) {
+    const shapeLabels = dlaLimits.shape.choices;
+    const measured = measures.filter(({ dimension }) => dimension !== undefined);
+    const waitingText = `付着した粒子が${dlaMeasureMinParticles}個以上になると計測します`;
+    const single = measures.length === 1;
+    dlaDimension.replaceChildren(...measures.map(({ shape, dimension }) => {
+      const span = document.createElement('span');
+      span.style.setProperty('--series', dlaSeriesColors[shape]);
+      const value = dimension === undefined ? '計測待ち' : `D ≈ ${dimension.toFixed(2)}`;
+      span.textContent = single ? value : `${shapeLabels[shape]} ${value}`;
+      return span;
+    }));
+    dlaDimensionSummary.textContent = measured.length
+      ? `log r と log N の両対数グラフ。${measured.map(({ shape, dimension }) =>
+        `${single ? '' : shapeLabels[shape]}傾き ${dimension.toFixed(2)}`).join('、')}`
+      : waitingText;
+    const [width, height, left, right, top, bottom] = [260, 140, 34, 10, 10, 26];
+    const children = [];
+    if (measured.length) {
+      const all = measured.flatMap(({ samples }) => samples);
+      const [lowX, highX] = [Math.min(...all.map(([x]) => x)), Math.max(...all.map(([x]) => x))];
+      const [lowY, highY] = [Math.min(...all.map(([, y]) => y)), Math.max(...all.map(([, y]) => y))];
+      const px = (x) => left + (x - lowX) / (highX - lowX || 1) * (width - left - right);
+      const py = (y) => height - bottom - (y - lowY) / (highY - lowY || 1) * (height - top - bottom);
+      children.push(svgElement('path', { d: `M${left} ${top}V${height - bottom}H${width - right}`, fill: 'none', stroke: '#40465e' }));
+      const label = (text, x, y, anchor) => {
+        const element = svgElement('text', { x, y, 'text-anchor': anchor });
+        element.textContent = text;
+        children.push(element);
+      };
+      label(`r=${Math.round(Math.exp(lowX))}`, left, height - 12, 'start');
+      label(`r=${Math.round(Math.exp(highX))}`, width - right, height - 12, 'end');
+      label('log r →', (left + width - right) / 2, height - 3, 'middle');
+      label(`N=${Math.round(Math.exp(highY))}`, left - 3, top + 8, 'end');
+      label(`N=${Math.round(Math.exp(lowY))}`, left - 3, height - bottom, 'end');
+      for (const { shape, dimension, intercept, samples } of measured) {
+        const color = dlaSeriesColors[shape];
+        const [first, last] = [samples[0][0], samples.at(-1)[0]];
+        children.push(svgElement('line', { x1: px(first), y1: py(intercept + dimension * first),
+          x2: px(last), y2: py(intercept + dimension * last), stroke: color, 'stroke-opacity': 0.55, 'stroke-width': 1.5 }));
+        for (const [x, y] of samples) children.push(svgElement('circle', { cx: px(x), cy: py(y), r: 3, fill: color }));
+      }
+    } else {
+      const element = svgElement('text', { x: width / 2, y: height / 2, 'text-anchor': 'middle' });
+      element.textContent = waitingText;
+      children.push(element);
+    }
+    dlaDimensionPlot.replaceChildren(dlaDimensionPlot.firstElementChild, ...children);
+  }
 
   function setDlaPlaying(value) {
     clearTimeout(dlaTimer);
@@ -456,6 +518,9 @@ export function setupExhibitControls(root, juliaHint, {
       return diagram === 'dla' && dlaHighlightFrom !== undefined
         ? { ...diagramOptions, highlightFrom: dlaHighlightFrom }
         : diagramOptions;
+    },
+    showDlaMeasure(measures) {
+      if (diagram === 'dla') showDlaMeasure(measures);
     },
     get pickingJulia() { return pickingJulia; },
     get pathPlaying() { return pathPlaying; },
