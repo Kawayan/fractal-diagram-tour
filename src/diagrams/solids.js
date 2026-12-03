@@ -2,11 +2,47 @@ const solidFragment = `precision highp float;
 out vec4 pixel;
 uniform vec2 resolution;
 uniform vec3 eye, right, up, forward, background, face, highlight;
-uniform float lens;
+uniform float lens, slice;
 uniform int depth;
 
+vec4 squareQuaternion(vec4 q) {
+  return vec4(q.x * q.x - dot(q.yzw, q.yzw), 2.0 * q.x * q.yzw);
+}
+
+// Distance estimates for each solid: 0 Menger sponge, 1 Sierpiński tetrahedron,
+// 2 Mandelbulb, 3 Mandelbox, 4 quaternion Julia slice.
 float scene(vec3 point) {
-#if SOLID == 2
+#if SOLID == 4
+  // q -> q^2 + c on the 3D slice w = slice; the derivative grows by 2|q| per step.
+  const vec4 c = vec4(-0.291, -0.399, 0.339, 0.437);
+  vec4 z = vec4(point, slice);
+  float derivative = 1.0;
+  float radius2 = dot(z, z);
+  for (int i = 0; i < 14; i++) {
+    if (radius2 > 16.0 || i >= 6 + 2 * depth) break;
+    derivative *= 4.0 * radius2;
+    z = squareQuaternion(z) + c;
+    radius2 = dot(z, z);
+  }
+  return 0.25 * sqrt(radius2 / derivative) * log(radius2);
+#elif SOLID == 3
+  // Mandelbox of scale -1.5: box fold, sphere fold, then scale and translate. The set
+  // fits in [-2, 2]^3, so the scene is shrunk to fit the unit bound.
+  const float extent = 2.0;
+  const float boxScale = -1.5;
+  vec3 z = point * extent;
+  vec3 offset = z;
+  float derivative = 1.0;
+  for (int i = 0; i < 18; i++) {
+    if (i >= 8 + 2 * depth) break;
+    z = clamp(z, -1.0, 1.0) * 2.0 - z;
+    float radius2 = dot(z, z);
+    float fold = radius2 < 0.25 ? 4.0 : radius2 < 1.0 ? 1.0 / radius2 : 1.0;
+    z = boxScale * z * fold + offset;
+    derivative = derivative * abs(boxScale) * fold + 1.0;
+  }
+  return length(z) / abs(derivative) / extent;
+#elif SOLID == 2
   vec3 z = point;
   float radius = 0.0;
   float derivative = 1.0;
@@ -54,18 +90,18 @@ float scene(vec3 point) {
 void main() {
   vec2 xy = (2.0 * gl_FragCoord.xy - resolution) / resolution.y;
   vec3 ray = normalize(forward + lens * (xy.x * right + xy.y * up));
-  float bound = SOLID == 2 ? 1.45 : 1.0;
+  float bound = SOLID == 2 || SOLID == 4 ? 1.45 : 1.0;
   vec3 t1 = (-bound - eye) / ray;
   vec3 t2 = (bound - eye) / ray;
   vec3 nearBox = min(t1, t2);
   vec3 farBox = max(t1, t2);
   float distance = max(0.0, max(nearBox.x, max(nearBox.y, nearBox.z)));
   float end = min(farBox.x, min(farBox.y, farBox.z));
-  for (int i = 0; i < (SOLID == 2 ? 96 : 144); i++) {
+  for (int i = 0; i < (SOLID >= 2 ? 128 : 144); i++) {
     if (distance > end) break;
     vec3 point = eye + ray * distance;
     float stepSize = scene(point);
-    if (stepSize < (SOLID == 2 ? 0.0012 : 0.00075)) {
+    if (stepSize < (SOLID >= 2 ? 0.0012 : 0.00075)) {
       vec2 d = vec2(0.0017, 0.0);
       vec3 gradient = vec3(scene(point + d.xyy) - scene(point - d.xyy),
         scene(point + d.yxy) - scene(point - d.yxy), scene(point + d.yyx) - scene(point - d.yyx));
@@ -77,13 +113,16 @@ void main() {
       pixel = vec4(mix(color, background, 0.11 * smoothstep(2.0, 6.0, distance)), 1.0);
       return;
     }
-    distance += stepSize;
+    // The Mandelbox estimate can overshoot near folds, so it advances more cautiously.
+    distance += SOLID == 3 ? 0.8 * stepSize : stepSize;
   }
   pixel = vec4(background * (1.0 - 0.24 * min(dot(xy, xy), 1.0)), 1.0);
 }`;
 
+const solidIds = { menger: 0, tetra: 1, bulb: 2, box: 3, quatjulia: 4 };
+
 export function createSolidRenderer(name) {
-  const solid = name === 'bulb' ? 2 : name === 'tetra' ? 1 : 0;
+  const solid = solidIds[name];
   const surface = document.createElement('canvas');
   const gl = surface.getContext('webgl2', { alpha: false, antialias: false });
   if (!gl) throw new Error('WebGL 2 unavailable');
@@ -104,13 +143,14 @@ export function createSolidRenderer(name) {
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-  const names = ['resolution', 'eye', 'right', 'up', 'forward', 'background', 'face', 'highlight', 'lens', 'depth'];
+  const names = ['resolution', 'eye', 'right', 'up', 'forward', 'background', 'face', 'highlight', 'lens', 'depth', 'slice'];
   const uniforms = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
   const color = (hex) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
   return {
-    draw(width, height, zoom, { yaw, pitch, depth, inside }, palette, preview) {
+    draw(width, height, zoom, { yaw, pitch, depth, inside, slice = 0 }, palette, preview) {
       if (gl.isContextLost()) throw new Error('WebGL context lost');
-      const budget = solid === 2 ? (preview ? 24000 : 95000) : (preview ? 85000 : 360000);
+      // The escape-time solids iterate per step, so they render fewer pixels.
+      const budget = solid >= 2 ? (preview ? 24000 : 95000) : (preview ? 85000 : 360000);
       const ratio = Math.min(1, Math.sqrt(budget / (width * height)));
       const w = Math.max(1, Math.round(width * ratio));
       const h = Math.max(1, Math.round(height * ratio));
@@ -133,6 +173,7 @@ export function createSolidRenderer(name) {
       gl.uniform3fv(uniforms.highlight, color(high));
       gl.uniform1f(uniforms.lens, (inside ? 0.86 / Math.sqrt(zoom) : 0.43) * Math.max(1, 0.85 * h / w));
       gl.uniform1i(uniforms.depth, depth);
+      gl.uniform1f(uniforms.slice, slice / 100);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return surface;
     },

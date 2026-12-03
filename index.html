@@ -20,7 +20,7 @@
     .zoom-readout { flex-shrink: 0; text-align: right; }
     .zoom-readout span { display: block; color: #aeb4cb; font-size: .75rem; margin-bottom: 4px; }
     output { color: #a7f0e8; font: 600 clamp(.9rem, 2vw, 1.2rem) ui-monospace, Consolas, monospace; }
-    .stage { position: relative; min-height: 310px; height: clamp(310px, 62svh, 900px); overflow: hidden; border: 1px solid #383b53; border-radius: 20px; background: #151424; isolation: isolate; box-shadow: 0 18px 50px #0006; }
+    .stage { position: sticky; top: 12px; min-height: 310px; height: clamp(310px, 62svh, 900px); overflow: hidden; border: 1px solid #383b53; border-radius: 20px; background: #151424; isolation: isolate; box-shadow: 0 18px 50px #0006; }
     .stage:is(:fullscreen, .explorer-fullscreen .stage) { position: fixed; z-index: 10; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
     .explorer-fullscreen { overflow: hidden; }
     .explorer-fullscreen :is(header, .exploration-panel, .panel-toggle) { visibility: hidden; }
@@ -45,6 +45,12 @@
     .recording-controls p:empty { display: none; }
     button { border: 1px solid #3a3d57; border-radius: 10px; background: #151827; padding: 9px 13px; min-height: 42px; color: #e8eaf8; }
     button:hover { background: #23283c; border-color: #848bac; }
+    select, input[type="number"] { min-height: 42px; border: 1px solid #3a3d57; border-radius: 10px; background-color: #151827; color: #e8eaf8; font: inherit; font-size: .9rem; }
+    select { appearance: none; padding: 8px 34px 8px 11px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, #a5abc1 50%), linear-gradient(135deg, #a5abc1 50%, transparent 50%); background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat; }
+    input[type="number"] { padding: 8px 10px; }
+    select:hover, input[type="number"]:hover { border-color: #848bac; }
+    select:disabled, input[type="number"]:disabled { opacity: 0.5; cursor: default; }
+    option { background: #151827; color: #e8eaf8; }
     button[aria-pressed="true"], button.moving { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
     button:disabled { opacity: 0.5; cursor: default; }
     .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 310px); gap: 18px; align-items: start; }
@@ -52,30 +58,37 @@
     #exhibit-controls { display: contents; }
     .panel-toggle { display: none; }
     .diagram-picker summary { cursor: pointer; border: 1px solid #40465e; background: #171b2a; border-radius: 10px; padding: 11px 12px; }
-    .diagram-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; max-height: min(56svh, 480px); overflow-y: auto; }
+    .diagram-filter { display: grid; gap: 5px; margin: 8px 0 0; }
+    .diagram-list { overscroll-behavior: contain; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; max-height: min(56svh, 480px); overflow-y: auto; }
     .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
     .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
     .diagram-list button[aria-pressed="true"] span::before { content: '✓ '; }
+    .diagram-list canvas.drawing { background: linear-gradient(100deg, #0b0d15 35%, #1d2235 50%, #0b0d15 65%) 0 0 / 300% 100%; animation: thumbnail-drawing 1.4s linear infinite; }
+    @keyframes thumbnail-drawing { from { background-position: 100% 0; } to { background-position: 0 0; } }
+    @media (prefers-reduced-motion: reduce) { .diagram-list canvas.drawing { animation: none; background: #1d2235; } }
     .diagram-info h2 { margin: 0; font-size: 1rem; }
     .diagram-info small { color: #a7f0e8; font: .73rem ui-monospace, monospace; }
     .diagram-info p { margin: 4px 0 0; color: #b6bed4; font-size: .83rem; line-height: 1.5; }
     .highlight { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .highlight button { font-weight: 600; }
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
+    .group-label, .group > label { color: #a5abc1; font-size: .85rem; }
+    /* Section names and select captions sit on their own line above the controls they name. */
+    :is(.group, .highlight) > .group-label, .group > label[for] { flex: 1 1 100%; margin: 4px 0 -2px; }
+    .group > label[for] + select { flex: 1 1 100%; }
+    .group > label:has(> input) { display: inline-flex; align-items: center; gap: 7px; }
+    .group > label:has(> input[type="checkbox"]) { color: #e8eaf8; font-size: .9rem; }
+    input[type="range"] { accent-color: #a7f0e8; }
     #dla-seed { width: 12ch; }
     .dla-note { flex: 1 1 100%; margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
-    #dla-stopped { color: #f5c26b; }
     .dla-measure { display: grid; gap: 4px; flex: 1 1 100%; margin: 4px 0 0; }
-    .dla-measure figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
+    .dla-measure-value { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
     .dla-measure output { display: flex; flex-wrap: wrap; gap: 2px 10px; font-variant-numeric: tabular-nums; }
     .dla-measure output span { color: var(--series); }
-    .dla-measure svg { width: 100%; height: auto; border-radius: 8px; background: #0b0d15; }
-    .dla-measure svg text { fill: #a5abc1; font: 10px system-ui, sans-serif; }
     .dla-measure p { margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
     .range-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
-    .range-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
+    .range-value { color: #a7f0e8; font: 600 .95rem ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
     .range-control input { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: #a7f0e8; }
     [data-palette][aria-pressed="true"]::after { content: ' ✓'; }
     .sharing { display: grid; gap: 7px; }
@@ -83,6 +96,9 @@
     .sharing p { margin: 0; color: #b6bed4; font-size: .83rem; }
     @media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
       .workspace { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .stage { position: relative; top: auto; }
+      .diagram-list { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: none; overflow: visible; }
+      .diagram-list button { min-height: 0; padding: 5px; font-size: .74rem; }
       .panel-toggle { display: block; justify-self: end; }
       .workspace.panel-collapsed .stage:not(:fullscreen, .explorer-fullscreen .stage) { height: min(76svh, 900px); }
       .workspace.panel-collapsed .exploration-panel { display: none; }
@@ -100,7 +116,7 @@
   <main class="shell">
     <header>
       <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.7</span></div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.8</span></div>
         <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
       </div>
       <div class="zoom-readout">
@@ -132,7 +148,7 @@
         <div class="diagram-bar">
           <details class="diagram-picker" id="diagram-picker" open>
             <summary>図形を選ぶ</summary>
-            <label class="group-label">系統で絞り込む
+            <label class="group-label diagram-filter">系統で絞り込む
               <select id="diagram-filter">
                 <option value="all">すべて</option><option value="patterns">画面模様</option>
                 <option value="complex">複素平面</option><option value="geometry">線・円・平面図形</option>
@@ -172,9 +188,13 @@
               <button type="button" data-action="buddha-play" disabled>積算を再生</button>
             </div>
             <div id="path-options" class="group" hidden>
-              <label>描画世代 <input id="path-generation" type="range" step="1" disabled></label>
-              <output id="path-generation-value" aria-hidden="true"></output>
-              <label>再生方法 <select id="path-playback" disabled></select></label>
+              <div class="range-control">
+                <label class="group-label" for="path-generation">描画世代</label>
+                <output class="range-value" id="path-generation-value" aria-hidden="true"></output>
+                <input id="path-generation" type="range" step="1" disabled>
+              </div>
+              <label for="path-playback">再生方法</label>
+              <select id="path-playback" disabled></select>
               <button type="button" data-action="path-play" disabled>線を描き始める</button>
             </div>
             <form id="ford-options" class="group" hidden>
@@ -183,8 +203,11 @@
               <button type="submit" disabled>分数の接点へ移動</button>
             </form>
             <div id="tree-options" class="group" hidden>
-              <label>枝の角度 <input id="tree-angle" type="range" step="1" disabled></label>
-              <output id="tree-angle-value" aria-hidden="true"></output>
+              <div class="range-control">
+                <label class="group-label" for="tree-angle">枝の角度</label>
+                <output class="range-value" id="tree-angle-value" aria-hidden="true"></output>
+                <input id="tree-angle" type="range" step="1" disabled>
+              </div>
             </div>
             <div id="dla-options" class="group" hidden>
               <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
@@ -217,22 +240,24 @@
                 <input id="dla-eta" type="range" step="1" disabled>
               </div>
               <p class="dla-note" id="dla-model-hint" hidden>枝先の電位 φ の η 乗に比例する確率で伸びます。η = 0 で塊、η = 1 でDLAと同じ性質、大きくすると稲妻状になります。</p>
-              <p class="dla-note" id="dla-cca-hint" hidden>箱の中の3,000粒子がクラスターごとに動き、触れると合体します。箱の端は反対側とつながっています。粒子の密度が高めなので、次元は理論値の約1.44より大きめに出ます。</p>
+              <p class="dla-note" id="dla-cca-hint" hidden>箱の中の10,000粒子がクラスターごとに動き、触れると合体します。箱の端は反対側とつながっています。粒子の密度が高めなので、次元は理論値の約1.44より大きめに出ます。</p>
               <p class="dla-note" id="dla-cca-status" role="status" hidden></p>
-              <p class="dla-note" id="dla-stopped" role="status" hidden></p>
               <label for="dla-color">色分け</label>
               <select id="dla-color" disabled></select>
               <label><input id="dla-recent" type="checkbox" disabled> 新しい粒子を強調</label>
               <label><input id="dla-compare" type="checkbox" disabled> 種の形を比較</label>
-              <figure id="dla-measure" class="dla-measure">
-                <figcaption><span class="group-label">フラクタル次元</span><output id="dla-dimension" aria-live="polite"></output></figcaption>
-                <svg id="dla-dimension-plot" viewBox="0 0 260 140" role="img" aria-labelledby="dla-dimension-summary"><title id="dla-dimension-summary"></title></svg>
-                <p>正方形の窓の幅 r と、その中の粒子数 N を両対数で描きます。直線の傾きが次元 D で、平面のDLAでは約1.71です。</p>
-              </figure>
+              <div id="dla-measure" class="dla-measure">
+                <div class="dla-measure-value"><span class="group-label">フラクタル次元</span><output id="dla-dimension" aria-live="polite"></output></div>
+                <p id="dla-dimension-note"></p>
+              </div>
             </div>
             <div id="plant-options" class="group" hidden>
               <label for="plant-preset">植物</label>
               <select id="plant-preset" disabled></select>
+            </div>
+            <div id="kleinian-options" class="group" hidden>
+              <label for="kleinian-preset">群</label>
+              <select id="kleinian-preset" disabled></select>
             </div>
             <div id="automaton-options" class="group" hidden>
               <label for="automaton-rule">更新ルール</label>
@@ -243,8 +268,16 @@
               <select id="flame-preset" disabled></select>
             </div>
             <div id="sponge-options" class="group" hidden>
-              <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" step="1" disabled></label>
-              <output id="sponge-depth-value" aria-hidden="true"></output>
+              <div class="range-control">
+                <label class="group-label" for="sponge-depth" id="solid-depth-label">細分化の段階</label>
+                <output class="range-value" id="sponge-depth-value" aria-hidden="true"></output>
+                <input id="sponge-depth" type="range" step="1" disabled>
+              </div>
+              <div class="range-control" hidden>
+                <label class="group-label" for="solid-slice">断面の位置</label>
+                <output class="range-value" id="solid-slice-value" aria-hidden="true"></output>
+                <input id="solid-slice" type="range" step="1" disabled>
+              </div>
               <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
             </div>
             <div id="penrose-options" class="group" hidden>

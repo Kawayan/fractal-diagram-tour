@@ -4,9 +4,10 @@ import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
 import { dlaComparing, dlaPanels } from '../view/dla-layout.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
-import { createSolidRenderer } from '../diagrams/menger.js';
+import { createSolidRenderer } from '../diagrams/solids.js';
 import { drawPinwheel } from '../diagrams/pinwheel.js';
 import { drawCircleInversion } from '../diagrams/circle-inversion.js';
+import { drawKleinian } from '../diagrams/kleinian.js';
 import { diagrams, initialExhibitOptions, worldSpan } from '../diagrams/diagram-catalog.js';
 
 function geometryViewport(view, width, height, factor, yScale) {
@@ -226,7 +227,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       context.beginPath();
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
-      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant', 'penrose', 'pinwheel', 'inversion'].includes(name)) {
+      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant', 'penrose', 'pinwheel', 'inversion', 'kleinian'].includes(name)) {
         const zoom = 2 ** Number(view.level);
         const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
         const appearance = [background, low, mid, high];
@@ -238,6 +239,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
         else if (name === 'penrose') drawPenrose(context, options.mode, projectExhibit, visible, appearance);
         else if (name === 'pinwheel') drawPinwheel(context, projectExhibit, visible, appearance);
         else if (name === 'inversion') drawCircleInversion(context, projectExhibit, factor * zoom, appearance, visible);
+        else if (name === 'kleinian') drawKleinian(context, projectExhibit, factor * zoom, appearance, visible, preview, options.preset);
         else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
         return;
       }

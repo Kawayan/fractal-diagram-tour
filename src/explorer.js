@@ -24,6 +24,10 @@ const autoSpeedReadout = document.querySelector('#auto-speed-value');
 const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
 const tourButton = document.querySelector('[data-action="tour"]');
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+// Touch-only devices have no wheel, so the hint mentions only the gestures they can use.
+if (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) {
+  document.querySelector('#instructions').textContent = 'ピンチでズーム、ドラッグで移動';
+}
 const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
 const recordButton = document.querySelector('[data-action="record"]');
 const exhibitPanel = document.querySelector('#exhibit-controls');
@@ -383,7 +387,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if ((!isRaster() && !isSolid() && !['apollonian', 'pythagoras'].includes(diagram)) || automatic) return;
+    if ((!isRaster() && !isSolid() && !['apollonian', 'pythagoras', 'kleinian'].includes(diagram)) || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -774,10 +778,14 @@ async function start() {
       } else if (diagrams[name].raster) {
         thumbnail.width = width;
         thumbnail.height = height;
+        // Raster thumbnails arrive from the worker later; mark them until then.
+        thumbnail.classList.add('drawing');
         const thumbnailRenderer = createMandelbrotRenderer((_, image) => {
           thumbnail.getContext('2d').putImageData(image, 0, 0);
+          thumbnail.classList.remove('drawing');
           thumbnailRenderer.dispose();
         }, (error) => {
+          thumbnail.classList.remove('drawing');
           thumbnailRenderer.dispose();
           console.warn('Fractal thumbnail could not be drawn.', error);
         });

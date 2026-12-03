@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { diagrams as diagramCatalog } from '../src/diagrams/diagram-catalog.js';
 
 export const exhibitNames = Object.keys(diagramCatalog);
+export const isSolidExhibit = (name) => Boolean(diagramCatalog[name]?.solid);
 
 function installExhibitObservers() {
   window.exhibitFrames = {};
@@ -256,6 +257,15 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     }
     if (diagram === 'pythagoras') await afterPaint(diagram, () => change('#tree-angle', '37'));
     if (diagram === 'flame') await afterPaint(diagram, () => change('#flame-preset', '1'));
+    if (diagram === 'kleinian') {
+      for (const preset of ['1', '2']) await afterPaint(diagram, () => change('#kleinian-preset', preset));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('preset'), '2');
+    }
+    if (diagram === 'quatjulia') {
+      await afterPaint(diagram, () => change('#solid-slice', '40'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('slice'), '40');
+      assert.equal(await evaluate('document.querySelector("#solid-slice-value").textContent'), 'w = 0.40');
+    }
     if (diagramCatalog[diagram].solid) {
       if (diagram === 'menger' && await evaluate('document.querySelector("[data-action=sponge-inside]").ariaPressed === "false"')) {
         await click('[data-action=sponge-inside]');
@@ -303,7 +313,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         observer.observe(count, { childList: true });
         document.querySelector('[data-action=dla-play]').click();
       })`);
-      assert.deepEqual(speedChange, { counts: [2, 50], label: '毎秒480粒子' });
+      // The first frame grows one particle at the slow speed; the next uses the raised maximum.
+      assert.equal(speedChange.counts[0], 2);
+      assert(speedChange.counts[1] > 40, `DLA should speed up after raising the speed: ${speedChange.counts}`);
+      assert.equal(speedChange.label, '毎秒3000粒子');
       await waitFor('window.exhibitFrames.dla?.particles > 30');
       assert(await evaluate(`(() => {
         const { width, height } = document.querySelector('#classic-view');

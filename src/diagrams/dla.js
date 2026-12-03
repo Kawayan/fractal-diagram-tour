@@ -67,9 +67,8 @@ export function dlaSeedPoints(shape) {
 
 // Grows the cluster described by `options` (seed, particles, stick, model and eta) from
 // the given seed shape. Each point is [x, y, depth], where depth counts attachments
-// back to the seed. The dielectric breakdown model grows with exponent eta / 10 and can
-// stop early when a branch reaches its lattice edge, so the returned cluster may hold
-// fewer points than requested. Returns undefined when isCurrent() turns false.
+// back to the seed. The dielectric breakdown model grows with exponent eta / 10.
+// Returns undefined when isCurrent() turns false.
 export async function growDla(options, isCurrent, shape = options.shape ?? 0) {
   const { seed, particles: count, stick = 100, model = dlaModels.walk, eta = 20 } = options;
   const dbm = model === dlaModels.dbm;
@@ -95,7 +94,8 @@ export async function growDla(options, isCurrent, shape = options.shape ?? 0) {
   const total = count + state.initialCount - 1;
   const pause = timeSlicer(isCurrent);
   if (state.dbm) {
-    while (state.points.length < total && stepDbm(state.dbm)) {
+    while (state.points.length < total) {
+      stepDbm(state.dbm);
       if (!await pause()) return;
     }
     return state.points.slice(0, total);
@@ -200,9 +200,7 @@ export async function measureDla(options, isCurrent) {
   for (const shape of shapes) {
     const points = await growDla(options, isCurrent, shape);
     if (!points) return;
-    // Report the particle count when the cluster stopped short of the request.
-    const grown = points.length - dlaSeedPoints(shape).length + 1;
-    measures.push({ shape, ...measureDlaDimension(points), stoppedAt: grown < options.particles ? grown : undefined });
+    measures.push({ shape, ...measureDlaDimension(points) });
   }
   return measures;
 }
@@ -251,7 +249,8 @@ export async function renderDla(options, panels, width, height, colors, isCurren
     const points = cca ? state && ccaPoints(state, options.color ?? 0) : await growDla(options, isCurrent, panel.shape);
     if (!points || !isCurrent()) return;
     const { left, top, step } = panel.viewport;
-    const size = 1 / 74;
+    // The CCA box keeps the on-screen size it had with 3,000 particles in a 216-site box.
+    const size = cca ? 216 / 74 / ccaBox : 1 / 74;
     const radius = Math.max(1, 0.64 * size / step);
     const recentStart = options.highlightFrom === undefined || cca
       ? points.length

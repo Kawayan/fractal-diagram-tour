@@ -3,7 +3,6 @@ import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { dlaComparing } from '../view/dla-layout.js';
 import { advanceCurvePlayback } from './curve-playback.js';
-import { drawDimensionPlot } from './dla-dimension-plot.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
@@ -68,15 +67,16 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaEta = root.querySelector('#dla-eta');
   const dlaEtaValue = root.querySelector('#dla-eta-value');
   const dlaModelHint = root.querySelector('#dla-model-hint');
-  const dlaStopped = root.querySelector('#dla-stopped');
   const dlaCcaHint = root.querySelector('#dla-cca-hint');
   const dlaCcaStatus = root.querySelector('#dla-cca-status');
   const dlaDimension = root.querySelector('#dla-dimension');
-  const dlaDimensionPlot = root.querySelector('#dla-dimension-plot');
-  const dlaDimensionSummary = root.querySelector('#dla-dimension-summary');
+  const dlaDimensionNote = root.querySelector('#dla-dimension-note');
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
+  const kleinianPreset = root.querySelector('#kleinian-preset');
+  const solidSlice = root.querySelector('#solid-slice');
+  const solidSliceValue = root.querySelector('#solid-slice-value');
   const automatonRule = root.querySelector('#automaton-rule');
   const penroseMode = root.querySelector('#penrose-mode');
   const spongeOptions = root.querySelector('#sponge-options');
@@ -111,6 +111,7 @@ export function setupExhibitControls(root, juliaHint, {
   setSelectChoices(dlaModel, dlaLimits.model.choices);
   setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
+  setSelectChoices(kleinianPreset, diagrams.kleinian.options.preset.choices);
   setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
   setSelectChoices(penroseMode, diagrams.penrose.options.mode.choices);
   juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
@@ -126,9 +127,17 @@ export function setupExhibitControls(root, juliaHint, {
     if (!solid) return;
     setInputRange(spongeDepth, diagrams[diagram].options.depth);
     spongeDepth.value = diagramOptions.depth;
-    root.querySelector('#solid-depth-label').textContent = diagram === 'bulb' ? '反復数の設定' : '細分化の段階';
-    spongeDepthValue.textContent = diagram === 'bulb' ? 5 + 2 * diagramOptions.depth : diagramOptions.depth;
+    const { depthLabel = '細分化の段階', depthValue = (depth) => depth, options } = diagrams[diagram];
+    root.querySelector('#solid-depth-label').textContent = depthLabel;
+    spongeDepthValue.textContent = depthValue(diagramOptions.depth);
     spongeDepth.setAttribute('aria-valuetext', spongeDepthValue.textContent);
+    solidSlice.parentElement.hidden = !options.slice;
+    if (options.slice) {
+      setInputRange(solidSlice, options.slice);
+      solidSlice.value = diagramOptions.slice;
+      solidSliceValue.textContent = `w = ${(diagramOptions.slice / 100).toFixed(2).replace('-', '−')}`;
+      solidSlice.setAttribute('aria-valuetext', solidSliceValue.textContent);
+    }
     spongeInside.hidden = diagram !== 'menger';
     spongeInside.setAttribute('aria-pressed', String(Boolean(diagramOptions.inside)));
     spongeInside.textContent = diagramOptions.inside ? '立方体の外へ戻る' : '穴の中に入る';
@@ -151,6 +160,15 @@ export function setupExhibitControls(root, juliaHint, {
     diagramOptions.mode = Number(penroseMode.value);
     requestDraw();
   };
+  solidSlice.oninput = () => {
+    diagramOptions.slice = solidSlice.valueAsNumber;
+    updateSpongeControls();
+    requestDraw();
+  };
+  kleinianPreset.onchange = () => {
+    diagramOptions.preset = Number(kleinianPreset.value);
+    requestDraw();
+  };
   spongeInside.onclick = () => {
     if (!diagramOptions.inside && !diagramOptions.depth) diagramOptions.depth = 1;
     aimSponge(!diagramOptions.inside);
@@ -159,13 +177,6 @@ export function setupExhibitControls(root, juliaHint, {
 
   function showDlaMeasure(measures) {
     const shapeLabels = dlaLimits.shape.choices;
-    const stopped = measures.filter(({ stoppedAt }) => stoppedAt !== undefined);
-    dlaStopped.hidden = !stopped.length;
-    dlaStopped.textContent = stopped.length
-      ? `枝が計算範囲の端に届いたため、${stopped.map(({ shape, stoppedAt }) =>
-        `${measures.length > 1 ? `${shapeLabels[shape]}は` : ''}${stoppedAt}粒子`).join('、')}で成長を止めました。`
-      : '';
-    if (dlaTimer && stopped.length === measures.length) setDlaPlaying(false);
     const measured = measures.filter(({ dimension }) => dimension !== undefined);
     const cca = measures[0]?.clusters !== undefined;
     const waitingText = cca
@@ -184,11 +195,10 @@ export function setupExhibitControls(root, juliaHint, {
       span.textContent = single ? value : `${shapeLabels[shape]} ${value}`;
       return span;
     }));
-    dlaDimensionSummary.textContent = measured.length
-      ? `log r と log N の両対数グラフ。${measured.map(({ shape, dimension }) =>
-        `${single ? '' : shapeLabels[shape]}傾き ${dimension.toFixed(2)}`).join('、')}`
+    // The dimension is shown as a number only; see the design policy in README.md.
+    dlaDimensionNote.textContent = measured.length
+      ? '正方形の窓の幅 r と、その中の粒子数 N の関係 N ∝ r^D から次元 D を求めます。平面のDLAでは約1.71です。'
       : waitingText;
-    drawDimensionPlot(dlaDimensionPlot, measured, dlaSeriesColors, waitingText);
   }
 
   function setDlaPlaying(value) {
@@ -294,7 +304,7 @@ export function setupExhibitControls(root, juliaHint, {
     dlaColor.value = diagramOptions.color;
     dlaBack.textContent = cca ? '1回戻る' : '1粒子戻る';
     dlaStep.textContent = cca ? '1回進む' : '1粒子進む';
-    // DBM and CCA stay at 3,000; keep the timeline inside the current model's range.
+    // DBM and CCA stop at 10,000; keep the timeline inside the current model's range.
     setInputRange(dlaTimeline, { min: dlaLimits.particles.min, max: dlaMaxParticles() });
     diagramOptions.particles = Math.min(diagramOptions.particles, dlaMaxParticles());
     updateDlaSpeed();
@@ -305,7 +315,6 @@ export function setupExhibitControls(root, juliaHint, {
   }
   dlaModel.onchange = () => {
     diagramOptions.model = Number(dlaModel.value);
-    dlaStopped.hidden = true;
     updateDlaModel();
     updateSpongeControls();
     regrowDla();
@@ -368,13 +377,14 @@ export function setupExhibitControls(root, juliaHint, {
       dlaShape.value = diagramOptions.shape;
       dlaCompare.checked = Boolean(diagramOptions.compare);
       dlaRecent.checked = Boolean(diagramOptions.showRecent);
-      dlaStopped.hidden = true;
       updateDlaStick();
       updateDlaModel();
     }
     if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
     plantPreset.parentElement.hidden = diagram !== 'plant';
     if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
+    kleinianPreset.parentElement.hidden = diagram !== 'kleinian';
+    if (diagram === 'kleinian') kleinianPreset.value = diagramOptions.preset;
     automatonRule.parentElement.hidden = diagram !== 'automaton';
     if (diagram === 'automaton') automatonRule.value = diagramOptions.rule;
   }
