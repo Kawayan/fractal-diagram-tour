@@ -1,6 +1,7 @@
 import { viewUnit } from '../../view/classic-view.js';
-import { renderAutomaton, renderBuddhabrot, renderDla, renderPointExhibit } from '../../diagrams/point-exhibits.js';
-import { dlaPanels } from '../../view/dla-layout.js';
+import { renderDla } from '../../diagrams/dla.js';
+import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../diagrams/point-exhibits.js';
+import { dlaComparing, dlaPanels } from '../../view/dla-layout.js';
 import { renderButterfly } from '../../diagrams/hofstadter.js';
 import { renderLyapunov } from '../../diagrams/lyapunov.js';
 import { renderRauzy } from '../../diagrams/rauzy.js';
@@ -344,7 +345,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   const newtonDegree = options?.degree ?? 3;
   const colors = makeMandelbrotColors(palette);
   if (name === 'dla') {
-    const compare = options.compare && Math.max(width, height) >= 3;
+    const compare = dlaComparing(options) && Math.max(width, height) >= 3;
     const panels = compare ? dlaPanels(width, height) : [{ shape: options.shape, x: 0, y: 0, width, height }];
     for (const panel of panels) {
       const panelScale = compare ? scale * panel.height / Math.min(panel.width, panel.height) : scale;

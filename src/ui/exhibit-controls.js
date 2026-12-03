@@ -1,9 +1,14 @@
-import { diagrams, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
+import { diagrams, dlaModelMaxParticles, dlaModels, initialExhibitOptions } from '../diagrams/diagram-catalog.js';
+import { dlaMeasureMinParticles } from '../diagrams/dla-dimension.js';
 import { fordCircle } from '../diagrams/geometric-exhibits.js';
+import { dlaComparing } from '../view/dla-layout.js';
 import { advanceCurvePlayback } from './curve-playback.js';
+import { drawDimensionPlot } from './dla-dimension-plot.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
+const dlaSeriesColors = ['#a7f0e8', '#f5c26b', '#f58f9d'];
+const ccaColorChoices = { 0: 'クラスターごと', 1: '中心からの距離', 2: 'クラスターの大きさ' };
 
 export function setupExhibitControls(root, juliaHint, {
   getCanvas, requestDraw, invalidateRaster, previewMotion, resetView, moveToLandmark,
@@ -54,6 +59,21 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaStep = dlaOptions.querySelector('[data-action="dla-step"]');
   const dlaRecent = root.querySelector('#dla-recent');
   const dlaCompare = root.querySelector('#dla-compare');
+  const dlaStick = root.querySelector('#dla-stick');
+  const dlaStickValue = root.querySelector('#dla-stick-value');
+  const dlaColor = root.querySelector('#dla-color');
+  const dlaModel = root.querySelector('#dla-model');
+  const dlaStickControl = root.querySelector('#dla-stick-control');
+  const dlaEtaControl = root.querySelector('#dla-eta-control');
+  const dlaEta = root.querySelector('#dla-eta');
+  const dlaEtaValue = root.querySelector('#dla-eta-value');
+  const dlaModelHint = root.querySelector('#dla-model-hint');
+  const dlaStopped = root.querySelector('#dla-stopped');
+  const dlaCcaHint = root.querySelector('#dla-cca-hint');
+  const dlaCcaStatus = root.querySelector('#dla-cca-status');
+  const dlaDimension = root.querySelector('#dla-dimension');
+  const dlaDimensionPlot = root.querySelector('#dla-dimension-plot');
+  const dlaDimensionSummary = root.querySelector('#dla-dimension-summary');
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
   const plantPreset = root.querySelector('#plant-preset');
@@ -80,11 +100,15 @@ export function setupExhibitControls(root, juliaHint, {
   setSelectChoices(pathPlayback, diagrams.dragon.options.playback.choices);
   setInputRange(dlaSeed, dlaLimits.seed);
   setInputRange(dlaTimeline, dlaLimits.particles);
+  setInputRange(dlaStick, dlaLimits.stick);
+  setInputRange(dlaEta, dlaLimits.eta);
   setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
   setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
   fordNumerator.value = fordFraction.numerator;
   fordDenominator.value = fordFraction.denominator;
   setSelectChoices(dlaShape, dlaLimits.shape.choices);
+  setSelectChoices(dlaColor, dlaLimits.color.choices);
+  setSelectChoices(dlaModel, dlaLimits.model.choices);
   setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
   setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
@@ -96,7 +120,7 @@ export function setupExhibitControls(root, juliaHint, {
     spongeOptions.hidden = !solid;
     getCanvas().setAttribute('aria-label', solid
       ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
-      : diagram === 'dla' && diagramOptions.compare
+      : diagram === 'dla' && dlaComparing(diagramOptions)
         ? '拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキーでズーム'
       : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
     if (!solid) return;
@@ -133,20 +157,60 @@ export function setupExhibitControls(root, juliaHint, {
     resetView();
   };
 
+  function showDlaMeasure(measures) {
+    const shapeLabels = dlaLimits.shape.choices;
+    const stopped = measures.filter(({ stoppedAt }) => stoppedAt !== undefined);
+    dlaStopped.hidden = !stopped.length;
+    dlaStopped.textContent = stopped.length
+      ? `枝が計算範囲の端に届いたため、${stopped.map(({ shape, stoppedAt }) =>
+        `${measures.length > 1 ? `${shapeLabels[shape]}は` : ''}${stoppedAt}粒子`).join('、')}で成長を止めました。`
+      : '';
+    if (dlaTimer && stopped.length === measures.length) setDlaPlaying(false);
+    const measured = measures.filter(({ dimension }) => dimension !== undefined);
+    const cca = measures[0]?.clusters !== undefined;
+    const waitingText = cca
+      ? `最大のクラスターが${dlaMeasureMinParticles}粒子以上になると計測します`
+      : `付着した粒子が${dlaMeasureMinParticles}個以上になると計測します`;
+    dlaCcaStatus.hidden = !cca;
+    if (cca) {
+      const { clusters, largest } = measures[0];
+      dlaCcaStatus.textContent = `クラスター ${clusters.toLocaleString('ja-JP')} 個、最大 ${largest.toLocaleString('ja-JP')} 粒子`;
+    }
+    const single = measures.length === 1;
+    dlaDimension.replaceChildren(...measures.map(({ shape, dimension }) => {
+      const span = document.createElement('span');
+      span.style.setProperty('--series', dlaSeriesColors[shape]);
+      const value = dimension === undefined ? '計測待ち' : `D ≈ ${dimension.toFixed(2)}`;
+      span.textContent = single ? value : `${shapeLabels[shape]} ${value}`;
+      return span;
+    }));
+    dlaDimensionSummary.textContent = measured.length
+      ? `log r と log N の両対数グラフ。${measured.map(({ shape, dimension }) =>
+        `${single ? '' : shapeLabels[shape]}傾き ${dimension.toFixed(2)}`).join('、')}`
+      : waitingText;
+    drawDimensionPlot(dlaDimensionPlot, measured, dlaSeriesColors, waitingText);
+  }
+
   function setDlaPlaying(value) {
     clearTimeout(dlaTimer);
     dlaTimer = value ? setTimeout(() => {
       const added = dlaSpeed.valueAsNumber * dlaTickMs / 1000;
       setDlaCount(diagramOptions.particles + added, true);
-      setDlaPlaying(diagramOptions.particles < dlaLimits.particles.max);
+      setDlaPlaying(diagramOptions.particles < dlaMaxParticles());
     }, dlaTickMs) : 0;
     dlaPlay.textContent = value ? '成長を停止' : '成長を再生';
     requestDraw();
   }
 
+  function dlaMaxParticles() {
+    return dlaModelMaxParticles[diagramOptions.model];
+  }
+
   function updateDlaCount() {
-    const { particles, shape, compare } = diagramOptions;
-    dlaParticles.textContent = shape || compare ? `追加 ${particles - 1} 粒子` : `${particles} 粒子`;
+    const { particles, shape, compare, model } = diagramOptions;
+    const format = (value) => value.toLocaleString('ja-JP');
+    dlaParticles.textContent = model === dlaModels.cca ? `合体 ${format(particles - 1)} 回`
+      : shape || compare ? `追加 ${format(particles - 1)} 粒子` : `${format(particles)} 粒子`;
     dlaTimeline.value = particles;
     dlaTimeline.setAttribute('aria-valuetext', dlaParticles.textContent);
     updateDlaStepButtons();
@@ -155,7 +219,7 @@ export function setupExhibitControls(root, juliaHint, {
   function updateDlaStepButtons() {
     const count = dlaTimeline.valueAsNumber;
     dlaBack.disabled = dlaTimeline.disabled || count <= dlaLimits.particles.min;
-    dlaStep.disabled = dlaTimeline.disabled || count >= dlaLimits.particles.max;
+    dlaStep.disabled = dlaTimeline.disabled || count >= dlaMaxParticles();
   }
 
   function clearDlaHighlight() {
@@ -165,7 +229,7 @@ export function setupExhibitControls(root, juliaHint, {
 
   function setDlaCount(count, markAdded = false) {
     const previous = diagramOptions.particles;
-    diagramOptions.particles = Math.max(dlaLimits.particles.min, Math.min(dlaLimits.particles.max, count));
+    diagramOptions.particles = Math.max(dlaLimits.particles.min, Math.min(dlaMaxParticles(), count));
     clearDlaHighlight();
     if (markAdded && diagramOptions.showRecent && diagramOptions.particles > previous) {
       dlaHighlightFrom = previous;
@@ -199,30 +263,85 @@ export function setupExhibitControls(root, juliaHint, {
     diagramOptions.shape = Number(dlaShape.value);
     resetDla();
   };
+  function updateDlaStick() {
+    dlaStick.value = diagramOptions.stick;
+    dlaStickValue.textContent = `${diagramOptions.stick}%`;
+    dlaStick.setAttribute('aria-valuetext', `${diagramOptions.stick}パーセント`);
+  }
+  // Settings that change the cluster regrow it up to the current particle count.
+  function regrowDla() {
+    clearDlaHighlight();
+    invalidateRaster();
+    requestDraw();
+  }
+  dlaStick.oninput = () => {
+    diagramOptions.stick = dlaStick.valueAsNumber;
+    updateDlaStick();
+    regrowDla();
+  };
+  function updateDlaModel() {
+    const { model } = diagramOptions;
+    const cca = model === dlaModels.cca;
+    dlaModel.value = model;
+    dlaStickControl.hidden = model !== dlaModels.walk;
+    dlaEtaControl.hidden = dlaModelHint.hidden = model !== dlaModels.dbm;
+    dlaCcaHint.hidden = !cca;
+    if (!cca) dlaCcaStatus.hidden = true;
+    // CCA has no seed shape and no single newly attached particle to highlight.
+    dlaCompare.parentElement.hidden = dlaRecent.parentElement.hidden = cca;
+    dlaShape.hidden = dlaShape.labels[0].hidden = cca || dlaCompare.checked;
+    setSelectChoices(dlaColor, cca ? ccaColorChoices : dlaLimits.color.choices);
+    dlaColor.value = diagramOptions.color;
+    dlaBack.textContent = cca ? '1回戻る' : '1粒子戻る';
+    dlaStep.textContent = cca ? '1回進む' : '1粒子進む';
+    // DBM and CCA stay at 3,000; keep the timeline inside the current model's range.
+    setInputRange(dlaTimeline, { min: dlaLimits.particles.min, max: dlaMaxParticles() });
+    diagramOptions.particles = Math.min(diagramOptions.particles, dlaMaxParticles());
+    updateDlaSpeed();
+    updateDlaCount();
+    dlaEta.value = diagramOptions.eta;
+    dlaEtaValue.textContent = (diagramOptions.eta / 10).toFixed(1);
+    dlaEta.setAttribute('aria-valuetext', `η ${dlaEtaValue.textContent}`);
+  }
+  dlaModel.onchange = () => {
+    diagramOptions.model = Number(dlaModel.value);
+    dlaStopped.hidden = true;
+    updateDlaModel();
+    updateSpongeControls();
+    regrowDla();
+  };
+  dlaEta.oninput = () => {
+    diagramOptions.eta = dlaEta.valueAsNumber;
+    updateDlaModel();
+    regrowDla();
+  };
+  dlaColor.onchange = () => {
+    diagramOptions.color = Number(dlaColor.value);
+    invalidateRaster();
+    requestDraw();
+  };
   dlaPlay.onclick = () => {
-    if (diagramOptions.particles >= dlaLimits.particles.max) resetDla();
+    if (diagramOptions.particles >= dlaMaxParticles()) resetDla();
     setDlaPlaying(!dlaTimer);
   };
-  dlaSpeed.oninput = () => {
-    dlaSpeedValue.textContent = `${dlaSpeed.value} 粒子/秒`;
-    dlaSpeed.setAttribute('aria-valuetext', `毎秒${dlaSpeed.value}粒子`);
-  };
+  function updateDlaSpeed() {
+    const unit = diagramOptions?.model === dlaModels.cca ? '回' : '粒子';
+    dlaSpeedValue.textContent = `${dlaSpeed.value} ${unit}/秒`;
+    dlaSpeed.setAttribute('aria-valuetext', `毎秒${dlaSpeed.value}${unit}`);
+  }
+  dlaSpeed.oninput = updateDlaSpeed;
   dlaTimeline.oninput = () => seekDla(dlaTimeline.valueAsNumber);
   dlaBack.onclick = () => seekDla(diagramOptions.particles - 1);
   dlaStep.onclick = () => seekDla(diagramOptions.particles + 1, true);
   dlaRecent.onchange = () => {
     diagramOptions.showRecent = Number(dlaRecent.checked);
-    clearDlaHighlight();
-    invalidateRaster();
-    requestDraw();
+    regrowDla();
   };
   dlaCompare.onchange = () => {
     diagramOptions.compare = Number(dlaCompare.checked);
-    clearDlaHighlight();
     updatePointControls();
     updateSpongeControls();
-    invalidateRaster();
-    requestDraw();
+    regrowDla();
   };
   dlaOptions.querySelector('[data-action="dla-reset"]').onclick = resetDla;
   flamePreset.onchange = () => {
@@ -249,8 +368,9 @@ export function setupExhibitControls(root, juliaHint, {
       dlaShape.value = diagramOptions.shape;
       dlaCompare.checked = Boolean(diagramOptions.compare);
       dlaRecent.checked = Boolean(diagramOptions.showRecent);
-      dlaShape.hidden = dlaShape.labels[0].hidden = dlaCompare.checked;
-      updateDlaCount();
+      dlaStopped.hidden = true;
+      updateDlaStick();
+      updateDlaModel();
     }
     if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
     plantPreset.parentElement.hidden = diagram !== 'plant';
@@ -424,13 +544,16 @@ export function setupExhibitControls(root, juliaHint, {
     },
     setEnabled(enabled) {
       for (const input of inputs) input.disabled = !enabled;
-      updateDlaStepButtons();
+      if (diagram === 'dla') updateDlaStepButtons();
     },
     get options() { return diagramOptions; },
     get renderOptions() {
       return diagram === 'dla' && dlaHighlightFrom !== undefined
         ? { ...diagramOptions, highlightFrom: dlaHighlightFrom }
         : diagramOptions;
+    },
+    showDlaMeasure(measures) {
+      if (diagram === 'dla') showDlaMeasure(measures);
     },
     get pickingJulia() { return pickingJulia; },
     get pathPlaying() { return pathPlaying; },

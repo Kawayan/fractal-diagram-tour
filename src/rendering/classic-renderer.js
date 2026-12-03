@@ -1,7 +1,7 @@
 import { mandelbrotPixelBudget } from './raster/mandelbrot.js';
 import { createMandelbrotRenderer } from './raster/raster-renderer.js';
 import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
-import { dlaPanels } from '../view/dla-layout.js';
+import { dlaComparing, dlaPanels } from '../view/dla-layout.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
 import { createSolidRenderer } from '../diagrams/menger.js';
@@ -81,7 +81,7 @@ function visitKochEdges(view, width, height, factor, yScale, visit) {
   }
 }
 
-export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
+export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaMeasure) {
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) throw new Error('Canvas 2D unavailable');
   let aspect;
@@ -123,10 +123,11 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame) {
     context.restore();
   }
 
-  function present(job, image) {
+  function present(job, image, measures) {
+    if (measures) onDlaMeasure?.(measures, job);
     if (job.width === canvas.width && job.height === canvas.height) {
       let source = canvas;
-      if (job.name === 'dla' && job.options.compare) {
+      if (job.name === 'dla' && dlaComparing(job.options)) {
         if (!dlaComparisonSurface) {
           dlaComparisonSurface = document.createElement('canvas');
           dlaComparisonContext = dlaComparisonSurface.getContext('2d', { alpha: false, willReadFrequently: true });

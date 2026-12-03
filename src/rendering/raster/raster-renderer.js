@@ -1,3 +1,4 @@
+import { measureRasterJob } from '../../diagrams/dla.js';
 import { renderMandelbrot } from './mandelbrot.js';
 import { createRasterWorker } from './raster-worker-assets.js';
 
@@ -7,13 +8,13 @@ export function createMandelbrotRenderer(present, onError) {
   let active;
   let nextId = 0;
 
-  function finish(id, result) {
+  function finish(id, result, measures) {
     if (active?.id !== id) return;
     const job = active;
     active = undefined;
     try {
       if (!result) throw new Error('Mandelbrot rendering failed');
-      present(job, new ImageData(new Uint8ClampedArray(result), job.width, job.height));
+      present(job, new ImageData(new Uint8ClampedArray(result), job.width, job.height), measures);
       if (pending) send(pending);
     } catch (error) {
       pending = undefined;
@@ -27,8 +28,11 @@ export function createMandelbrotRenderer(present, onError) {
     if (worker) {
       worker.postMessage(job);
     } else {
-      renderMandelbrot(job, () => active === job).then(
-        (result) => finish(job.id, result),
+      const isCurrent = () => active === job;
+      renderMandelbrot(job, isCurrent).then(async (result) => {
+        const measures = result && await measureRasterJob(job, isCurrent);
+        finish(job.id, result, measures);
+      },
         () => finish(job.id),
       );
     }
@@ -36,7 +40,7 @@ export function createMandelbrotRenderer(present, onError) {
 
   try {
     worker = createRasterWorker();
-    worker.onmessage = ({ data }) => finish(data.id, data.result);
+    worker.onmessage = ({ data }) => finish(data.id, data.result, data.measures);
     worker.onerror = (event) => {
       event.preventDefault();
       worker.terminate();

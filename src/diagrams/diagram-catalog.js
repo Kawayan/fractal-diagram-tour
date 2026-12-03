@@ -1,6 +1,10 @@
 import { toViewFixed, viewUnit } from '../view/classic-view.js';
 
 export const classicMinLevel = -4n;
+// Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
+export const dlaModels = { walk: 0, dbm: 1, cca: 2 };
+// Only the random walk is fast enough for large clusters; the other models stay at 3,000.
+export const dlaModelMaxParticles = { [dlaModels.walk]: 100000, [dlaModels.dbm]: 3000, [dlaModels.cca]: 3000 };
 
 const iterationDegree = { initial: 3, choices: { 3: '3', 4: '4', 5: '5' } };
 const curveProgress = { initial: 1, min: 0, max: 1 };
@@ -107,15 +111,20 @@ export const diagrams = {
     highlights: [['3領域の全体', 0.30, 0, 0], ['3色が集まる境界', 0.52, 0.23, 2.2]],
   },
   dla: {
-    group: 'growth', raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。', span: 3.25, yScale: 1, focus: [0n, 0n],
+    group: 'growth', raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。誘電破壊モデルに切り替えると、電位の分布に従って稲妻のように伸びます。', span: 3.25, yScale: 1, focus: [0n, 0n],
     highlights: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
     options: {
       seed: { initial: 103, min: 0, max: 4294967295, integer: true },
-      particles: { initial: 850, min: 1, max: 3000, integer: true },
+      particles: { initial: 850, min: 1, max: 100000, integer: true },
       shape: { initial: 0, choices: { 0: '点', 1: '直線', 2: '円周' }, legacy: 0 },
       compare: { initial: 0, choices: { 0: '単体', 1: '比較' }, legacy: 0 },
       showRecent: { initial: 0, choices: { 0: 'オフ', 1: 'オン' }, legacy: 0 },
+      stick: { initial: 100, min: 5, max: 100, integer: true, legacy: 100 },
+      color: { initial: 0, choices: { 0: '付着した順', 1: '中心からの距離', 2: '根からの道のり' }, legacy: 0 },
+      model: { initial: 0, choices: { 0: 'ランダムウォーク（DLA）', 1: '誘電破壊モデル（DBM）', 2: 'クラスター凝集（CCA）' }, legacy: 0 },
+      eta: { initial: 20, min: 0, max: 30, integer: true, legacy: 20 },
     },
+    validOptions: ({ model, particles }) => particles <= dlaModelMaxParticles[model],
   },
   flame: {
     group: 'growth', raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)],
