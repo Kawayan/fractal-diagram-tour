@@ -38,7 +38,7 @@ function installExhibitObservers() {
 }
 
 export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startRecording, stopRecording,
-  verifyPlayback, diagrams, viewport, recording, standalone, duration }) {
+  verifyPlayback, diagrams, viewport, recording, standalone, duration, highlight }) {
   await evaluate(`(${installExhibitObservers})()`);
   const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const select = async (name) => {
@@ -206,18 +206,21 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await afterPaint(diagram, () => change('#automaton-rule', '150'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('rule'), '150');
     }
-    if (diagram === 'penrose') {
-      for (const mode of ['0', '1']) {
+    if (diagram === 'penrose' || diagram === 'pinwheel') {
+      for (const mode of diagram === 'penrose' ? ['0', '1'] : [undefined]) {
         await afterPaint(diagram, () => click('[data-action=reset]'));
-        await afterPaint(diagram, () => change('#penrose-mode', mode));
-        assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), mode);
+        if (mode !== undefined) {
+          await afterPaint(diagram, () => change('#penrose-mode', mode));
+          assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), mode);
+        }
         const before = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
         const during = await dragMouseBy(24, 16, true);
         await sleep(120);
         const after = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
-        assert(before !== during, `Penrose mode ${mode} did not pan while dragging`);
-        assert(during === after, `Penrose mode ${mode} changed its pattern after the drag`);
+        assert(before !== during, `${diagram} did not pan while dragging (mode ${mode})`);
+        assert(during === after, `${diagram} changed its pattern after the drag (mode ${mode})`);
       }
+      if (highlight && diagram === 'penrose') await afterPaint(diagram, () => change('#penrose-mode', '0'));
     }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
     if (diagram === 'gosper') {
@@ -294,10 +297,16 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       const progress = Number(new URLSearchParams((await share()).slice(1)).get('progress'));
       assert(progress > 0 && progress < 1, `${diagram} did not pause midway`);
     }
+    const startAtHighlight = () => afterPaint(diagram, () => click(`[data-highlight]:nth-of-type(${highlight})`));
+    if (highlight) await startAtHighlight();
     await displayStage();
     const before = await evaluate(count(diagram));
     await evaluate('startBench()');
     await drive('drag');
+    if (highlight) {
+      await waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
+      await startAtHighlight();
+    }
     await drive('zoom');
     if (oldDownload !== null && diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
@@ -329,7 +338,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
     const p95 = (data) => +data.toSorted((a, b) => a - b)[Math.ceil(data.length * 0.95) - 1].toFixed(1);
-    console.log(JSON.stringify({ viewport, standalone, diagram, recording, dragP95: p95(drag), zoomP95: p95(zoom),
+    console.log(JSON.stringify({ viewport, standalone, diagram, recording, highlight, dragP95: p95(drag), zoomP95: p95(zoom),
       settleMs: raster ? +settle.toFixed(1) : null, samples }));
   }
 }

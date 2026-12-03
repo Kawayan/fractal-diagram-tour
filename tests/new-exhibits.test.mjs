@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
 import { harperBands } from '../src/diagrams/hofstadter.js';
 import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
+import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
 import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
@@ -55,8 +56,45 @@ test('Penrose refinement preserves the covered area in both tiling modes', () =>
   }
 });
 
+test('pinwheel covers both orientations with five similar, non-overlapping triangles', () => {
+  const sub = ([ax, ay], [bx, by]) => [ax - bx, ay - by];
+  const dot = ([ax, ay], [bx, by]) => ax * bx + ay * by;
+  const cross = ([ax, ay], [bx, by]) => ax * by - ay * bx;
+  const edges = (triangle) => triangle.map((point, i) => sub(triangle[(i + 1) % 3], point));
+  const signedArea = ([a, b, c]) => cross(sub(b, a), sub(c, a)) / 2;
+  const epsilon = 1e-9;
+
+  for (const mirror of [1, -1]) {
+    const parent = [[4, 2], [5, 0], [0, 0]].map(([x, y]) => [mirror * x, y]);
+    const children = subdividePinwheel(parent);
+    const area = signedArea(parent);
+    assert.equal(children.length, 5);
+    assert.equal(children.filter((tile) => Math.sign(signedArea(tile)) === Math.sign(area)).length, 2);
+    for (const [i, tile] of children.entries()) {
+      const [a, b, c] = tile;
+      assert(Math.abs(Math.abs(signedArea(tile)) - Math.abs(area) / 5) < epsilon);
+      assert(Math.abs(dot(sub(b, a), sub(c, a))) < epsilon);
+      assert(Math.abs(Math.hypot(...sub(b, a)) - 1) < epsilon);
+      assert(Math.abs(Math.hypot(...sub(c, a)) - 2) < epsilon);
+      for (const vertex of tile) {
+        assert(edges(parent).every((edge, index) =>
+          Math.sign(area) * cross(edge, sub(vertex, parent[index])) >= -epsilon));
+      }
+      for (const other of children.slice(i + 1)) {
+        const separated = [...edges(tile), ...edges(other)].some(([dx, dy]) => {
+          const axis = [-dy, dx];
+          const first = tile.map((vertex) => dot(vertex, axis));
+          const second = other.map((vertex) => dot(vertex, axis));
+          return Math.max(...first) <= Math.min(...second) + epsilon || Math.max(...second) <= Math.min(...first) + epsilon;
+        });
+        assert(separated, 'Child triangle interiors overlap');
+      }
+    }
+  }
+});
+
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 43);
+  assert.equal(Object.keys(diagrams).length, 44);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);

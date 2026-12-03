@@ -20,6 +20,7 @@ const { values: options } = parseArgs({
     settle: { type: 'boolean', default: false },
     preview: { type: 'boolean', default: false },
     exhibits: { type: 'boolean', default: false },
+    highlight: { type: 'string' },
     restart: { type: 'boolean', default: false },
     standalone: { type: 'boolean', default: false },
     playback: { type: 'boolean', default: false },
@@ -45,6 +46,7 @@ assert(!(options.settle && options.preview), 'Choose either --settle or --previe
 assert(!options.restart || options.preview, 'Use --restart with --preview');
 assert(!options.standalone || ((options.preview || options.exhibits) && !options.ref && !options['js-only']), 'Use --standalone with --preview or --exhibits on the working tree');
 assert(!options.exhibits || (!options.preview && !options.settle && !options.ref && diagrams.every((name) => exhibitNames.includes(name))), 'Use --exhibits with the working expansion figures');
+assert(options.highlight === undefined || (options.exhibits && ['1', '2'].includes(options.highlight)), 'Use --highlight 1 or 2 with --exhibits');
 assert(!options.playback || (options.preview && options.record), 'Use --playback with --preview --record');
 
 const hooks = {
@@ -540,7 +542,7 @@ try {
     await waitFor('Boolean(document.querySelector("[data-action=in]:enabled"))');
     if (options.exhibits) {
       await runExhibitSmoke({ cdp, evaluate, waitFor, drive, startRecording, stopRecording, verifyPlayback,
-        diagrams, viewport, duration, recording: options.record, standalone: options.standalone });
+        diagrams, viewport, duration, recording: options.record, standalone: options.standalone, highlight: options.highlight });
       continue;
     }
     if (options.preview) {

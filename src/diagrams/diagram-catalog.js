@@ -219,6 +219,12 @@ export const diagrams = {
     highlights: [['模様の全体', 0, 0, 0], ['タイルの接点', 0.3, -0.25, 2]],
     options: { mode: { initial: 0, choices: { 0: 'ひし形', 1: '凧と矢' } } },
   },
+  pinwheel: {
+    group: 'geometry', maxLevel: 5n, label: 'ピンホイール・タイリング', english: 'Pinwheel Tiling',
+    detail: '1対2の直角三角形を5枚の相似な三角形に分ける操作を繰り返します。色で三角形の向きを見比べられます。',
+    span: 4.2, narrowAspect: 1.25, yScale: 1, focus: [toViewFixed(0.85), toViewFixed(-0.4)],
+    highlights: [['三角形の全体', 0, 0, 0], ['向きが混ざる部分', 0.85, -0.4, 2]],
+  },
   tetra: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'シェルピンスキーの四面体', english: 'Sierpiński Tetrahedron', detail: '四面体を分割し、4つの頂点に接する小さな四面体を残します。', span: 3, yScale: 1, focus: [0n, 0n],
     highlights: [['四面体の全体', 0, 0, 0], ['頂点まわりの穴', 0, 0, 1.25]],
