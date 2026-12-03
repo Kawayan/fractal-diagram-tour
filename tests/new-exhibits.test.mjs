@@ -405,9 +405,11 @@ test('the dielectric breakdown model is reproducible, connected, and thins as et
   assert(dimension(lightning) < 1.45);
   // A different eta, or switching back to the random walk, keeps its own cached cluster.
   assert.notDeepEqual(await growDla({ seed: 11, particles: 700, model: 0, eta: 10 }, () => true), dla);
-  const stopped = await measureDla({ seed: 11, particles: 3000, shape: 0, compare: 0, model: 1, eta: 30 }, () => true);
-  assert(stopped[0].stoppedAt > dlaMeasureMinParticles && stopped[0].stoppedAt < 3000);
-  assert.equal((await growDla({ seed: 11, particles: 3000, model: 1, eta: 30 }, () => true)).length, stopped[0].stoppedAt);
+  // Thin branches reach past the first lattice, which then doubles instead of stopping growth.
+  const long = await growDla({ seed: 11, particles: 3000, model: 1, eta: 30 }, () => true);
+  assert.equal(long.length, 3000);
+  assert(Math.max(...long.map(([x, y]) => Math.hypot(x, y))) > 160);
+  assertConnectedDepths(long);
 });
 
 test('cluster-cluster aggregation merges connected clusters and rewinds reproducibly', async () => {

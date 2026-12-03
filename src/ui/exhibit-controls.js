@@ -68,7 +68,6 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaEta = root.querySelector('#dla-eta');
   const dlaEtaValue = root.querySelector('#dla-eta-value');
   const dlaModelHint = root.querySelector('#dla-model-hint');
-  const dlaStopped = root.querySelector('#dla-stopped');
   const dlaCcaHint = root.querySelector('#dla-cca-hint');
   const dlaCcaStatus = root.querySelector('#dla-cca-status');
   const dlaDimension = root.querySelector('#dla-dimension');
@@ -159,13 +158,6 @@ export function setupExhibitControls(root, juliaHint, {
 
   function showDlaMeasure(measures) {
     const shapeLabels = dlaLimits.shape.choices;
-    const stopped = measures.filter(({ stoppedAt }) => stoppedAt !== undefined);
-    dlaStopped.hidden = !stopped.length;
-    dlaStopped.textContent = stopped.length
-      ? `枝が計算範囲の端に届いたため、${stopped.map(({ shape, stoppedAt }) =>
-        `${measures.length > 1 ? `${shapeLabels[shape]}は` : ''}${stoppedAt}粒子`).join('、')}で成長を止めました。`
-      : '';
-    if (dlaTimer && stopped.length === measures.length) setDlaPlaying(false);
     const measured = measures.filter(({ dimension }) => dimension !== undefined);
     const cca = measures[0]?.clusters !== undefined;
     const waitingText = cca
@@ -294,7 +286,7 @@ export function setupExhibitControls(root, juliaHint, {
     dlaColor.value = diagramOptions.color;
     dlaBack.textContent = cca ? '1回戻る' : '1粒子戻る';
     dlaStep.textContent = cca ? '1回進む' : '1粒子進む';
-    // DBM and CCA stay at 3,000; keep the timeline inside the current model's range.
+    // DBM and CCA stop at 10,000; keep the timeline inside the current model's range.
     setInputRange(dlaTimeline, { min: dlaLimits.particles.min, max: dlaMaxParticles() });
     diagramOptions.particles = Math.min(diagramOptions.particles, dlaMaxParticles());
     updateDlaSpeed();
@@ -305,7 +297,6 @@ export function setupExhibitControls(root, juliaHint, {
   }
   dlaModel.onchange = () => {
     diagramOptions.model = Number(dlaModel.value);
-    dlaStopped.hidden = true;
     updateDlaModel();
     updateSpongeControls();
     regrowDla();
@@ -368,7 +359,6 @@ export function setupExhibitControls(root, juliaHint, {
       dlaShape.value = diagramOptions.shape;
       dlaCompare.checked = Boolean(diagramOptions.compare);
       dlaRecent.checked = Boolean(diagramOptions.showRecent);
-      dlaStopped.hidden = true;
       updateDlaStick();
       updateDlaModel();
     }

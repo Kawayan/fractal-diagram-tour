@@ -3,8 +3,10 @@ import { toViewFixed, viewUnit } from '../view/classic-view.js';
 export const classicMinLevel = -4n;
 // Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
 export const dlaModels = { walk: 0, dbm: 1, cca: 2 };
-// Only the random walk is fast enough for large clusters; the other models stay at 3,000.
-export const dlaModelMaxParticles = { [dlaModels.walk]: 100000, [dlaModels.dbm]: 3000, [dlaModels.cca]: 3000 };
+// The random walk jumps across empty space and reaches 100,000 particles. The dielectric
+// breakdown model relaxes a lattice each step, and cluster-cluster aggregation moves
+// whole clusters, so they stop at 10,000 (the number of particles in the CCA box).
+export const dlaModelMaxParticles = { [dlaModels.walk]: 100000, [dlaModels.dbm]: 10000, [dlaModels.cca]: 10000 };
 
 const iterationDegree = { initial: 3, choices: { 3: '3', 4: '4', 5: '5' } };
 const curveProgress = { initial: 1, min: 0, max: 1 };
