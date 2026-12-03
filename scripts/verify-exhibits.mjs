@@ -264,7 +264,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     if (diagram === 'quatjulia') {
       await afterPaint(diagram, () => change('#solid-slice', '40'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('slice'), '40');
-      assert.equal(await evaluate('document.querySelector("#solid-slice-value").textContent'), '0.40');
+      assert.equal(await evaluate('document.querySelector("#solid-slice-value").textContent'), 'w = 0.40');
     }
     if (diagramCatalog[diagram].solid) {
       if (diagram === 'menger' && await evaluate('document.querySelector("[data-action=sponge-inside]").ariaPressed === "false"')) {

@@ -135,8 +135,8 @@ export function setupExhibitControls(root, juliaHint, {
     if (options.slice) {
       setInputRange(solidSlice, options.slice);
       solidSlice.value = diagramOptions.slice;
-      solidSliceValue.textContent = (diagramOptions.slice / 100).toFixed(2);
-      solidSlice.setAttribute('aria-valuetext', `w = ${solidSliceValue.textContent}`);
+      solidSliceValue.textContent = `w = ${(diagramOptions.slice / 100).toFixed(2).replace('-', '−')}`;
+      solidSlice.setAttribute('aria-valuetext', solidSliceValue.textContent);
     }
     spongeInside.hidden = diagram !== 'menger';
     spongeInside.setAttribute('aria-pressed', String(Boolean(diagramOptions.inside)));

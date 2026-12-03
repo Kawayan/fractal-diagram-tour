@@ -63,13 +63,22 @@
     .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
     .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
     .diagram-list button[aria-pressed="true"] span::before { content: '✓ '; }
+    .diagram-list canvas.drawing { background: linear-gradient(100deg, #0b0d15 35%, #1d2235 50%, #0b0d15 65%) 0 0 / 300% 100%; animation: thumbnail-drawing 1.4s linear infinite; }
+    @keyframes thumbnail-drawing { from { background-position: 100% 0; } to { background-position: 0 0; } }
+    @media (prefers-reduced-motion: reduce) { .diagram-list canvas.drawing { animation: none; background: #1d2235; } }
     .diagram-info h2 { margin: 0; font-size: 1rem; }
     .diagram-info small { color: #a7f0e8; font: .73rem ui-monospace, monospace; }
     .diagram-info p { margin: 4px 0 0; color: #b6bed4; font-size: .83rem; line-height: 1.5; }
     .highlight { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .highlight button { font-weight: 600; }
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
+    .group-label, .group > label { color: #a5abc1; font-size: .85rem; }
+    /* Section names and select captions sit on their own line above the controls they name. */
+    :is(.group, .highlight) > .group-label, .group > label[for] { flex: 1 1 100%; margin: 4px 0 -2px; }
+    .group > label[for] + select { flex: 1 1 100%; }
+    .group > label:has(> input) { display: inline-flex; align-items: center; gap: 7px; }
+    .group > label:has(> input[type="checkbox"]) { color: #e8eaf8; font-size: .9rem; }
+    input[type="range"] { accent-color: #a7f0e8; }
     #dla-seed { width: 12ch; }
     .dla-note { flex: 1 1 100%; margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
     .dla-measure { display: grid; gap: 4px; flex: 1 1 100%; margin: 4px 0 0; }
@@ -79,7 +88,7 @@
     .dla-measure p { margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
     .range-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
-    .range-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
+    .range-value { color: #a7f0e8; font: 600 .95rem ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
     .range-control input { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: #a7f0e8; }
     [data-palette][aria-pressed="true"]::after { content: ' ✓'; }
     .sharing { display: grid; gap: 7px; }
@@ -179,9 +188,13 @@
               <button type="button" data-action="buddha-play" disabled>積算を再生</button>
             </div>
             <div id="path-options" class="group" hidden>
-              <label>描画世代 <input id="path-generation" type="range" step="1" disabled></label>
-              <output id="path-generation-value" aria-hidden="true"></output>
-              <label>再生方法 <select id="path-playback" disabled></select></label>
+              <div class="range-control">
+                <label class="group-label" for="path-generation">描画世代</label>
+                <output class="range-value" id="path-generation-value" aria-hidden="true"></output>
+                <input id="path-generation" type="range" step="1" disabled>
+              </div>
+              <label for="path-playback">再生方法</label>
+              <select id="path-playback" disabled></select>
               <button type="button" data-action="path-play" disabled>線を描き始める</button>
             </div>
             <form id="ford-options" class="group" hidden>
@@ -190,8 +203,11 @@
               <button type="submit" disabled>分数の接点へ移動</button>
             </form>
             <div id="tree-options" class="group" hidden>
-              <label>枝の角度 <input id="tree-angle" type="range" step="1" disabled></label>
-              <output id="tree-angle-value" aria-hidden="true"></output>
+              <div class="range-control">
+                <label class="group-label" for="tree-angle">枝の角度</label>
+                <output class="range-value" id="tree-angle-value" aria-hidden="true"></output>
+                <input id="tree-angle" type="range" step="1" disabled>
+              </div>
             </div>
             <div id="dla-options" class="group" hidden>
               <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
@@ -252,9 +268,16 @@
               <select id="flame-preset" disabled></select>
             </div>
             <div id="sponge-options" class="group" hidden>
-              <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" step="1" disabled></label>
-              <output id="sponge-depth-value" aria-hidden="true"></output>
-              <span class="slice-control" hidden><label for="solid-slice">断面の位置</label> <input id="solid-slice" type="range" step="1" disabled> <output id="solid-slice-value" aria-hidden="true"></output></span>
+              <div class="range-control">
+                <label class="group-label" for="sponge-depth" id="solid-depth-label">細分化の段階</label>
+                <output class="range-value" id="sponge-depth-value" aria-hidden="true"></output>
+                <input id="sponge-depth" type="range" step="1" disabled>
+              </div>
+              <div class="range-control" hidden>
+                <label class="group-label" for="solid-slice">断面の位置</label>
+                <output class="range-value" id="solid-slice-value" aria-hidden="true"></output>
+                <input id="solid-slice" type="range" step="1" disabled>
+              </div>
               <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
             </div>
             <div id="penrose-options" class="group" hidden>

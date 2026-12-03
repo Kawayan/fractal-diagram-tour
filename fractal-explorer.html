@@ -63,13 +63,22 @@
     .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
     .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
     .diagram-list button[aria-pressed="true"] span::before { content: '✓ '; }
+    .diagram-list canvas.drawing { background: linear-gradient(100deg, #0b0d15 35%, #1d2235 50%, #0b0d15 65%) 0 0 / 300% 100%; animation: thumbnail-drawing 1.4s linear infinite; }
+    @keyframes thumbnail-drawing { from { background-position: 100% 0; } to { background-position: 0 0; } }
+    @media (prefers-reduced-motion: reduce) { .diagram-list canvas.drawing { animation: none; background: #1d2235; } }
     .diagram-info h2 { margin: 0; font-size: 1rem; }
     .diagram-info small { color: #a7f0e8; font: .73rem ui-monospace, monospace; }
     .diagram-info p { margin: 4px 0 0; color: #b6bed4; font-size: .83rem; line-height: 1.5; }
     .highlight { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .highlight button { font-weight: 600; }
     .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .group-label { color: #a5abc1; font-size: .85rem; margin-right: 5px; }
+    .group-label, .group > label { color: #a5abc1; font-size: .85rem; }
+    /* Section names and select captions sit on their own line above the controls they name. */
+    :is(.group, .highlight) > .group-label, .group > label[for] { flex: 1 1 100%; margin: 4px 0 -2px; }
+    .group > label[for] + select { flex: 1 1 100%; }
+    .group > label:has(> input) { display: inline-flex; align-items: center; gap: 7px; }
+    .group > label:has(> input[type="checkbox"]) { color: #e8eaf8; font-size: .9rem; }
+    input[type="range"] { accent-color: #a7f0e8; }
     #dla-seed { width: 12ch; }
     .dla-note { flex: 1 1 100%; margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
     .dla-measure { display: grid; gap: 4px; flex: 1 1 100%; margin: 4px 0 0; }
@@ -79,7 +88,7 @@
     .dla-measure p { margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
     .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
     .range-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
-    .range-value { color: #a7f0e8; font-variant-numeric: tabular-nums; }
+    .range-value { color: #a7f0e8; font: 600 .95rem ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
     .range-control input { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: #a7f0e8; }
     [data-palette][aria-pressed="true"]::after { content: ' ✓'; }
     .sharing { display: grid; gap: 7px; }
@@ -179,9 +188,13 @@
               <button type="button" data-action="buddha-play" disabled>積算を再生</button>
             </div>
             <div id="path-options" class="group" hidden>
-              <label>描画世代 <input id="path-generation" type="range" step="1" disabled></label>
-              <output id="path-generation-value" aria-hidden="true"></output>
-              <label>再生方法 <select id="path-playback" disabled></select></label>
+              <div class="range-control">
+                <label class="group-label" for="path-generation">描画世代</label>
+                <output class="range-value" id="path-generation-value" aria-hidden="true"></output>
+                <input id="path-generation" type="range" step="1" disabled>
+              </div>
+              <label for="path-playback">再生方法</label>
+              <select id="path-playback" disabled></select>
               <button type="button" data-action="path-play" disabled>線を描き始める</button>
             </div>
             <form id="ford-options" class="group" hidden>
@@ -190,8 +203,11 @@
               <button type="submit" disabled>分数の接点へ移動</button>
             </form>
             <div id="tree-options" class="group" hidden>
-              <label>枝の角度 <input id="tree-angle" type="range" step="1" disabled></label>
-              <output id="tree-angle-value" aria-hidden="true"></output>
+              <div class="range-control">
+                <label class="group-label" for="tree-angle">枝の角度</label>
+                <output class="range-value" id="tree-angle-value" aria-hidden="true"></output>
+                <input id="tree-angle" type="range" step="1" disabled>
+              </div>
             </div>
             <div id="dla-options" class="group" hidden>
               <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
@@ -252,9 +268,16 @@
               <select id="flame-preset" disabled></select>
             </div>
             <div id="sponge-options" class="group" hidden>
-              <label><span id="solid-depth-label">細分化の段階</span> <input id="sponge-depth" type="range" step="1" disabled></label>
-              <output id="sponge-depth-value" aria-hidden="true"></output>
-              <span class="slice-control" hidden><label for="solid-slice">断面の位置</label> <input id="solid-slice" type="range" step="1" disabled> <output id="solid-slice-value" aria-hidden="true"></output></span>
+              <div class="range-control">
+                <label class="group-label" for="sponge-depth" id="solid-depth-label">細分化の段階</label>
+                <output class="range-value" id="sponge-depth-value" aria-hidden="true"></output>
+                <input id="sponge-depth" type="range" step="1" disabled>
+              </div>
+              <div class="range-control" hidden>
+                <label class="group-label" for="solid-slice">断面の位置</label>
+                <output class="range-value" id="solid-slice-value" aria-hidden="true"></output>
+                <input id="solid-slice" type="range" step="1" disabled>
+              </div>
               <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
             </div>
             <div id="penrose-options" class="group" hidden>
@@ -6277,25 +6300,25 @@ diagram==="dla"&&dlaComparing(diagramOptions)?"拡散律速凝集。点、直線
 spongeDepth.value=diagramOptions.depth;const{depthLabel="細分化の段階",depthValue=depth=>depth,options}=diagrams[diagram];root2.querySelector("#solid-dept\
 h-label").textContent=depthLabel;spongeDepthValue.textContent=depthValue(diagramOptions.depth);spongeDepth.setAttribute("aria-valuetext",spongeDepthValue.textContent);
 solidSlice.parentElement.hidden=!options.slice;if(options.slice){setInputRange(solidSlice,options.slice);solidSlice.value=diagramOptions.slice;solidSliceValue.textContent=
-(diagramOptions.slice/100).toFixed(2);solidSlice.setAttribute("aria-valuetext",`w = ${solidSliceValue.textContent}`)}spongeInside.hidden=diagram!=="menger";spongeInside.
-setAttribute("aria-pressed",String(Boolean(diagramOptions.inside)));spongeInside.textContent=diagramOptions.inside?"立方体の外へ戻る":"穴の中に入る"}
-function aimSponge(inside){const{yaw,pitch}=diagrams[diagram].options;Object.assign(diagramOptions,{yaw:inside?.4:yaw.initial,pitch:inside?-.22:pitch.initial});
-diagramOptions.inside=Number(inside);updateSpongeControls()}spongeDepth.oninput=()=>{diagramOptions.depth=spongeDepth.valueAsNumber;updateSpongeControls();if(diagramOptions.
-depth===0&&diagramOptions.inside)aimSponge(false);requestDraw()};penroseMode.onchange=()=>{diagramOptions.mode=Number(penroseMode.value);requestDraw()};solidSlice.
-oninput=()=>{diagramOptions.slice=solidSlice.valueAsNumber;updateSpongeControls();requestDraw()};kleinianPreset.onchange=()=>{diagramOptions.preset=Number(kleinianPreset.
-value);requestDraw()};spongeInside.onclick=()=>{if(!diagramOptions.inside&&!diagramOptions.depth)diagramOptions.depth=1;aimSponge(!diagramOptions.inside);resetView()};
-function showDlaMeasure(measures){const shapeLabels=dlaLimits.shape.choices;const measured=measures.filter(({dimension})=>dimension!==void 0);const cca=measures[0]?.
-clusters!==void 0;const waitingText=cca?`最大のクラスターが${dlaMeasureMinParticles}粒子以上になると計測します`:`付着した粒子が${dlaMeasureMinParticles}\
-個以上になると計測します`;dlaCcaStatus.hidden=!cca;if(cca){const{clusters,largest}=measures[0];dlaCcaStatus.textContent=`クラスター ${clusters.
-toLocaleString("ja-JP")} 個、最大 ${largest.toLocaleString("ja-JP")} 粒子`}const single=measures.length===1;dlaDimension.replaceChildren(...measures.map(({
-shape,dimension})=>{const span=document.createElement("span");span.style.setProperty("--series",dlaSeriesColors[shape]);const value=dimension===void 0?"計測待ち":
-`D ≈ ${dimension.toFixed(2)}`;span.textContent=single?value:`${shapeLabels[shape]} ${value}`;return span}));dlaDimensionNote.textContent=measured.length?"正方形の\
-窓の幅 r と、その中の粒子数 N の関係 N ∝ r^D から次元 D を求めます。平面のDLAでは約1.71です。":waitingText}function setDlaPlaying(value){
-clearTimeout(dlaTimer);dlaTimer=value?setTimeout(()=>{const added=dlaSpeed.valueAsNumber*dlaTickMs/1e3;setDlaCount(diagramOptions.particles+added,true);setDlaPlaying(
-diagramOptions.particles<dlaMaxParticles())},dlaTickMs):0;dlaPlay.textContent=value?"成長を停止":"成長を再生";requestDraw()}function dlaMaxParticles(){
-return dlaModelMaxParticles[diagramOptions.model]}function updateDlaCount(){const{particles,shape,compare,model}=diagramOptions;const format=value=>value.toLocaleString(
-"ja-JP");dlaParticles.textContent=model===dlaModels.cca?`合体 ${format(particles-1)} 回`:shape||compare?`追加 ${format(particles-1)} 粒子`:`${format(particles)}\
- 粒子`;dlaTimeline.value=particles;dlaTimeline.setAttribute("aria-valuetext",dlaParticles.textContent);updateDlaStepButtons()}function updateDlaStepButtons(){
+`w = ${(diagramOptions.slice/100).toFixed(2).replace("-","−")}`;solidSlice.setAttribute("aria-valuetext",solidSliceValue.textContent)}spongeInside.hidden=diagram!==
+"menger";spongeInside.setAttribute("aria-pressed",String(Boolean(diagramOptions.inside)));spongeInside.textContent=diagramOptions.inside?"立方体の外へ戻る":
+"穴の中に入る"}function aimSponge(inside){const{yaw,pitch}=diagrams[diagram].options;Object.assign(diagramOptions,{yaw:inside?.4:yaw.initial,pitch:inside?
+-.22:pitch.initial});diagramOptions.inside=Number(inside);updateSpongeControls()}spongeDepth.oninput=()=>{diagramOptions.depth=spongeDepth.valueAsNumber;updateSpongeControls();
+if(diagramOptions.depth===0&&diagramOptions.inside)aimSponge(false);requestDraw()};penroseMode.onchange=()=>{diagramOptions.mode=Number(penroseMode.value);requestDraw()};
+solidSlice.oninput=()=>{diagramOptions.slice=solidSlice.valueAsNumber;updateSpongeControls();requestDraw()};kleinianPreset.onchange=()=>{diagramOptions.preset=Number(
+kleinianPreset.value);requestDraw()};spongeInside.onclick=()=>{if(!diagramOptions.inside&&!diagramOptions.depth)diagramOptions.depth=1;aimSponge(!diagramOptions.
+inside);resetView()};function showDlaMeasure(measures){const shapeLabels=dlaLimits.shape.choices;const measured=measures.filter(({dimension})=>dimension!==void 0);
+const cca=measures[0]?.clusters!==void 0;const waitingText=cca?`最大のクラスターが${dlaMeasureMinParticles}粒子以上になると計測します`:`付着\
+した粒子が${dlaMeasureMinParticles}個以上になると計測します`;dlaCcaStatus.hidden=!cca;if(cca){const{clusters,largest}=measures[0];dlaCcaStatus.
+textContent=`クラスター ${clusters.toLocaleString("ja-JP")} 個、最大 ${largest.toLocaleString("ja-JP")} 粒子`}const single=measures.length===1;dlaDimension.
+replaceChildren(...measures.map(({shape,dimension})=>{const span=document.createElement("span");span.style.setProperty("--series",dlaSeriesColors[shape]);const value=dimension===
+void 0?"計測待ち":`D ≈ ${dimension.toFixed(2)}`;span.textContent=single?value:`${shapeLabels[shape]} ${value}`;return span}));dlaDimensionNote.textContent=
+measured.length?"正方形の窓の幅 r と、その中の粒子数 N の関係 N ∝ r^D から次元 D を求めます。平面のDLAでは約1.71です。":
+waitingText}function setDlaPlaying(value){clearTimeout(dlaTimer);dlaTimer=value?setTimeout(()=>{const added=dlaSpeed.valueAsNumber*dlaTickMs/1e3;setDlaCount(diagramOptions.
+particles+added,true);setDlaPlaying(diagramOptions.particles<dlaMaxParticles())},dlaTickMs):0;dlaPlay.textContent=value?"成長を停止":"成長を再生";requestDraw()}
+function dlaMaxParticles(){return dlaModelMaxParticles[diagramOptions.model]}function updateDlaCount(){const{particles,shape,compare,model}=diagramOptions;const format=value=>value.
+toLocaleString("ja-JP");dlaParticles.textContent=model===dlaModels.cca?`合体 ${format(particles-1)} 回`:shape||compare?`追加 ${format(particles-1)} 粒子`:
+`${format(particles)} 粒子`;dlaTimeline.value=particles;dlaTimeline.setAttribute("aria-valuetext",dlaParticles.textContent);updateDlaStepButtons()}function updateDlaStepButtons(){
 const count=dlaTimeline.valueAsNumber;dlaBack.disabled=dlaTimeline.disabled||count<=dlaLimits.particles.min;dlaStep.disabled=dlaTimeline.disabled||count>=dlaMaxParticles()}
 function clearDlaHighlight(){clearTimeout(dlaHighlightTimer);dlaHighlightFrom=void 0}function setDlaCount(count,markAdded=false){const previous=diagramOptions.particles;
 diagramOptions.particles=Math.max(dlaLimits.particles.min,Math.min(dlaMaxParticles(),count));clearDlaHighlight();if(markAdded&&diagramOptions.showRecent&&diagramOptions.
@@ -6378,7 +6401,8 @@ startY+deltaY,middleZoom+(target.zoom-middleZoom)*amount)}}}var stage=document.q
 querySelector("#diagram-picker");var panelToggle=document.querySelector(".panel-toggle");var message=document.querySelector("#message");var messageText=document.
 querySelector("#message-text");var retryButton=document.querySelector('[data-action="retry"]');var zoomReadout=document.querySelector("#zoom");var autoSpeedInput=document.
 querySelector("#auto-speed");var autoSpeedReadout=document.querySelector("#auto-speed-value");var highlightButtons=[...document.querySelectorAll("[data-highligh\
-t]")];var tourButton=document.querySelector('[data-action="tour"]');var reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");var fullscreenButton=document.
+t]")];var tourButton=document.querySelector('[data-action="tour"]');var reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");if(window.matchMedia?.(
+"(hover: none) and (pointer: coarse)").matches){document.querySelector("#instructions").textContent="ピンチでズーム、ドラッグで移動"}var fullscreenButton=document.
 querySelector('[data-action="fullscreen"]');var recordButton=document.querySelector('[data-action="record"]');var exhibitPanel=document.querySelector("#exhibit-\
 controls");var buttons=[...document.querySelectorAll("button[disabled]")].filter(button=>button!==recordButton&&!exhibitPanel.contains(button));var fragmentShader=`\
 
@@ -6568,12 +6592,13 @@ if(name!==diagram)selectDiagram(name)};diagramList.append(button);return button}
 true;diagramPicker.removeEventListener("toggle",drawThumbnails);const width2=128;const height2=72;for(const button of diagramButtons){const thumbnail=button.querySelector(
 "canvas");const name=button.dataset.diagram;const view=initialClassicView(name);const pattern=diagrams[name].pattern;if(pattern!==void 0){const thumbnailRenderer=createCanvasRenderer(
 thumbnail);thumbnailRenderer.resize(width2,height2);updateOffsets(initialX,initialY);thumbnailRenderer.draw(width2/height2,0,offsets,0,pattern)}else if(diagrams[name].
-raster){thumbnail.width=width2;thumbnail.height=height2;const thumbnailRenderer=createMandelbrotRenderer((_2,image)=>{thumbnail.getContext("2d").putImageData(image,
-0,0);thumbnailRenderer.dispose()},error=>{thumbnailRenderer.dispose();console.warn("Fractal thumbnail could not be drawn.",error)});const options=initialExhibitOptions(
-name);if(name==="dla")options.particles=450;thumbnailRenderer.draw({name,options,preview:name!=="mandelbrot",thumbnail:true,view,width:width2,height:height2,scale:worldSpan(
-name,width2/height2),palette:name==="rauzy"?palettes[0].geometry:palettes[0].escape})}else if(diagrams[name].solid){const thumbnailRenderer=createClassicRenderer(
-thumbnail,console.warn);try{thumbnailRenderer.resize(width2,height2);thumbnailRenderer.draw(name,view,0,true)}catch{}finally{thumbnailRenderer.dispose()}}else{const thumbnailRenderer=createClassicRenderer(
-thumbnail,console.warn);thumbnailRenderer.resize(width2,height2);thumbnailRenderer.draw(name,view,0)}}}diagramPicker.addEventListener("toggle",drawThumbnails);requestAnimationFrame(
+raster){thumbnail.width=width2;thumbnail.height=height2;thumbnail.classList.add("drawing");const thumbnailRenderer=createMandelbrotRenderer((_2,image)=>{thumbnail.
+getContext("2d").putImageData(image,0,0);thumbnail.classList.remove("drawing");thumbnailRenderer.dispose()},error=>{thumbnail.classList.remove("drawing");thumbnailRenderer.
+dispose();console.warn("Fractal thumbnail could not be drawn.",error)});const options=initialExhibitOptions(name);if(name==="dla")options.particles=450;thumbnailRenderer.
+draw({name,options,preview:name!=="mandelbrot",thumbnail:true,view,width:width2,height:height2,scale:worldSpan(name,width2/height2),palette:name==="rauzy"?palettes[0].
+geometry:palettes[0].escape})}else if(diagrams[name].solid){const thumbnailRenderer=createClassicRenderer(thumbnail,console.warn);try{thumbnailRenderer.resize(width2,
+height2);thumbnailRenderer.draw(name,view,0,true)}catch{}finally{thumbnailRenderer.dispose()}}else{const thumbnailRenderer=createClassicRenderer(thumbnail,console.
+warn);thumbnailRenderer.resize(width2,height2);thumbnailRenderer.draw(name,view,0)}}}diagramPicker.addEventListener("toggle",drawThumbnails);requestAnimationFrame(
 drawThumbnails);const paletteButtons=buttons.filter(button=>button.dataset.palette!==void 0);function setPalette(next){palette=next;for(const button of paletteButtons){
 button.setAttribute("aria-pressed",String(Number(button.dataset.palette)===palette))}requestDraw()}for(const selected of paletteButtons){selected.onclick=()=>setPalette(
 Number(selected.dataset.palette))}const shareButton=document.querySelector('[data-action="share"]');const shareLink=document.querySelector("#share-link");const shareInput=shareLink.
