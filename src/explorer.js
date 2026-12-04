@@ -1,14 +1,17 @@
 import { createCanvasRenderer } from './rendering/canvas-renderer.js';
 import { createWebGLRenderer } from './rendering/pattern-webgl-renderer.js';
 import { createClassicRenderer } from './rendering/classic-renderer.js';
-import { classicMinLevel, diagrams, initialExhibitOptions, worldSpan } from './diagrams/diagram-catalog.js';
+import { classicMinLevel, diagrams, initialClassicView, patternIndex, worldSpan } from './diagrams/diagram-catalog.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './view/classic-view.js';
-import { palettes } from './rendering/palettes.js';
-import { createMandelbrotRenderer } from './rendering/raster/raster-renderer.js';
-import { decodeSharedView, encodeSharedView } from './view/shared-view.js';
+import { initialPatternView, patternOffsets, patternUnit, toPatternFixed } from './view/pattern-view.js';
+import { decodeSharedView } from './view/shared-view.js';
 import { dlaComparing, dlaPanels } from './view/dla-layout.js';
+import { palettes } from './rendering/palettes.js';
 import { setupRecording } from './ui/recording.js';
 import { setupExhibitControls } from './ui/exhibit-controls.js';
+import { setupDiagramPicker } from './ui/diagram-picker.js';
+import { setupFullscreen } from './ui/fullscreen.js';
+import { setupSharing } from './ui/sharing.js';
 import { planTour, smoothMotion } from './view/camera-motion.js';
 import { kleinianScale, kleinianSliceChoice } from './diagrams/kleinian.js';
 import { insideMaskitSlice, maskitCenter } from './diagrams/maskit.js';
@@ -37,72 +40,11 @@ const exhibitPanel = document.querySelector('#exhibit-controls');
 const buttons = [...document.querySelectorAll('button[disabled]')]
   .filter((button) => button !== recordButton && !exhibitPanel.contains(button));
 
-// A pattern exhibit with a kind option draws the tile that many places after its own.
-const patternIndex = (name, options) => diagrams[name].pattern + (options?.kind ?? 0);
-
-function setupFullscreen() {
-  const root = document.documentElement;
-  const expanded = () => root.classList.contains('explorer-fullscreen');
-  const native = () => document.fullscreenElement === stage;
-  let pending = false;
-  let previousScrollY = 0;
-
-  function updateButton() {
-    fullscreenButton.textContent = native() || expanded() ? '全画面を終了' : '全画面';
-  }
-
-  function setExpanded(value) {
-    if (value) previousScrollY = window.scrollY;
-    root.classList.toggle('explorer-fullscreen', value);
-    if (!value) window.scrollTo(0, previousScrollY);
-    updateButton();
-    fullscreenButton.focus({ preventScroll: true });
-  }
-
-  fullscreenButton.onclick = async () => {
-    if (pending) return;
-    pending = true;
-    try {
-      if (native()) {
-        await document.exitFullscreen();
-      } else if (expanded()) {
-        setExpanded(false);
-      } else if (stage.requestFullscreen) {
-        try {
-          await stage.requestFullscreen();
-        } catch {
-          setExpanded(true);
-        }
-      } else {
-        setExpanded(true);
-      }
-    } finally {
-      pending = false;
-    }
-  };
-
-  document.addEventListener('fullscreenchange', updateButton);
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !expanded()) return;
-    event.preventDefault();
-    setExpanded(false);
-  });
-}
-
 async function start() {
   let renderer;
   let useWebGL = true;
 
-  // Store the center in fixed point relative to the current power of two.
-  // The GPU receives only offsets modulo each layer's tile width.
-  const unit = 2n ** 44n;
-  const asFixed = (value) => BigInt(Math.round(value * Number(unit)));
-  const initialX = asFixed(0.17);
-  const initialY = asFixed(-0.11);
-  let x = initialX;
-  let y = initialY;
-  let level = 0n;
-  let phase = 0;
+  let patternView = initialPatternView();
   let width = 1;
   let height = 1;
   let frame = 0;
@@ -126,7 +68,7 @@ async function start() {
   let tour;
   let zoomAnimation;
   const pointers = new Map();
-  const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
+  const offsets = patternOffsets(patternView);
   const recording = setupRecording(
     recordButton, document.querySelector('#recording-download'), document.querySelector('#recording-status'),
     () => ({ width, height }),
@@ -139,23 +81,14 @@ async function start() {
     comparingDla,
   );
 
-  const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
-  function updateOffsets(centerX, centerY) {
-    for (let index = 0; index < offsets.length; index++) {
-      const period = unit << BigInt(5 - index);
-      offsets[index].x = offset(centerX, period);
-      offsets[index].y = offset(centerY, period);
-    }
-  }
-
-  function initialClassicView(name) {
-    const { centerX = 0n, centerY = 0n } = diagrams[name];
-    return { x: centerX, y: centerY, level: 0n, phase: 0 };
+  const currentView = () => isPattern() ? patternView : classicView;
+  function setView(view) {
+    if (isPattern()) patternView = view;
+    else classicView = view;
   }
 
   function drawPattern() {
-    updateOffsets(x, y);
-    renderer.draw(width / height, phase, offsets, palette, patternIndex(diagram, exhibitControls.options));
+    renderer.draw(width / height, patternView.phase, patternOffsets(patternView, offsets), palette, patternIndex(diagram, exhibitControls.options));
     recording.capture(canvas, requestDraw);
   }
 
@@ -174,9 +107,7 @@ async function start() {
     if (tour && !tour.paused) {
       tour.start ??= now - tour.elapsed;
       tour.elapsed = Math.max(tour.elapsed, Math.min(tour.plan.duration, now - tour.start));
-      const view = tour.plan.viewAt(tour.elapsed);
-      if (isPattern()) ({ x, y, level, phase } = view);
-      else classicView = view;
+      setView(tour.plan.viewAt(tour.elapsed));
       if (tour.elapsed >= tour.plan.duration) {
         // This frame draws the arrival view at full resolution.
         tour = undefined;
@@ -205,8 +136,8 @@ async function start() {
         dragPreview, exhibitControls.renderOptions);
       if (!isRaster()) recording.capture(classicCanvas);
     }
-    const zoomLevel = isPattern() ? level : classicView.level;
-    const zoomPhase = isPattern() ? phase : classicView.phase;
+    const zoomLevel = isPattern() ? patternView.level : classicView.level;
+    const zoomPhase = currentView().phase;
     const multiplier = 2 ** zoomPhase;
     const zoomText = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
@@ -348,9 +279,9 @@ async function start() {
       }
       return;
     }
-    const scale = 2 ** -phase;
-    x += asFixed(screenX * scale);
-    y += asFixed(screenY * scale);
+    const scale = 2 ** -patternView.phase;
+    patternView.x += toPatternFixed(screenX * scale);
+    patternView.y += toPatternFixed(screenY * scale);
     requestDraw();
   }
 
@@ -382,15 +313,14 @@ async function start() {
       requestDraw();
       return;
     }
-    const shift = 2 ** -phase - 2 ** -(phase + delta);
-    x += asFixed(screenX * shift);
-    y += asFixed(screenY * shift);
-    phase += delta;
-    const whole = Math.floor(phase);
-    x <<= BigInt(whole);
-    y <<= BigInt(whole);
-    level += BigInt(whole);
-    phase -= whole;
+    const view = patternView;
+    const next = view.phase + delta;
+    const shift = 2 ** -view.phase - 2 ** -next;
+    const whole = Math.floor(next);
+    view.x = (view.x + toPatternFixed(screenX * shift)) << BigInt(whole);
+    view.y = (view.y + toPatternFixed(screenY * shift)) << BigInt(whole);
+    view.level += BigInt(whole);
+    view.phase = next - whole;
     requestDraw();
   }
 
@@ -417,10 +347,7 @@ async function start() {
     zoomAnimation = undefined;
     stopPreview();
     classicRenderer?.cancel();
-    x = initialX;
-    y = initialY;
-    level = 0n;
-    phase = 0;
+    patternView = initialPatternView();
     classicView = initialClassicView(diagram);
     stopTour();
     setAuto(false);
@@ -460,11 +387,10 @@ async function start() {
     const pattern = isPattern();
     const span = pattern ? 1 : worldSpan(diagram, aspect);
     const [, targetX, targetY, zoom] = landmark;
-    const fixed = pattern ? asFixed : toViewFixed;
+    const fixed = pattern ? toPatternFixed : toViewFixed;
     const yAtLandmark = typeof targetY === 'function' ? targetY(exhibitControls.options) : targetY;
     const target = { x: fixed(targetX), y: fixed(yAtLandmark), zoom };
-    const view = pattern ? { x, y, level, phase } : classicView;
-    const plan = planTour(view, target, span * Math.min(1, aspect), pattern ? unit : viewUnit);
+    const plan = planTour(currentView(), target, span * Math.min(1, aspect), pattern ? patternUnit : viewUnit);
     tour = { plan, index, elapsed: reducedMotion?.matches ? plan.duration : 0, paused: false };
     updateTourControls();
     requestDraw();
@@ -608,8 +534,7 @@ async function start() {
     rasterFrameReady = false;
     if (shared) {
       setPalette(shared.palette);
-      if (isPattern()) ({ x, y, level, phase } = shared.camera);
-      else classicView = shared.camera;
+      setView(shared.camera);
     }
     exhibitControls.select(name, shared?.options, Boolean(mandelbrotReturn));
     updateTourControls();
@@ -621,89 +546,9 @@ async function start() {
     }
   }
 
-  const diagramList = diagramPicker.querySelector('.diagram-list');
-  const diagramFilter = document.querySelector('#diagram-filter');
-  diagramFilter.onchange = () => {
-    const group = diagramFilter.value;
-    for (const button of diagramButtons) button.hidden = group !== 'all' && diagrams[button.dataset.diagram].group !== group;
-    diagramList.scrollTop = 0;
-  };
-  let thumbnailsDrawn = false;
-  const diagramButtons = Object.entries(diagrams).map(([name, { label }]) => {
-    const button = document.createElement('button');
-    const thumbnail = document.createElement('canvas');
-    const title = document.createElement('span');
-    title.textContent = label;
-    thumbnail.setAttribute('aria-hidden', 'true');
-    button.type = 'button';
-    button.dataset.diagram = name;
-    button.disabled = true;
-    button.setAttribute('aria-pressed', String(name === diagram));
-    button.append(thumbnail, title);
-    button.onclick = () => {
-      diagramPicker.open = false;
-      diagramPicker.querySelector('summary').focus();
-      if (name !== diagram) selectDiagram(name);
-    };
-    diagramList.append(button);
-    return button;
+  const diagramButtons = setupDiagramPicker(diagramPicker, document.querySelector('#diagram-filter'), diagram, (name) => {
+    if (name !== diagram) selectDiagram(name);
   });
-
-  function drawThumbnails() {
-    if (thumbnailsDrawn || !diagramPicker.open) return;
-    thumbnailsDrawn = true;
-    diagramPicker.removeEventListener('toggle', drawThumbnails);
-    const width = 128;
-    const height = 72;
-    for (const button of diagramButtons) {
-      const thumbnail = button.querySelector('canvas');
-      const name = button.dataset.diagram;
-      const view = initialClassicView(name);
-      const pattern = diagrams[name].pattern;
-      if (pattern !== undefined) {
-        const thumbnailRenderer = createCanvasRenderer(thumbnail);
-        thumbnailRenderer.resize(width, height);
-        updateOffsets(initialX, initialY);
-        thumbnailRenderer.draw(width / height, 0, offsets, 0, patternIndex(name, initialExhibitOptions(name)));
-      } else if (diagrams[name].raster) {
-        thumbnail.width = width;
-        thumbnail.height = height;
-        // Raster thumbnails arrive from the worker later; mark them until then.
-        thumbnail.classList.add('drawing');
-        const thumbnailRenderer = createMandelbrotRenderer((_, image) => {
-          thumbnail.getContext('2d').putImageData(image, 0, 0);
-          thumbnail.classList.remove('drawing');
-          thumbnailRenderer.dispose();
-        }, (error) => {
-          thumbnail.classList.remove('drawing');
-          thumbnailRenderer.dispose();
-          console.warn('Fractal thumbnail could not be drawn.', error);
-        });
-        const options = initialExhibitOptions(name);
-        if (name === 'dla') options.particles = 450;
-        thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot', thumbnail: true,
-          view, width, height, scale: worldSpan(name, width / height),
-          palette: palettes[0][diagrams[name].rasterPalette ?? 'escape'] });
-      } else if (diagrams[name].solid) {
-        const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
-        try {
-          thumbnailRenderer.resize(width, height);
-          thumbnailRenderer.draw(name, view, 0, true);
-        } catch {
-          // Keep the labeled tile available so selection can explain the WebGL requirement.
-        } finally {
-          thumbnailRenderer.dispose();
-        }
-      } else {
-        const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
-        thumbnailRenderer.resize(width, height);
-        thumbnailRenderer.draw(name, view, 0);
-      }
-    }
-  }
-
-  diagramPicker.addEventListener('toggle', drawThumbnails);
-  requestAnimationFrame(drawThumbnails);
 
   const paletteButtons = buttons.filter((button) => button.dataset.palette !== undefined);
   function setPalette(next) {
@@ -718,58 +563,15 @@ async function start() {
     selected.onclick = () => setPalette(Number(selected.dataset.palette));
   }
 
-  const shareButton = document.querySelector('[data-action="share"]');
-  const shareLink = document.querySelector('#share-link');
-  const shareInput = shareLink.querySelector('input');
-  const shareStatus = document.querySelector('#share-status');
-  shareButton.onclick = () => {
-    const url = location.protocol === 'file:'
-      ? new URL('https://kawayan.github.io/fractal-diagram-tour/')
-      : new URL(location.href);
-    url.hash = encodeSharedView(diagram, palette, isPattern() ? { x, y, level, phase } : classicView, exhibitControls.options);
-    if (!decodeSharedView(url.hash, diagrams, palettes.length)) {
-      shareStatus.textContent = 'この倍率の構図は共有リンクにできません。';
-      return;
-    }
-    shareInput.value = url.href;
-    shareLink.hidden = false;
-    shareButton.setAttribute('aria-expanded', 'true');
-    shareStatus.textContent = '';
-    shareInput.focus();
-    shareInput.select();
-  };
-  document.querySelector('[data-action="copy"]').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(shareInput.value);
-      shareStatus.textContent = 'リンクをコピーしました。';
-    } catch {
-      shareInput.focus();
-      shareInput.select();
-      shareStatus.textContent = '選択したURLを手動でコピーできます。';
-    }
-  };
-  document.querySelector('[data-action="png"]').onclick = () => {
-    if (isRaster() && (!rasterFrameReady || (diagram === 'logisticBifurcation' && !classicRenderer.hasNativePixels))) {
-      shareStatus.textContent = '描画が表示されたらPNGを保存できます。';
-      return;
-    }
-    if (isPattern()) drawPattern();
-    if (diagram === 'lorenz') classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
-    const surface = isPattern() ? canvas : classicCanvas;
-    surface.toBlob((blob) => {
-      if (!blob) {
-        shareStatus.textContent = 'PNGを作成できませんでした。';
-        return;
-      }
-      const download = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      download.href = url;
-      download.download = 'fractal.png';
-      download.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      shareStatus.textContent = 'PNGのダウンロードを開始しました。';
-    }, 'image/png');
-  };
+  setupSharing({
+    sharedView: () => [diagram, palette, currentView(), exhibitControls.options],
+    pngSurface() {
+      if (isRaster() && (!rasterFrameReady || (diagram === 'logisticBifurcation' && !classicRenderer.hasNativePixels))) return;
+      if (isPattern()) drawPattern();
+      if (diagram === 'lorenz') classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
+      return isPattern() ? canvas : classicCanvas;
+    },
+  });
 
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
@@ -881,7 +683,7 @@ async function start() {
   await (restoreSharedView() ?? selectDiagram(diagram));
 }
 
-setupFullscreen();
+setupFullscreen(stage, fullscreenButton);
 panelToggle.onclick = () => {
   const collapsed = document.querySelector('#workspace').classList.toggle('panel-collapsed');
   panelToggle.setAttribute('aria-expanded', String(!collapsed));

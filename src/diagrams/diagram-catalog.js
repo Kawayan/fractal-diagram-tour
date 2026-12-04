@@ -397,6 +397,16 @@ export function initialExhibitOptions(name) {
   if (options) return Object.fromEntries(Object.entries(options).map(([key, { initial }]) => [key, initial]));
 }
 
+// A pattern exhibit with a kind option draws the tile that many places after its own.
+export function patternIndex(name, options) {
+  return diagrams[name].pattern + (options?.kind ?? 0);
+}
+
+export function initialClassicView(name) {
+  const { centerX = 0n, centerY = 0n } = diagrams[name];
+  return { x: centerX, y: centerY, level: 0n, phase: 0 };
+}
+
 export function worldSpan(name, aspect) {
   const { span, narrowAspect = 0.80 } = diagrams[name];
   return span * Math.max(1, narrowAspect / aspect);
