@@ -6707,149 +6707,138 @@ error=true;if(next.recorder.state==="recording")next.recorder.stop();save(next)}
 button.onclick=()=>{if(session)stop();else if(supported&&ready)begin()};updateButton();return{capture,setReady(value){ready=value;updateButton()}}}function advanceCurvePlayback(options,generation,elapsed,duration=4500){const mode=options.playback??curvePlaybackModes.once;if(options.progress===1){if(mode===
 curvePlaybackModes.once)return false;if(mode===curvePlaybackModes.generations){options.generation=options.generation<generation.max?options.generation+1:generation.
 min}options.progress=0}options.progress=Math.min(1,options.progress+Math.min(100,Math.max(0,elapsed))/duration);return options.progress<1||mode!==curvePlaybackModes.
-once}var dlaTickMs=100;var dlaHighlightMs=450;var dlaSeriesColors=["#a7f0e8","#f5c26b","#f58f9d"];var ccaColorChoices={0:"クラスターごと",1:"中心からの距離",
-2:"クラスターの大きさ"};function setupExhibitControls(root2,juliaHint,{getCanvas,requestDraw,invalidateRaster,previewMotion,resetView,moveToLandmark,prepareJuliaPicking,
-openJulia,returnToMandelbrot,openLimitSet}){let diagram;let diagramOptions;let pickingJulia=false;let pathPlaying=false;let pathTime;let dlaTimer=0;let dlaHighlightTimer=0;
-let dlaHighlightFrom;let buddhaTimer=0;const inputs=[...root2.querySelectorAll("button[disabled], input[disabled], select[disabled]")];const juliaPresets2=diagrams.
-julia.presets;const juliaSource=root2.querySelector("#julia-source");const juliaPick=juliaSource.querySelector("button");const juliaOptions=root2.querySelector(
-"#julia-options");const juliaPreset=root2.querySelector("#julia-preset");const juliaBack=juliaOptions.querySelector("button");const maskitSource=root2.querySelector(
-"#maskit-source");const maskitPick=maskitSource.querySelector("button");const pathOptions=root2.querySelector("#path-options");const pathGeneration=root2.querySelector(
-"#path-generation");const pathGenerationValue=root2.querySelector("#path-generation-value");const pathPlay=pathOptions.querySelector("button");const pathPlayback=root2.
-querySelector("#path-playback");const lorenzProgress=root2.querySelector("#lorenz-progress");const lorenzProgressValue=root2.querySelector("#lorenz-progress-val\
-ue");const takagiOptions=root2.querySelector("#takagi-options");const takagiTerms=root2.querySelector("#takagi-terms");const takagiTermsValue=root2.querySelector(
-"#takagi-terms-value");const fordOptions=root2.querySelector("#ford-options");const fordNumerator=root2.querySelector("#ford-numerator");const fordDenominator=root2.
-querySelector("#ford-denominator");const degreeOptions=root2.querySelector("#degree-options");const degreeSelect=root2.querySelector("#iteration-degree");const buddhaOptions=root2.
-querySelector("#buddha-options");const buddhaPlay=buddhaOptions.querySelector("button");const buddhaSamples=root2.querySelector("#buddha-samples");const treeOptions=root2.
-querySelector("#tree-options");const treeAngle=root2.querySelector("#tree-angle");const treeAngleValue=root2.querySelector("#tree-angle-value");const dlaOptions=root2.
-querySelector("#dla-options");const dlaSeed=root2.querySelector("#dla-seed");const dlaShape=root2.querySelector("#dla-shape");const dlaParticles=root2.querySelector(
-"#dla-particles");const dlaPlay=dlaOptions.querySelector('[data-action="dla-play"]');const dlaSpeed=root2.querySelector("#dla-speed");const dlaSpeedValue=root2.
-querySelector("#dla-speed-value");const dlaTimeline=root2.querySelector("#dla-timeline");const dlaBack=dlaOptions.querySelector('[data-action="dla-back"]');const dlaStep=dlaOptions.
-querySelector('[data-action="dla-step"]');const dlaRecent=root2.querySelector("#dla-recent");const dlaCompare=root2.querySelector("#dla-compare");const dlaStick=root2.
-querySelector("#dla-stick");const dlaStickValue=root2.querySelector("#dla-stick-value");const dlaColor=root2.querySelector("#dla-color");const dlaModel=root2.querySelector(
-"#dla-model");const dlaStickControl=root2.querySelector("#dla-stick-control");const dlaEtaControl=root2.querySelector("#dla-eta-control");const dlaEta=root2.querySelector(
-"#dla-eta");const dlaEtaValue=root2.querySelector("#dla-eta-value");const dlaModelHint=root2.querySelector("#dla-model-hint");const dlaCcaHint=root2.querySelector(
-"#dla-cca-hint");const dlaCcaStatus=root2.querySelector("#dla-cca-status");const dlaDimension=root2.querySelector("#dla-dimension");const dlaDimensionNote=root2.
-querySelector("#dla-dimension-note");const flameOptions=root2.querySelector("#flame-options");const flamePreset=root2.querySelector("#flame-preset");const gumowskiMiraMu=root2.
-querySelector("#gumowski-mira-mu");const plantPreset=root2.querySelector("#plant-preset");const kleinianPreset=root2.querySelector("#kleinian-preset");const hyperbolicTiling=root2.
-querySelector("#hyperbolic-tiling");const turingKind=root2.querySelector("#turing-kind");const solidSlice=root2.querySelector("#solid-slice");const solidSliceValue=root2.
-querySelector("#solid-slice-value");const automatonRule=root2.querySelector("#automaton-rule");const penroseMode=root2.querySelector("#penrose-mode");const spongeOptions=root2.
-querySelector("#sponge-options");const spongeDepth=root2.querySelector("#sponge-depth");const spongeDepthValue=root2.querySelector("#sponge-depth-value");const spongeInside=spongeOptions.
-querySelector("button");const dlaLimits=diagrams.dla.options;const buddhaSamplesRange=diagrams.buddha.options.samples;const fordFraction=diagrams.ford.fraction;
-function setInputRange(input,{min,max}){input.min=min;input.max=max}function setSelectChoices(select,choices){select.replaceChildren(...Object.entries(choices).
-map(([value,label])=>new Option(label,value)))}setSelectChoices(pathPlayback,diagrams.dragon.options.playback.choices);lorenzProgress.max=lorenzDuration*10;setInputRange(
-dlaSeed,dlaLimits.seed);setInputRange(dlaTimeline,dlaLimits.particles);setInputRange(dlaStick,dlaLimits.stick);setInputRange(dlaEta,dlaLimits.eta);setInputRange(
-fordNumerator,{min:0,max:fordFraction.maxDenominator});setInputRange(fordDenominator,{min:1,max:fordFraction.maxDenominator});setInputRange(takagiTerms,diagrams.
-takagi.options.terms);fordNumerator.value=fordFraction.numerator;fordDenominator.value=fordFraction.denominator;setSelectChoices(dlaShape,dlaLimits.shape.choices);
-setSelectChoices(dlaColor,dlaLimits.color.choices);setSelectChoices(dlaModel,dlaLimits.model.choices);setSelectChoices(flamePreset,diagrams.flame.options.preset.
-choices);setSelectChoices(gumowskiMiraMu,diagrams.gumowskiMira.options.mu.choices);setSelectChoices(plantPreset,diagrams.plant.options.preset.choices);setSelectChoices(
-kleinianPreset,diagrams.kleinian.options.preset.choices);setSelectChoices(hyperbolicTiling,diagrams.hyperbolic.options.tiling.choices);setSelectChoices(turingKind,
-diagrams.turing.options.kind.choices);setSelectChoices(automatonRule,diagrams.automaton.options.rule.choices);setSelectChoices(penroseMode,diagrams.penrose.options.
-mode.choices);juliaPreset.prepend(...juliaPresets2.map(({label},index)=>new Option(label,String(index))));function updateSpongeControls(){const{solid,options}=diagrams[diagram];
-spongeOptions.hidden=!solid||!options.depth;getCanvas().setAttribute("aria-label",solid?`${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`:
-diagram==="dla"&&dlaComparing(diagramOptions)?"拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキーでズーム":
-"フラクタル。矢印キーで移動、プラス・マイナスキーでズーム");if(spongeOptions.hidden)return;setInputRange(spongeDepth,options.depth);
-spongeDepth.value=diagramOptions.depth;const{depthLabel="細分化の段階",depthValue=depth=>depth}=diagrams[diagram];root2.querySelector("#solid-depth-label").
-textContent=depthLabel;spongeDepthValue.textContent=depthValue(diagramOptions.depth);spongeDepth.setAttribute("aria-valuetext",spongeDepthValue.textContent);solidSlice.
-parentElement.hidden=!options.slice;if(options.slice){setInputRange(solidSlice,options.slice);solidSlice.value=diagramOptions.slice;solidSliceValue.textContent=
-`w = ${(diagramOptions.slice/100).toFixed(2).replace("-","−")}`;solidSlice.setAttribute("aria-valuetext",solidSliceValue.textContent)}spongeInside.hidden=diagram!==
-"menger";spongeInside.setAttribute("aria-pressed",String(Boolean(diagramOptions.inside)));spongeInside.textContent=diagramOptions.inside?"立方体の外へ戻る":
-"穴の中に入る"}function aimSponge(inside){const{yaw,pitch}=diagrams[diagram].options;Object.assign(diagramOptions,{yaw:inside?.4:yaw.initial,pitch:inside?
--.22:pitch.initial});if(diagram!=="lorenz")diagramOptions.inside=Number(inside);updateSpongeControls()}spongeDepth.oninput=()=>{diagramOptions.depth=spongeDepth.
-valueAsNumber;updateSpongeControls();if(diagramOptions.depth===0&&diagramOptions.inside)aimSponge(false);requestDraw()};penroseMode.onchange=()=>{diagramOptions.
-mode=Number(penroseMode.value);requestDraw()};solidSlice.oninput=()=>{diagramOptions.slice=solidSlice.valueAsNumber;updateSpongeControls();requestDraw()};kleinianPreset.
-onchange=()=>{diagramOptions.preset=Number(kleinianPreset.value);requestDraw()};spongeInside.onclick=()=>{if(!diagramOptions.inside&&!diagramOptions.depth)diagramOptions.
-depth=1;aimSponge(!diagramOptions.inside);resetView()};function showDlaMeasure(measures){const shapeLabels=dlaLimits.shape.choices;const measured=measures.filter(
-({dimension})=>dimension!==void 0);const cca=measures[0]?.clusters!==void 0;const waitingText=cca?`最大のクラスターが${dlaMeasureMinParticles}粒子以上になると計\
-測します`:`付着した粒子が${dlaMeasureMinParticles}個以上になると計測します`;dlaCcaStatus.hidden=!cca;if(cca){const{clusters,largest}=measures[0];
-dlaCcaStatus.textContent=`クラスター ${clusters.toLocaleString("ja-JP")} 個、最大 ${largest.toLocaleString("ja-JP")} 粒子`}const single=measures.length===
-1;dlaDimension.replaceChildren(...measures.map(({shape,dimension})=>{const span=document.createElement("span");span.style.setProperty("--series",dlaSeriesColors[shape]);
-const value=dimension===void 0?"計測待ち":`D ≈ ${dimension.toFixed(2)}`;span.textContent=single?value:`${shapeLabels[shape]} ${value}`;return span}));dlaDimensionNote.
-textContent=measured.length?"正方形の窓の幅 r と、その中の粒子数 N の関係 N ∝ r^D から次元 D を求めます。平面のDLAでは約1.71です。":
-waitingText}function setDlaPlaying(value){clearTimeout(dlaTimer);dlaTimer=value?setTimeout(()=>{const added=dlaSpeed.valueAsNumber*dlaTickMs/1e3;setDlaCount(diagramOptions.
-particles+added,true);setDlaPlaying(diagramOptions.particles<dlaMaxParticles())},dlaTickMs):0;dlaPlay.textContent=value?"成長を停止":"成長を再生";requestDraw()}
-function dlaMaxParticles(){return dlaModelMaxParticles[diagramOptions.model]}function updateDlaCount(){const{particles,shape,compare,model}=diagramOptions;const format=value=>value.
-toLocaleString("ja-JP");dlaParticles.textContent=model===dlaModels.cca?`合体 ${format(particles-1)} 回`:shape||compare?`追加 ${format(particles-1)} 粒子`:
-`${format(particles)} 粒子`;dlaTimeline.value=particles;dlaTimeline.setAttribute("aria-valuetext",dlaParticles.textContent);updateDlaStepButtons()}function updateDlaStepButtons(){
-const count=dlaTimeline.valueAsNumber;dlaBack.disabled=dlaTimeline.disabled||count<=dlaLimits.particles.min;dlaStep.disabled=dlaTimeline.disabled||count>=dlaMaxParticles()}
-function clearDlaHighlight(){clearTimeout(dlaHighlightTimer);dlaHighlightFrom=void 0}function setDlaCount(count,markAdded=false){const previous=diagramOptions.particles;
-diagramOptions.particles=Math.max(dlaLimits.particles.min,Math.min(dlaMaxParticles(),count));clearDlaHighlight();if(markAdded&&diagramOptions.showRecent&&diagramOptions.
-particles>previous){dlaHighlightFrom=previous;dlaHighlightTimer=setTimeout(()=>{dlaHighlightFrom=void 0;requestDraw()},dlaHighlightMs)}updateDlaCount()}function seekDla(count,markAdded=false){
-setDlaPlaying(false);setDlaCount(count,markAdded);invalidateRaster()}function resetDla(){seekDla(dlaLimits.particles.min)}dlaSeed.onchange=()=>{if(!dlaSeed.validity.
-valid||!Number.isInteger(dlaSeed.valueAsNumber)){dlaSeed.value=diagramOptions.seed;return}diagramOptions.seed=dlaSeed.valueAsNumber;resetDla()};dlaShape.onchange=
-()=>{diagramOptions.shape=Number(dlaShape.value);resetDla()};function updateDlaStick(){dlaStick.value=diagramOptions.stick;dlaStickValue.textContent=`${diagramOptions.
-stick}%`;dlaStick.setAttribute("aria-valuetext",`${diagramOptions.stick}パーセント`)}function regrowDla(){clearDlaHighlight();invalidateRaster();requestDraw()}
-dlaStick.oninput=()=>{diagramOptions.stick=dlaStick.valueAsNumber;updateDlaStick();regrowDla()};function updateDlaModel(){const{model}=diagramOptions;const cca=model===
-dlaModels.cca;dlaModel.value=model;dlaStickControl.hidden=model!==dlaModels.walk;dlaEtaControl.hidden=dlaModelHint.hidden=model!==dlaModels.dbm;dlaCcaHint.hidden=
-!cca;if(!cca)dlaCcaStatus.hidden=true;dlaCompare.parentElement.hidden=dlaRecent.parentElement.hidden=cca;dlaShape.hidden=dlaShape.labels[0].hidden=cca||dlaCompare.
-checked;setSelectChoices(dlaColor,cca?ccaColorChoices:dlaLimits.color.choices);dlaColor.value=diagramOptions.color;dlaBack.textContent=cca?"1回戻る":"1粒子戻る";
-dlaStep.textContent=cca?"1回進む":"1粒子進む";setInputRange(dlaTimeline,{min:dlaLimits.particles.min,max:dlaMaxParticles()});diagramOptions.particles=Math.
-min(diagramOptions.particles,dlaMaxParticles());updateDlaSpeed();updateDlaCount();dlaEta.value=diagramOptions.eta;dlaEtaValue.textContent=(diagramOptions.eta/10).
-toFixed(1);dlaEta.setAttribute("aria-valuetext",`η ${dlaEtaValue.textContent}`)}dlaModel.onchange=()=>{diagramOptions.model=Number(dlaModel.value);updateDlaModel();
-updateSpongeControls();regrowDla()};dlaEta.oninput=()=>{diagramOptions.eta=dlaEta.valueAsNumber;updateDlaModel();regrowDla()};dlaColor.onchange=()=>{diagramOptions.
-color=Number(dlaColor.value);invalidateRaster();requestDraw()};dlaPlay.onclick=()=>{if(diagramOptions.particles>=dlaMaxParticles())resetDla();setDlaPlaying(!dlaTimer)};
-function updateDlaSpeed(){const unit=diagramOptions?.model===dlaModels.cca?"回":"粒子";dlaSpeedValue.textContent=`${dlaSpeed.value} ${unit}/秒`;dlaSpeed.setAttribute(
-"aria-valuetext",`毎秒${dlaSpeed.value}${unit}`)}dlaSpeed.oninput=updateDlaSpeed;dlaTimeline.oninput=()=>seekDla(dlaTimeline.valueAsNumber);dlaBack.onclick=()=>seekDla(
-diagramOptions.particles-1);dlaStep.onclick=()=>seekDla(diagramOptions.particles+1,true);dlaRecent.onchange=()=>{diagramOptions.showRecent=Number(dlaRecent.checked);
-regrowDla()};dlaCompare.onchange=()=>{diagramOptions.compare=Number(dlaCompare.checked);updatePointControls();updateSpongeControls();regrowDla()};dlaOptions.querySelector(
-'[data-action="dla-reset"]').onclick=resetDla;flamePreset.onchange=()=>{diagramOptions.preset=Number(flamePreset.value);invalidateRaster();previewMotion();requestDraw()};
-gumowskiMiraMu.onchange=()=>{diagramOptions.mu=Number(gumowskiMiraMu.value);invalidateRaster();previewMotion();requestDraw()};plantPreset.onchange=()=>{diagramOptions.
-preset=Number(plantPreset.value);requestDraw()};hyperbolicTiling.onchange=()=>{diagramOptions.tiling=Number(hyperbolicTiling.value);invalidateRaster();requestDraw()};
-turingKind.onchange=()=>{diagramOptions.kind=Number(turingKind.value);requestDraw()};automatonRule.onchange=()=>{diagramOptions.rule=Number(automatonRule.value);
-invalidateRaster();requestDraw()};function updatePointControls(){dlaOptions.hidden=diagram!=="dla";flameOptions.hidden=diagram!=="flame";if(diagram==="dla"){dlaSeed.
-value=diagramOptions.seed;dlaShape.value=diagramOptions.shape;dlaCompare.checked=Boolean(diagramOptions.compare);dlaRecent.checked=Boolean(diagramOptions.showRecent);
-updateDlaStick();updateDlaModel()}if(diagram==="flame")flamePreset.value=diagramOptions.preset;gumowskiMiraMu.parentElement.hidden=diagram!=="gumowskiMira";if(diagram===
-"gumowskiMira")gumowskiMiraMu.value=diagramOptions.mu;plantPreset.parentElement.hidden=diagram!=="plant";if(diagram==="plant")plantPreset.value=diagramOptions.preset;
-takagiOptions.hidden=diagram!=="takagi";if(diagram==="takagi"){takagiTerms.value=diagramOptions.terms;takagiTermsValue.textContent=diagramOptions.terms}kleinianPreset.
-parentElement.hidden=diagram!=="kleinian";if(diagram==="kleinian"){kleinianPreset.querySelector(`[value="${kleinianSliceChoice}"]`).hidden=diagramOptions.preset!==
-kleinianSliceChoice;kleinianPreset.value=diagramOptions.preset}hyperbolicTiling.parentElement.hidden=diagram!=="hyperbolic";if(diagram==="hyperbolic")hyperbolicTiling.
-value=diagramOptions.tiling;turingKind.parentElement.hidden=diagram!=="turing";if(diagram==="turing")turingKind.value=diagramOptions.kind;automatonRule.parentElement.
-hidden=diagram!=="automaton";if(diagram==="automaton")automatonRule.value=diagramOptions.rule}function setPathPlaying(value){pathPlaying=value;pathTime=void 0;if(diagram===
-"lorenz"){pathPlay.textContent=value?"一時停止":diagramOptions.progress===1?"最初から再生":"軌道を再生"}else{pathPlay.textContent=value?"一時停止":
+once}function setInputRange(input,{min,max}){input.min=min;input.max=max}function setSelectChoices(select,choices){select.replaceChildren(...Object.entries(choices).
+map(([value,label])=>new Option(label,value)))}var dlaTickMs=100;var dlaHighlightMs=450;var dlaSeriesColors=["#a7f0e8","#f5c26b","#f58f9d"];var ccaColorChoices={0:"クラスターごと",1:"中心からの距離",
+2:"クラスターの大きさ"};function setupDlaControls(root2,{options,requestDraw,invalidateRaster,updateCanvasLabel}){let dlaTimer=0;let dlaHighlightTimer=0;
+let dlaHighlightFrom;const dlaOptions=root2.querySelector("#dla-options");const dlaSeed=root2.querySelector("#dla-seed");const dlaShape=root2.querySelector("#dl\
+a-shape");const dlaParticles=root2.querySelector("#dla-particles");const dlaPlay=dlaOptions.querySelector('[data-action="dla-play"]');const dlaSpeed=root2.querySelector(
+"#dla-speed");const dlaSpeedValue=root2.querySelector("#dla-speed-value");const dlaTimeline=root2.querySelector("#dla-timeline");const dlaBack=dlaOptions.querySelector(
+'[data-action="dla-back"]');const dlaStep=dlaOptions.querySelector('[data-action="dla-step"]');const dlaRecent=root2.querySelector("#dla-recent");const dlaCompare=root2.
+querySelector("#dla-compare");const dlaStick=root2.querySelector("#dla-stick");const dlaStickValue=root2.querySelector("#dla-stick-value");const dlaColor=root2.
+querySelector("#dla-color");const dlaModel=root2.querySelector("#dla-model");const dlaStickControl=root2.querySelector("#dla-stick-control");const dlaEtaControl=root2.
+querySelector("#dla-eta-control");const dlaEta=root2.querySelector("#dla-eta");const dlaEtaValue=root2.querySelector("#dla-eta-value");const dlaModelHint=root2.
+querySelector("#dla-model-hint");const dlaCcaHint=root2.querySelector("#dla-cca-hint");const dlaCcaStatus=root2.querySelector("#dla-cca-status");const dlaDimension=root2.
+querySelector("#dla-dimension");const dlaDimensionNote=root2.querySelector("#dla-dimension-note");const dlaLimits=diagrams.dla.options;setInputRange(dlaSeed,dlaLimits.
+seed);setInputRange(dlaTimeline,dlaLimits.particles);setInputRange(dlaStick,dlaLimits.stick);setInputRange(dlaEta,dlaLimits.eta);setSelectChoices(dlaShape,dlaLimits.
+shape.choices);setSelectChoices(dlaColor,dlaLimits.color.choices);setSelectChoices(dlaModel,dlaLimits.model.choices);function showMeasure(measures){const shapeLabels=dlaLimits.
+shape.choices;const measured=measures.filter(({dimension})=>dimension!==void 0);const cca=measures[0]?.clusters!==void 0;const waitingText=cca?`最大のクラスターが${dlaMeasureMinParticles}\
+粒子以上になると計測します`:`付着した粒子が${dlaMeasureMinParticles}個以上になると計測します`;dlaCcaStatus.hidden=!cca;if(cca){const{
+clusters,largest}=measures[0];dlaCcaStatus.textContent=`クラスター ${clusters.toLocaleString("ja-JP")} 個、最大 ${largest.toLocaleString("ja-JP")} 粒子`}
+const single=measures.length===1;dlaDimension.replaceChildren(...measures.map(({shape,dimension})=>{const span=document.createElement("span");span.style.setProperty(
+"--series",dlaSeriesColors[shape]);const value=dimension===void 0?"計測待ち":`D ≈ ${dimension.toFixed(2)}`;span.textContent=single?value:`${shapeLabels[shape]}\
+ ${value}`;return span}));dlaDimensionNote.textContent=measured.length?"正方形の窓の幅 r と、その中の粒子数 N の関係 N ∝ r^D から次元 D を求めます。平面のDLAでは約1.71です。":
+waitingText}function setPlaying(value){clearTimeout(dlaTimer);dlaTimer=value?setTimeout(()=>{const added=dlaSpeed.valueAsNumber*dlaTickMs/1e3;setCount(options().
+particles+added,true);setPlaying(options().particles<maxParticles())},dlaTickMs):0;dlaPlay.textContent=value?"成長を停止":"成長を再生";requestDraw()}function maxParticles(){
+return dlaModelMaxParticles[options().model]}function updateCount(){const{particles,shape,compare,model}=options();const format=value=>value.toLocaleString("ja-\
+JP");dlaParticles.textContent=model===dlaModels.cca?`合体 ${format(particles-1)} 回`:shape||compare?`追加 ${format(particles-1)} 粒子`:`${format(particles)}\
+ 粒子`;dlaTimeline.value=particles;dlaTimeline.setAttribute("aria-valuetext",dlaParticles.textContent);updateStepButtons()}function updateStepButtons(){const count=dlaTimeline.
+valueAsNumber;dlaBack.disabled=dlaTimeline.disabled||count<=dlaLimits.particles.min;dlaStep.disabled=dlaTimeline.disabled||count>=maxParticles()}function clearHighlight(){
+clearTimeout(dlaHighlightTimer);dlaHighlightFrom=void 0}function setCount(count,markAdded=false){const current=options();const previous=current.particles;current.
+particles=Math.max(dlaLimits.particles.min,Math.min(maxParticles(),count));clearHighlight();if(markAdded&&current.showRecent&&current.particles>previous){dlaHighlightFrom=
+previous;dlaHighlightTimer=setTimeout(()=>{dlaHighlightFrom=void 0;requestDraw()},dlaHighlightMs)}updateCount()}function seek(count,markAdded=false){setPlaying(
+false);setCount(count,markAdded);invalidateRaster()}function reset(){seek(dlaLimits.particles.min)}function regrow(){clearHighlight();invalidateRaster();requestDraw()}
+function updateStick(){const{stick}=options();dlaStick.value=stick;dlaStickValue.textContent=`${stick}%`;dlaStick.setAttribute("aria-valuetext",`${stick}パーセント`)}
+function updateSpeed(){const unit=options()?.model===dlaModels.cca?"回":"粒子";dlaSpeedValue.textContent=`${dlaSpeed.value} ${unit}/秒`;dlaSpeed.setAttribute(
+"aria-valuetext",`毎秒${dlaSpeed.value}${unit}`)}function updateModel(){const current=options();const{model}=current;const cca=model===dlaModels.cca;dlaModel.
+value=model;dlaStickControl.hidden=model!==dlaModels.walk;dlaEtaControl.hidden=dlaModelHint.hidden=model!==dlaModels.dbm;dlaCcaHint.hidden=!cca;if(!cca)dlaCcaStatus.
+hidden=true;dlaCompare.parentElement.hidden=dlaRecent.parentElement.hidden=cca;dlaShape.hidden=dlaShape.labels[0].hidden=cca||dlaCompare.checked;setSelectChoices(
+dlaColor,cca?ccaColorChoices:dlaLimits.color.choices);dlaColor.value=current.color;dlaBack.textContent=cca?"1回戻る":"1粒子戻る";dlaStep.textContent=cca?
+"1回進む":"1粒子進む";setInputRange(dlaTimeline,{min:dlaLimits.particles.min,max:maxParticles()});current.particles=Math.min(current.particles,maxParticles());
+updateSpeed();updateCount();dlaEta.value=current.eta;dlaEtaValue.textContent=(current.eta/10).toFixed(1);dlaEta.setAttribute("aria-valuetext",`η ${dlaEtaValue.
+textContent}`)}function update(){const{seed,shape,compare,showRecent}=options();dlaSeed.value=seed;dlaShape.value=shape;dlaCompare.checked=Boolean(compare);dlaRecent.
+checked=Boolean(showRecent);updateStick();updateModel()}dlaSeed.onchange=()=>{if(!dlaSeed.validity.valid||!Number.isInteger(dlaSeed.valueAsNumber)){dlaSeed.value=
+options().seed;return}options().seed=dlaSeed.valueAsNumber;reset()};dlaShape.onchange=()=>{options().shape=Number(dlaShape.value);reset()};dlaStick.oninput=()=>{
+options().stick=dlaStick.valueAsNumber;updateStick();regrow()};dlaModel.onchange=()=>{options().model=Number(dlaModel.value);updateModel();updateCanvasLabel();regrow()};
+dlaEta.oninput=()=>{options().eta=dlaEta.valueAsNumber;updateModel();regrow()};dlaColor.onchange=()=>{options().color=Number(dlaColor.value);invalidateRaster();
+requestDraw()};dlaPlay.onclick=()=>{if(options().particles>=maxParticles())reset();setPlaying(!dlaTimer)};dlaSpeed.oninput=updateSpeed;dlaTimeline.oninput=()=>seek(
+dlaTimeline.valueAsNumber);dlaBack.onclick=()=>seek(options().particles-1);dlaStep.onclick=()=>seek(options().particles+1,true);dlaRecent.onchange=()=>{options().
+showRecent=Number(dlaRecent.checked);regrow()};dlaCompare.onchange=()=>{options().compare=Number(dlaCompare.checked);update();updateCanvasLabel();regrow()};dlaOptions.
+querySelector('[data-action="dla-reset"]').onclick=reset;return{select(active){dlaOptions.hidden=!active;if(active)update()},stop(){setPlaying(false);clearHighlight()},
+showMeasure,updateStepButtons,get highlightFrom(){return dlaHighlightFrom}}}var choiceSelectors=[["flame","preset","#flame-preset"],["gumowskiMira","mu","#gumowski-mira-mu"],["plant","preset","#plant-preset"],["kleinian","preset","#klei\
+nian-preset"],["hyperbolic","tiling","#hyperbolic-tiling"],["turing","kind","#turing-kind"],["automaton","rule","#automaton-rule"],["penrose","mode","#penrose-m\
+ode"]];function setupExhibitControls(root2,juliaHint,{getCanvas,requestDraw,invalidateRaster,previewMotion,resetView,moveToLandmark,prepareJuliaPicking,openJulia,
+returnToMandelbrot,openLimitSet}){let diagram;let diagramOptions;let pickingJulia=false;let pathPlaying=false;let pathTime;let buddhaTimer=0;const inputs=[...root2.
+querySelectorAll("button[disabled], input[disabled], select[disabled]")];const juliaPresets2=diagrams.julia.presets;const juliaSource=root2.querySelector("#juli\
+a-source");const juliaPick=juliaSource.querySelector("button");const juliaOptions=root2.querySelector("#julia-options");const juliaPreset=root2.querySelector("#\
+julia-preset");const juliaBack=juliaOptions.querySelector("button");const maskitSource=root2.querySelector("#maskit-source");const maskitPick=maskitSource.querySelector(
+"button");const pathOptions=root2.querySelector("#path-options");const pathGeneration=root2.querySelector("#path-generation");const pathGenerationValue=root2.querySelector(
+"#path-generation-value");const pathPlay=pathOptions.querySelector("button");const pathPlayback=root2.querySelector("#path-playback");const lorenzProgress=root2.
+querySelector("#lorenz-progress");const lorenzProgressValue=root2.querySelector("#lorenz-progress-value");const takagiOptions=root2.querySelector("#takagi-optio\
+ns");const takagiTerms=root2.querySelector("#takagi-terms");const takagiTermsValue=root2.querySelector("#takagi-terms-value");const fordOptions=root2.querySelector(
+"#ford-options");const fordNumerator=root2.querySelector("#ford-numerator");const fordDenominator=root2.querySelector("#ford-denominator");const degreeOptions=root2.
+querySelector("#degree-options");const degreeSelect=root2.querySelector("#iteration-degree");const buddhaOptions=root2.querySelector("#buddha-options");const buddhaPlay=buddhaOptions.
+querySelector("button");const buddhaSamples=root2.querySelector("#buddha-samples");const treeOptions=root2.querySelector("#tree-options");const treeAngle=root2.
+querySelector("#tree-angle");const treeAngleValue=root2.querySelector("#tree-angle-value");const kleinianPreset=root2.querySelector("#kleinian-preset");const solidSlice=root2.
+querySelector("#solid-slice");const solidSliceValue=root2.querySelector("#solid-slice-value");const spongeOptions=root2.querySelector("#sponge-options");const spongeDepth=root2.
+querySelector("#sponge-depth");const spongeDepthValue=root2.querySelector("#sponge-depth-value");const spongeInside=spongeOptions.querySelector("button");const buddhaSamplesRange=diagrams.
+buddha.options.samples;const fordFraction=diagrams.ford.fraction;setSelectChoices(pathPlayback,diagrams.dragon.options.playback.choices);lorenzProgress.max=lorenzDuration*
+10;setInputRange(fordNumerator,{min:0,max:fordFraction.maxDenominator});setInputRange(fordDenominator,{min:1,max:fordFraction.maxDenominator});setInputRange(takagiTerms,
+diagrams.takagi.options.terms);fordNumerator.value=fordFraction.numerator;fordDenominator.value=fordFraction.denominator;juliaPreset.prepend(...juliaPresets2.map(
+({label},index)=>new Option(label,String(index))));function updateCanvasLabel(){getCanvas().setAttribute("aria-label",diagrams[diagram].solid?`${diagrams[diagram].
+label}。矢印キーで回転、プラス・マイナスキーでズーム`:diagram==="dla"&&dlaComparing(diagramOptions)?"拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキー\
+でズーム":"フラクタル。矢印キーで移動、プラス・マイナスキーでズーム")}const dla=setupDlaControls(root2,{options:()=>diagramOptions,
+requestDraw,invalidateRaster,updateCanvasLabel});const choiceSelects=choiceSelectors.map(([name,key,selector])=>[name,key,root2.querySelector(selector)]);for(const[
+name,key,select]of choiceSelects){setSelectChoices(select,diagrams[name].options[key].choices);select.onchange=()=>{diagramOptions[key]=Number(select.value);if(diagrams[name].
+raster)invalidateRaster();if(diagrams[name].previewOnSelect)previewMotion();requestDraw()}}function updateChoiceSelects(){for(const[name,key,select]of choiceSelects){
+select.parentElement.hidden=diagram!==name;if(diagram===name)select.value=diagramOptions[key]}if(diagram==="kleinian"){kleinianPreset.querySelector(`[value="${kleinianSliceChoice}\
+"]`).hidden=diagramOptions.preset!==kleinianSliceChoice}}function updateSpongeControls(){const{solid,options}=diagrams[diagram];spongeOptions.hidden=!solid||!options.
+depth;if(spongeOptions.hidden)return;setInputRange(spongeDepth,options.depth);spongeDepth.value=diagramOptions.depth;const{depthLabel="細分化の段階",depthValue=depth=>depth}=diagrams[diagram];
+root2.querySelector("#solid-depth-label").textContent=depthLabel;spongeDepthValue.textContent=depthValue(diagramOptions.depth);spongeDepth.setAttribute("aria-va\
+luetext",spongeDepthValue.textContent);solidSlice.parentElement.hidden=!options.slice;if(options.slice){setInputRange(solidSlice,options.slice);solidSlice.value=
+diagramOptions.slice;solidSliceValue.textContent=`w = ${(diagramOptions.slice/100).toFixed(2).replace("-","−")}`;solidSlice.setAttribute("aria-valuetext",solidSliceValue.
+textContent)}spongeInside.hidden=diagram!=="menger";spongeInside.setAttribute("aria-pressed",String(Boolean(diagramOptions.inside)));spongeInside.textContent=diagramOptions.
+inside?"立方体の外へ戻る":"穴の中に入る"}function aimSponge(inside){const{yaw,pitch}=diagrams[diagram].options;Object.assign(diagramOptions,{yaw:inside?
+.4:yaw.initial,pitch:inside?-.22:pitch.initial});if(diagram!=="lorenz")diagramOptions.inside=Number(inside);updateSpongeControls()}spongeDepth.oninput=()=>{diagramOptions.
+depth=spongeDepth.valueAsNumber;updateSpongeControls();if(diagramOptions.depth===0&&diagramOptions.inside)aimSponge(false);requestDraw()};solidSlice.oninput=()=>{
+diagramOptions.slice=solidSlice.valueAsNumber;updateSpongeControls();requestDraw()};spongeInside.onclick=()=>{if(!diagramOptions.inside&&!diagramOptions.depth)diagramOptions.
+depth=1;aimSponge(!diagramOptions.inside);resetView()};function updateTakagiControls(){takagiOptions.hidden=diagram!=="takagi";if(diagram==="takagi"){takagiTerms.
+value=diagramOptions.terms;takagiTermsValue.textContent=diagramOptions.terms}}function setPathPlaying(value){pathPlaying=value;pathTime=void 0;if(diagram==="lor\
+enz"){pathPlay.textContent=value?"一時停止":diagramOptions.progress===1?"最初から再生":"軌道を再生"}else{pathPlay.textContent=value?"一時停止":
 diagramOptions?.progress<1?"描画を再開":"線を描き始める"}}function updateLorenzProgress(){const value=Math.round(diagramOptions.progress*lorenzDuration*
 10);lorenzProgress.value=value;const label=`t = ${(value/10).toFixed(1)}`;if(lorenzProgressValue.textContent!==label){lorenzProgressValue.textContent=label;lorenzProgress.
 setAttribute("aria-valuetext",label)}}function updateGeometryControls(){const generation=diagrams[diagram].options?.generation;pathOptions.hidden=diagramOptions?.
 progress===void 0;pathGeneration.parentElement.hidden=pathGenerationValue.hidden=!generation;const lorenz=diagram==="lorenz";pathPlayback.hidden=pathPlayback.previousElementSibling.
 hidden=lorenz;lorenzProgress.parentElement.hidden=!lorenz;if(lorenz)updateLorenzProgress();if(generation){setInputRange(pathGeneration,generation);pathGeneration.
 value=diagramOptions.generation;pathGenerationValue.textContent=diagramOptions.generation;pathPlayback.value=diagramOptions.playback}fordOptions.hidden=diagram!==
-"ford";penroseMode.parentElement.hidden=diagram!=="penrose";if(diagram==="penrose")penroseMode.value=diagramOptions.mode;treeOptions.hidden=diagram!=="pythagora\
-s";if(diagram==="pythagoras"){setInputRange(treeAngle,diagrams.pythagoras.options.angle);treeAngle.value=diagramOptions.angle;treeAngleValue.textContent=`${diagramOptions.
-angle}°`}setPathPlaying(false)}fordOptions.onsubmit=event=>{event.preventDefault();let p2=fordNumerator.valueAsNumber;let q2=fordDenominator.valueAsNumber;if(!Number.
-isInteger(p2)||!Number.isInteger(q2)||q2<1||q2>fordFraction.maxDenominator||p2<0||p2>q2){fordNumerator.setCustomValidity("分子は0以上、分母以下の整数にしてください。");
-fordNumerator.reportValidity();return}let a2=p2,b2=q2;while(b2)[a2,b2]=[b2,a2%b2];p2/=a2;q2/=a2;const{x:x2}=fordCircle(p2,q2);moveToLandmark([`${p2}/${q2}`,x2,-.75,
-Math.max(1,Math.log2(q2**2/2))])};fordOptions.oninput=()=>fordNumerator.setCustomValidity("");function updateComplexControls(){const isNewton=diagram==="newton";
-degreeOptions.hidden=!isNewton&&diagram!=="multibrot";degreeOptions.querySelector("label").textContent=isNewton?"根の数":"次数";if(!degreeOptions.hidden){const key=isNewton?
-"degree":"power";setSelectChoices(degreeSelect,diagrams[diagram].options[key].choices);degreeSelect.value=diagramOptions[key]}buddhaOptions.hidden=diagram!=="bu\
-ddha";if(!buddhaOptions.hidden)buddhaSamples.textContent=`${diagramOptions.samples} 試行`}degreeSelect.onchange=()=>{diagramOptions[diagram==="newton"?"degree":
-"power"]=Number(degreeSelect.value);invalidateRaster();requestDraw()};function setBuddhaPlaying(value){clearTimeout(buddhaTimer);buddhaTimer=value?setTimeout(()=>{
-diagramOptions.samples=Math.min(buddhaSamplesRange.max,diagramOptions.samples+4e3);buddhaSamples.textContent=`${diagramOptions.samples} 試行`;setBuddhaPlaying(
-diagramOptions.samples<buddhaSamplesRange.max)},220):0;buddhaPlay.textContent=value?"積算を停止":"積算を再生";requestDraw()}buddhaPlay.onclick=()=>{if(!buddhaTimer&&
-diagramOptions.samples===buddhaSamplesRange.max){diagramOptions.samples=buddhaSamplesRange.min;buddhaSamples.textContent=`${diagramOptions.samples} 試行`}setBuddhaPlaying(
-!buddhaTimer)};pathGeneration.oninput=()=>{diagramOptions.generation=pathGeneration.valueAsNumber;if(pathPlaying)diagramOptions.progress=0;pathGenerationValue.textContent=
-pathGeneration.value;requestDraw()};takagiTerms.oninput=()=>{diagramOptions.terms=takagiTerms.valueAsNumber;takagiTermsValue.textContent=diagramOptions.terms;requestDraw()};
-pathPlayback.onchange=()=>{diagramOptions.playback=Number(pathPlayback.value)};lorenzProgress.oninput=()=>{diagramOptions.progress=lorenzProgress.valueAsNumber/
-(lorenzDuration*10);setPathPlaying(false);updateLorenzProgress();requestDraw()};treeAngle.oninput=()=>{diagramOptions.angle=treeAngle.valueAsNumber;treeAngleValue.
-textContent=`${treeAngle.value}°`;requestDraw()};pathPlay.onclick=()=>{if(!pathPlaying&&diagramOptions.progress===1)diagramOptions.progress=0;setPathPlaying(!pathPlaying);
-requestDraw()};const pickButton=()=>diagram==="maskit"?maskitPick:juliaPick;function setJuliaPicking(value,hint="画面上の点を押してください。Enterで画面の中心を選べます。"){
-pickingJulia=value;getCanvas().classList.toggle("picking",value);pickButton().setAttribute("aria-pressed",String(value));juliaHint.textContent=value?hint:""}juliaPick.
-onclick=maskitPick.onclick=()=>{if(pickingJulia){setJuliaPicking(false);return}prepareJuliaPicking();setJuliaPicking(true);getCanvas().focus()};juliaPreset.onchange=
-()=>{diagramOptions={...juliaPresets2[Number(juliaPreset.value)].options};resetView();updateJuliaPreset()};juliaBack.onclick=async()=>{await returnToMandelbrot();
-juliaPick.focus()};function updateJuliaControls(canReturn){juliaSource.hidden=diagram!=="mandelbrot";maskitSource.hidden=diagram!=="maskit";juliaOptions.hidden=
-diagram!=="julia";juliaBack.hidden=!canReturn;if(diagram==="julia")updateJuliaPreset()}function updateJuliaPreset(){const index=juliaPresets2.findIndex(({options:{
-x:x2,y:y2,level}})=>x2===diagramOptions.x&&y2===diagramOptions.y&&level===diagramOptions.level);juliaPreset.querySelector('[value="custom"]').hidden=index!==-1;
-juliaPreset.value=index===-1?"custom":String(index)}function stopAnimations(){setBuddhaPlaying(false);setDlaPlaying(false);clearDlaHighlight();setPathPlaying(false)}
-return{select(name,options,canReturn){setJuliaPicking(false);stopAnimations();diagram=name;diagramOptions=options??initialExhibitOptions(name);updateJuliaControls(
-canReturn);updateGeometryControls();updateComplexControls();updatePointControls();updateSpongeControls()},setEnabled(enabled){for(const input of inputs)input.disabled=
-!enabled;if(diagram==="dla")updateDlaStepButtons()},get options(){return diagramOptions},get renderOptions(){return diagram==="dla"&&dlaHighlightFrom!==void 0?{
-...diagramOptions,highlightFrom:dlaHighlightFrom}:diagramOptions},showDlaMeasure(measures){if(diagram==="dla")showDlaMeasure(measures)},get pickingJulia(){return pickingJulia},
-get pathPlaying(){return pathPlaying},stopAnimations,async pickJulia(point){if(diagram==="maskit"){if(await openLimitSet(point))kleinianPreset.focus();else setJuliaPicking(
-true,"境界より上の、塗られた範囲の点を選んでください。");return}await openJulia(point);juliaPreset.focus()},cancelJuliaPicking(){setJuliaPicking(
-false);pickButton().focus()},advancePath(now){if(pathPlaying){const generation=diagramOptions.generation;const lorenz=diagram==="lorenz";const continued=advanceCurvePlayback(
-diagramOptions,diagrams[diagram].options.generation,now-(pathTime??now),lorenz?12e3:void 0);pathTime=now;if(lorenz)updateLorenzProgress();if(diagramOptions.generation!==
-generation){pathGeneration.value=diagramOptions.generation;pathGenerationValue.textContent=diagramOptions.generation}if(!continued)setPathPlaying(false)}},resetSolidOrientation(){
-aimSponge(false)},aimSolidAtHighlight(index){if(diagram==="menger"){if(index===1&&diagramOptions.depth===0)diagramOptions.depth=1;aimSponge(index===1)}else{aimSponge(
-false);if(index===1)Object.assign(diagramOptions,diagram==="lorenz"?{yaw:1.47,pitch:.12}:{yaw:-.73,pitch:.12})}},rotateSolid(screenX,screenY){const{yaw,pitch}=diagrams[diagram].
-options;const turn=yaw.max-yaw.min;const nextYaw=diagramOptions.yaw+screenX*3.8;diagramOptions.yaw=((nextYaw-yaw.min)%turn+turn)%turn+yaw.min;diagramOptions.pitch=
-Math.min(pitch.max,Math.max(pitch.min,diagramOptions.pitch-screenY*3.8));previewMotion();requestDraw()}}}var smoothMotion=value=>value*value*(3-2*value);function log2Magnitude(value){const magnitude=value<0n?-value:value;if(magnitude===0n)return-Infinity;const extra=Math.
+"ford";treeOptions.hidden=diagram!=="pythagoras";if(diagram==="pythagoras"){setInputRange(treeAngle,diagrams.pythagoras.options.angle);treeAngle.value=diagramOptions.
+angle;treeAngleValue.textContent=`${diagramOptions.angle}°`}setPathPlaying(false)}fordOptions.onsubmit=event=>{event.preventDefault();let p2=fordNumerator.valueAsNumber;
+let q2=fordDenominator.valueAsNumber;if(!Number.isInteger(p2)||!Number.isInteger(q2)||q2<1||q2>fordFraction.maxDenominator||p2<0||p2>q2){fordNumerator.setCustomValidity(
+"分子は0以上、分母以下の整数にしてください。");fordNumerator.reportValidity();return}let a2=p2,b2=q2;while(b2)[a2,b2]=[b2,a2%b2];p2/=a2;q2/=
+a2;const{x:x2}=fordCircle(p2,q2);moveToLandmark([`${p2}/${q2}`,x2,-.75,Math.max(1,Math.log2(q2**2/2))])};fordOptions.oninput=()=>fordNumerator.setCustomValidity(
+"");function updateComplexControls(){const isNewton=diagram==="newton";degreeOptions.hidden=!isNewton&&diagram!=="multibrot";degreeOptions.querySelector("label").
+textContent=isNewton?"根の数":"次数";if(!degreeOptions.hidden){const key=isNewton?"degree":"power";setSelectChoices(degreeSelect,diagrams[diagram].options[key].
+choices);degreeSelect.value=diagramOptions[key]}buddhaOptions.hidden=diagram!=="buddha";if(!buddhaOptions.hidden)buddhaSamples.textContent=`${diagramOptions.samples}\
+ 試行`}degreeSelect.onchange=()=>{diagramOptions[diagram==="newton"?"degree":"power"]=Number(degreeSelect.value);invalidateRaster();requestDraw()};function setBuddhaPlaying(value){
+clearTimeout(buddhaTimer);buddhaTimer=value?setTimeout(()=>{diagramOptions.samples=Math.min(buddhaSamplesRange.max,diagramOptions.samples+4e3);buddhaSamples.textContent=
+`${diagramOptions.samples} 試行`;setBuddhaPlaying(diagramOptions.samples<buddhaSamplesRange.max)},220):0;buddhaPlay.textContent=value?"積算を停止":"積算を再生";
+requestDraw()}buddhaPlay.onclick=()=>{if(!buddhaTimer&&diagramOptions.samples===buddhaSamplesRange.max){diagramOptions.samples=buddhaSamplesRange.min;buddhaSamples.
+textContent=`${diagramOptions.samples} 試行`}setBuddhaPlaying(!buddhaTimer)};pathGeneration.oninput=()=>{diagramOptions.generation=pathGeneration.valueAsNumber;
+if(pathPlaying)diagramOptions.progress=0;pathGenerationValue.textContent=pathGeneration.value;requestDraw()};takagiTerms.oninput=()=>{diagramOptions.terms=takagiTerms.
+valueAsNumber;takagiTermsValue.textContent=diagramOptions.terms;requestDraw()};pathPlayback.onchange=()=>{diagramOptions.playback=Number(pathPlayback.value)};lorenzProgress.
+oninput=()=>{diagramOptions.progress=lorenzProgress.valueAsNumber/(lorenzDuration*10);setPathPlaying(false);updateLorenzProgress();requestDraw()};treeAngle.oninput=
+()=>{diagramOptions.angle=treeAngle.valueAsNumber;treeAngleValue.textContent=`${treeAngle.value}°`;requestDraw()};pathPlay.onclick=()=>{if(!pathPlaying&&diagramOptions.
+progress===1)diagramOptions.progress=0;setPathPlaying(!pathPlaying);requestDraw()};const pickButton=()=>diagram==="maskit"?maskitPick:juliaPick;function setJuliaPicking(value,hint="\
+画面上の点を押してください。Enterで画面の中心を選べます。"){pickingJulia=value;getCanvas().classList.toggle("picking",value);pickButton().
+setAttribute("aria-pressed",String(value));juliaHint.textContent=value?hint:""}juliaPick.onclick=maskitPick.onclick=()=>{if(pickingJulia){setJuliaPicking(false);
+return}prepareJuliaPicking();setJuliaPicking(true);getCanvas().focus()};juliaPreset.onchange=()=>{diagramOptions={...juliaPresets2[Number(juliaPreset.value)].options};
+resetView();updateJuliaPreset()};juliaBack.onclick=async()=>{await returnToMandelbrot();juliaPick.focus()};function updateJuliaControls(canReturn){juliaSource.hidden=
+diagram!=="mandelbrot";maskitSource.hidden=diagram!=="maskit";juliaOptions.hidden=diagram!=="julia";juliaBack.hidden=!canReturn;if(diagram==="julia")updateJuliaPreset()}
+function updateJuliaPreset(){const index=juliaPresets2.findIndex(({options:{x:x2,y:y2,level}})=>x2===diagramOptions.x&&y2===diagramOptions.y&&level===diagramOptions.
+level);juliaPreset.querySelector('[value="custom"]').hidden=index!==-1;juliaPreset.value=index===-1?"custom":String(index)}function stopAnimations(){setBuddhaPlaying(
+false);dla.stop();setPathPlaying(false)}return{select(name,options,canReturn){setJuliaPicking(false);stopAnimations();diagram=name;diagramOptions=options??initialExhibitOptions(
+name);updateJuliaControls(canReturn);updateGeometryControls();updateComplexControls();updateTakagiControls();updateChoiceSelects();dla.select(name==="dla");updateCanvasLabel();
+updateSpongeControls()},setEnabled(enabled){for(const input of inputs)input.disabled=!enabled;if(diagram==="dla")dla.updateStepButtons()},get options(){return diagramOptions},
+get renderOptions(){return diagram==="dla"&&dla.highlightFrom!==void 0?{...diagramOptions,highlightFrom:dla.highlightFrom}:diagramOptions},showDlaMeasure(measures){
+if(diagram==="dla")dla.showMeasure(measures)},get pickingJulia(){return pickingJulia},get pathPlaying(){return pathPlaying},stopAnimations,async pickJulia(point){
+if(diagram==="maskit"){if(await openLimitSet(point))kleinianPreset.focus();else setJuliaPicking(true,"境界より上の、塗られた範囲の点を選んでください。");
+return}await openJulia(point);juliaPreset.focus()},cancelJuliaPicking(){setJuliaPicking(false);pickButton().focus()},advancePath(now){if(pathPlaying){const generation=diagramOptions.
+generation;const lorenz=diagram==="lorenz";const continued=advanceCurvePlayback(diagramOptions,diagrams[diagram].options.generation,now-(pathTime??now),lorenz?12e3:
+void 0);pathTime=now;if(lorenz)updateLorenzProgress();if(diagramOptions.generation!==generation){pathGeneration.value=diagramOptions.generation;pathGenerationValue.
+textContent=diagramOptions.generation}if(!continued)setPathPlaying(false)}},resetSolidOrientation(){aimSponge(false)},aimSolidAtHighlight(index){if(diagram==="m\
+enger"){if(index===1&&diagramOptions.depth===0)diagramOptions.depth=1;aimSponge(index===1)}else{aimSponge(false);if(index===1)Object.assign(diagramOptions,diagram===
+"lorenz"?{yaw:1.47,pitch:.12}:{yaw:-.73,pitch:.12})}},rotateSolid(screenX,screenY){const{yaw,pitch}=diagrams[diagram].options;const turn=yaw.max-yaw.min;const nextYaw=diagramOptions.
+yaw+screenX*3.8;diagramOptions.yaw=((nextYaw-yaw.min)%turn+turn)%turn+yaw.min;diagramOptions.pitch=Math.min(pitch.max,Math.max(pitch.min,diagramOptions.pitch-screenY*
+3.8));previewMotion();requestDraw()}}}var smoothMotion=value=>value*value*(3-2*value);function log2Magnitude(value){const magnitude=value<0n?-value:value;if(magnitude===0n)return-Infinity;const extra=Math.
 max(0,magnitude.toString(2).length-53);return extra+Math.log2(Number(magnitude>>BigInt(extra)))}function planTour(from,target,shortSpan,coordinateUnit){const startZoom=Number(
 from.level)+from.phase;const targetLevel=BigInt(Math.floor(target.zoom));const work=(from.level>targetLevel?from.level:targetLevel)+32n;const toWork=(value,level)=>value<<
 work-level;const startX=toWork(from.x,from.level);const startY=toWork(from.y,from.level);const deltaX=toWork(target.x,0n)-startX;const deltaY=toWork(target.y,0n)-
