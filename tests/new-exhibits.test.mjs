@@ -7,6 +7,7 @@ import { projectTribonacci, tribonacciPrefix } from '../src/diagrams/rauzy.js';
 import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
 import { ammannBeenkerSeed, subdivideAmmannBeenker } from '../src/diagrams/ammann-beenker.js';
 import { takagiAt, takagiVertices } from '../src/diagrams/takagi.js';
+import { createGumowskiMiraOrbit, gumowskiMiraBurnIn, gumowskiMiraParameters, gumowskiMiraStep } from '../src/diagrams/gumowski-mira.js';
 import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
@@ -203,6 +204,42 @@ test('Takagi midpoint refinement agrees with the triangular-wave sum', () => {
   assert(Math.abs(takagiAt(1 / 3, 14) - 2 / 3) < 2 ** -14);
 });
 
+test('Gumowski–Mira uses the new x when updating y', () => {
+  const expected = [
+    [-0.012277227722772288, -0.09466712761870746],
+    [-0.09009125290075556, 0.07085677452222236],
+    [0.1300030332181032, 0.08462575748974287],
+  ];
+  let x = 0.1, y = 0;
+  for (const [expectedX, expectedY] of expected) {
+    [x, y] = gumowskiMiraStep(x, y, -0.4);
+    assert(Math.abs(x - expectedX) < 1e-14);
+    assert(Math.abs(y - expectedY) < 1e-14);
+  }
+});
+
+test('Gumowski–Mira presets give distinct, reproducible, bounded bands', () => {
+  const fingerprints = gumowskiMiraParameters.map((mu) => {
+    const first = createGumowskiMiraOrbit(mu);
+    const repeat = createGumowskiMiraOrbit(mu);
+    for (let i = 0; i < gumowskiMiraBurnIn; i++) {
+      first();
+      repeat();
+    }
+    const bins = new Set();
+    for (let i = 0; i < 130000; i++) {
+      const [x, y, tint] = first();
+      assert(Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) < 2 && Math.abs(y) < 2);
+      assert(tint >= 0 && tint <= 1);
+      if (i < 20) assert.deepEqual([x, y, tint], repeat());
+      if (i >= 110000) bins.add(`${Math.floor(x * 40)},${Math.floor(y * 40)}`);
+    }
+    assert(bins.size > 250, `μ = ${mu} should still trace a band after a long orbit`);
+    return [...bins].sort().join(';');
+  });
+  assert.equal(new Set(fingerprints).size, gumowskiMiraParameters.length);
+});
+
 test('inverting a circle twice in the same mirror restores it', () => {
   const mirror = { x: 1, y: -1, radius: 2 };
   const original = { x: 4, y: -1, radius: 1 };
@@ -281,7 +318,7 @@ test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 59);
+  assert.equal(Object.keys(diagrams).length, 60);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);

@@ -80,6 +80,7 @@ export function setupExhibitControls(root, juliaHint, {
   const dlaDimensionNote = root.querySelector('#dla-dimension-note');
   const flameOptions = root.querySelector('#flame-options');
   const flamePreset = root.querySelector('#flame-preset');
+  const gumowskiMiraMu = root.querySelector('#gumowski-mira-mu');
   const plantPreset = root.querySelector('#plant-preset');
   const kleinianPreset = root.querySelector('#kleinian-preset');
   const hyperbolicTiling = root.querySelector('#hyperbolic-tiling');
@@ -120,6 +121,7 @@ export function setupExhibitControls(root, juliaHint, {
   setSelectChoices(dlaColor, dlaLimits.color.choices);
   setSelectChoices(dlaModel, dlaLimits.model.choices);
   setSelectChoices(flamePreset, diagrams.flame.options.preset.choices);
+  setSelectChoices(gumowskiMiraMu, diagrams.gumowskiMira.options.mu.choices);
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
   setSelectChoices(kleinianPreset, diagrams.kleinian.options.preset.choices);
   setSelectChoices(hyperbolicTiling, diagrams.hyperbolic.options.tiling.choices);
@@ -371,6 +373,12 @@ export function setupExhibitControls(root, juliaHint, {
     previewMotion();
     requestDraw();
   };
+  gumowskiMiraMu.onchange = () => {
+    diagramOptions.mu = Number(gumowskiMiraMu.value);
+    invalidateRaster();
+    previewMotion();
+    requestDraw();
+  };
   plantPreset.onchange = () => {
     diagramOptions.preset = Number(plantPreset.value);
     requestDraw();
@@ -402,6 +410,8 @@ export function setupExhibitControls(root, juliaHint, {
       updateDlaModel();
     }
     if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
+    gumowskiMiraMu.parentElement.hidden = diagram !== 'gumowskiMira';
+    if (diagram === 'gumowskiMira') gumowskiMiraMu.value = diagramOptions.mu;
     plantPreset.parentElement.hidden = diagram !== 'plant';
     if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
     takagiOptions.hidden = diagram !== 'takagi';

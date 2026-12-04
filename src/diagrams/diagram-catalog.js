@@ -4,6 +4,7 @@ import { maskitCenter } from './maskit.js';
 import { hyperbolicTilings } from './hyperbolic.js';
 import { turingKinds, turingPattern } from './turing.js';
 import { takagiAt, takagiCenter } from './takagi.js';
+import { gumowskiMiraParameters } from './gumowski-mira.js';
 
 export const classicMinLevel = -4n;
 // Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
@@ -293,6 +294,13 @@ export const diagrams = {
   clifford: {
     group: 'growth', raster: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
     highlights: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
+  },
+  gumowskiMira: {
+    group: 'growth', raster: true, maxLevel: 5n, label: 'Gumowski–Mira 写像', english: 'Gumowski–Mira Map',
+    detail: '点の座標を繰り返し更新し、よく通る場所を明るく描きます。係数 μ を切り替えると、軌道の帯の形が変わります。',
+    span: 3.4, narrowAspect: 1, yScale: 1, focus: [toViewFixed(-0.55), toViewFixed(-0.25)],
+    highlights: [['軌道の全体', 0, 0, 0], ['帯の折り返し', -0.55, -0.25, 1.6]],
+    options: { mu: { initial: gumowskiMiraParameters[0], choices: Object.fromEntries(gumowskiMiraParameters.map((mu) => [mu, mu.toFixed(2).replace('-', '−')])) } },
   },
   plant: {
     group: 'growth', maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n],

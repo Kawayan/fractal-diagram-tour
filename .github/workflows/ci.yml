@@ -60,6 +60,6 @@ jobs:
           $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5',
             '--diagram', 'gosper', '--diagram', 'penrose', '--diagram', 'tetra', '--diagram', 'bulb', '--diagram', 'quatjulia',
             '--diagram', 'kleinian', '--diagram', 'maskit', '--diagram', 'hyperbolic', '--diagram', 'seigaiha', '--diagram', 'turing',
-            '--diagram', 'ammannBeenker', '--diagram', 'takagi', '--diagram', 'julia')
+            '--diagram', 'ammannBeenker', '--diagram', 'takagi', '--diagram', 'gumowskiMira', '--diagram', 'julia')
           if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }
           node scripts/benchmark-input.mjs @smokeArgs

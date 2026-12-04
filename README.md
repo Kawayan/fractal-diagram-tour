@@ -4,7 +4,7 @@
 
 [![マンデルブロ集合の配色を蒼光から金環へ切り替え、自動ズームを録画して保存する操作デモ](docs/fractal-explorer-demo.gif)](https://kawayan.github.io/fractal-diagram-tour/)
 
-59種類の図形を拡大しながら、フラクタルの細部を探索するブラウザーアプリです。
+60種類の図形を拡大しながら、フラクタルの細部を探索するブラウザーアプリです。
 
 図形は「図形を選ぶ」で5つの系統から絞り込めます。
 
@@ -78,7 +78,7 @@
 - `node scripts/benchmark-input.mjs --settle` で、マンデルブロ集合の操作終了後に精細画像が表示されるまでの時間と、その内訳を計測できます。
 - `node scripts/benchmark-input.mjs --record --diagram mandelbrot --dpr 2` で、録画中の入力追従を計測できます。`--js-only` を付けると計算をJavaScriptに切り替えて比較できます。
 - `node scripts/benchmark-input.mjs --preview --dpr 2` で、マンデルブロ集合をドラッグした位置がCanvasに描画されるまでを計測できます。`--record` を付けると録画しながら測定します。
-- `node scripts/benchmark-input.mjs --exhibits` で全59図形の操作と保存を確認できます。`--record` で動画の再生、`--standalone` でオフラインの単体HTML版も検証できます。個別の図形は `--diagram` で指定できます。`--highlight initial`、`--highlight 1`、`--highlight 2` で、ドラッグとズームをそれぞれ同じ開始位置から計測します。Worker描画では最後の入力から精細描画までの時間も記録します。
+- `node scripts/benchmark-input.mjs --exhibits` で全60図形の操作と保存を確認できます。`--record` で動画の再生、`--standalone` でオフラインの単体HTML版も検証できます。個別の図形は `--diagram` で指定できます。`--highlight initial`、`--highlight 1`、`--highlight 2` で、ドラッグとズームをそれぞれ同じ開始位置から計測します。Worker描画では最後の入力から精細描画までの時間も記録します。
 
 RustのバージョンとWebAssemblyターゲットは `rust-toolchain.toml` で指定しています。Rustupを利用できる環境で、次の手順でWebAssemblyと単体版を再生成します。
 
