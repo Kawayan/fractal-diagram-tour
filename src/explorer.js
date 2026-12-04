@@ -114,6 +114,7 @@ async function start() {
   const isPattern = () => diagrams[diagram].pattern !== undefined;
   const isRaster = () => Boolean(diagrams[diagram].raster);
   const isSolid = () => Boolean(diagrams[diagram].solid);
+  const comparingDla = () => diagram === 'dla' && dlaComparing(exhibitControls.options);
   let classicRenderer;
   let classicView;
   let rasterFrameReady = false;
@@ -135,7 +136,7 @@ async function start() {
       else if (rasterFrameReady) recording.capture(rasterRecordingSource ?? classicCanvas);
       requestDraw();
     },
-    () => diagram === 'dla' && dlaComparing(exhibitControls.options),
+    comparingDla,
   );
 
   const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
@@ -251,7 +252,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if ((!isRaster() && !isSolid() && !['apollonian', 'pythagoras', 'kleinian'].includes(diagram)) || automatic) return;
+    if ((!isRaster() && !isSolid() && !diagrams[diagram].coarsePreview) || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -259,12 +260,12 @@ async function start() {
       previewTimer = 0;
       dragPreview = false;
       requestDraw();
-    }, diagram === 'lorenz' ? 120 : 64);
+    }, diagrams[diagram].previewDelay ?? 64);
   }
 
   function screenPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    if (diagram === 'dla' && dlaComparing(exhibitControls.options)) {
+    if (comparingDla()) {
       const localX = clientX - rect.left;
       const localY = clientY - rect.top;
       const panels = dlaPanels(width, height);
@@ -333,7 +334,7 @@ async function start() {
     if (!isPattern()) {
       previewMotion(dragging);
       let scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
-      if (diagram === 'dla' && dlaComparing(exhibitControls.options)) {
+      if (comparingDla()) {
         const [panel] = dlaPanels(width, height);
         scale *= height / Math.max(1, Math.min(panel.width, panel.height));
       }
@@ -498,8 +499,7 @@ async function start() {
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
     // Start the work here so the new view can reach the next presentation frame.
-    if (diagrams[diagram].directCanvasInput || diagram === 'rauzy' || diagram === 'gumowskiMira' || diagram === 'logisticBifurcation' ||
-      (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
+    if (diagrams[diagram].drawOnInput || comparingDla()) drawInput();
   }, { passive: false });
 
   function clearPointers() {
@@ -546,7 +546,7 @@ async function start() {
       zoomAt(delta, ...screenPoint(after.x, after.y));
     }
     // These Canvas drawings are cheap to submit once with the combined pan and pinch.
-    if (diagrams[diagram].directCanvasInput) drawInput();
+    if (diagrams[diagram].drawOnInput === 'always') drawInput();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     stage.addEventListener(type, (event) => {
@@ -598,7 +598,7 @@ async function start() {
     diagram = name;
     classicCanvas.hidden = isPattern();
     // Let the compositor update these drawings independently of the surrounding UI.
-    classicCanvas.style.willChange = diagrams[name].directCanvasInput || name === 'gumowskiMira' || name === 'logisticBifurcation' ? 'transform' : '';
+    classicCanvas.style.willChange = diagrams[name].ownLayer ? 'transform' : '';
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;
@@ -614,7 +614,7 @@ async function start() {
     exhibitControls.select(name, shared?.options, Boolean(mandelbrotReturn));
     updateTourControls();
     await prepareView();
-    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford', 'gumowskiMira', 'lyapunov', 'rauzy'].includes(diagram)) previewMotion();
+    if (diagrams[diagram].previewOnSelect) previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
@@ -683,7 +683,7 @@ async function start() {
         if (name === 'dla') options.particles = 450;
         thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot', thumbnail: true,
           view, width, height, scale: worldSpan(name, width / height),
-          palette: name === 'rauzy' ? palettes[0].geometry : palettes[0].escape });
+          palette: palettes[0][diagrams[name].rasterPalette ?? 'escape'] });
       } else if (diagrams[name].solid) {
         const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
         try {

@@ -87,6 +87,119 @@ function visitKochEdges(view, width, height, factor, yScale, visit) {
   }
 }
 
+function drawCarpet({ context, view, width, height, factor, yScale, projectFixed, visible }) {
+  function square(left, top, size) {
+    if (!visible(left, top, left + size, top + size)) return;
+    if (size <= 4) {
+      context.rect(left, top, size, size);
+      return;
+    }
+    const step = size / 3;
+    for (let y = 0; y < 3; y++) {
+      for (let x = 0; x < 3; x++) {
+        if (x !== 1 || y !== 1) square(left + x * step, top + y * step, step);
+      }
+    }
+  }
+  visitTiles('carpet', view, width, height, factor, yScale, (left, top, size) => {
+    square(...projectFixed(left, top), fromViewFixed(size) * factor);
+  });
+  context.fill();
+}
+
+function drawTriangle({ context, view, width, height, factor, yScale, projectFixed, visible }) {
+  let pendingTriangles = 0;
+  function triangle(left, top, size) {
+    const altitude = size * Math.sqrt(3) / 2;
+    if (!visible(left, top, left + size, top + altitude)) return;
+    if (size <= 4) {
+      context.moveTo(left + size / 2, top);
+      context.lineTo(left + size, top + altitude);
+      context.lineTo(left, top + altitude);
+      context.closePath();
+      // Keep Canvas fills small when many triangles meet at vertices.
+      if (++pendingTriangles === 128) {
+        context.fill();
+        context.beginPath();
+        pendingTriangles = 0;
+      }
+      return;
+    }
+    const half = size / 2;
+    triangle(left + half / 2, top, half);
+    triangle(left, top + altitude / 2, half);
+    triangle(left + half, top + altitude / 2, half);
+  }
+  visitTiles('triangle', view, width, height, factor, yScale, (left, top, size) => {
+    triangle(...projectFixed(left, top), fromViewFixed(size) * factor);
+  });
+  if (pendingTriangles) context.fill();
+}
+
+function drawKoch({ context, view, width, height, factor, yScale, projectFixed, visible, appearance: [, , mid] }) {
+  const altitude = Math.sqrt(3) / 2;
+  function edge(x1, y1, x2, y2) {
+    const dx = (x2 - x1) / 3;
+    const dy = (y2 - y1) / 3;
+    const margin = Math.hypot(dx, dy);
+    if (!visible(Math.min(x1, x2) - margin, Math.min(y1, y2) - margin, Math.max(x1, x2) + margin, Math.max(y1, y2) + margin)) return;
+    if (margin <= 1.5) {
+      context.moveTo(x1, y1);
+      context.lineTo(x2, y2);
+      return;
+    }
+    const peakX = (x1 + x2) / 2 - dy * altitude;
+    const peakY = (y1 + y2) / 2 + dx * altitude;
+    edge(x1, y1, x1 + dx, y1 + dy);
+    edge(x1 + dx, y1 + dy, peakX, peakY);
+    edge(peakX, peakY, x2 - dx, y2 - dy);
+    edge(x2 - dx, y2 - dy, x2, y2);
+  }
+  visitKochEdges(view, width, height, factor, yScale, (x1, y1, x2, y2) => {
+    edge(...projectFixed(x1, y1), ...projectFixed(x2, y2));
+  });
+  context.lineCap = 'round';
+  context.lineWidth = 2.4;
+  context.shadowColor = mid;
+  context.shadowBlur = 14;
+  context.stroke();
+  context.shadowBlur = 0;
+  context.lineWidth = 1.1;
+  context.stroke();
+}
+
+// Each vector exhibit draws from one frame:
+//   context, name, view, options, preview, width, height
+//   appearance    [background, low, mid, high] colors
+//   project       exhibit coordinates to canvas pixels
+//   projectFixed  fixed-point view coordinates to canvas pixels
+//   unit          canvas pixels per exhibit unit; factor is the same per view unit
+//   visible       whether a canvas rectangle (left, top, right, bottom) is on screen
+const vectorExhibits = {
+  takagi({ context, options, project, unit, appearance: [background, , mid, high] }) {
+    const [originX, originY] = project(-takagiCenter[0], -takagiCenter[1]);
+    drawTakagi(context, options.terms, originX, originY, unit, [background, mid, high]);
+  },
+  ammannBeenker: ({ context, project, visible, appearance: [, low, mid] }) => drawAmmannBeenker(context, project, visible, [low, mid]),
+  pythagoras: (frame) => drawPythagorasTree(frame.context, frame.options.angle, frame.project, frame.unit, frame.appearance, frame.visible, frame.preview),
+  cantor: (frame) => drawCantorDust(frame.context, frame.project, frame.unit, frame.appearance, frame.visible),
+  ford: (frame) => drawFordCircles(frame.context, frame.project, frame.unit, frame.appearance, frame.visible),
+  plant: (frame) => drawPlant(frame.context, frame.options.preset, frame.project, frame.appearance, frame.visible),
+  penrose: (frame) => drawPenrose(frame.context, frame.options.mode, frame.project, frame.visible, frame.appearance),
+  pinwheel: (frame) => drawPinwheel(frame.context, frame.project, frame.visible, frame.appearance),
+  inversion: (frame) => drawCircleInversion(frame.context, frame.project, frame.unit, frame.appearance, frame.visible),
+  maskit: (frame) => drawMaskit(frame.context, frame.project, frame.unit, frame.appearance, frame.visible, frame.preview),
+  kleinian: (frame) => drawKleinian(frame.context, frame.project, frame.unit, frame.appearance, frame.visible, frame.preview, frame.options),
+  apollonian: (frame) => drawApollonian(frame.context, frame.project, frame.unit, frame.appearance, frame.visible, frame.preview),
+  carpet: drawCarpet,
+  triangle: drawTriangle,
+  koch: drawKoch,
+};
+// Curves with a playback position share one drawing routine.
+const drawPath = (frame) => drawExhibitPath(frame.context, frame.name, frame.options, frame.project, frame.appearance, frame.visible);
+// These exhibits fill the canvas with one color instead of the gradient backdrop.
+const plainBackdrop = new Set(['takagi', 'ammannBeenker']);
+
 export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaMeasure) {
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) throw new Error('Canvas 2D unavailable');
@@ -235,149 +348,51 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const nativeResolution = name === 'dla' || name === 'rauzy' || name === 'gumowskiMira';
         const logistic = name === 'logisticBifurcation';
         const sourceWidth = logistic ? nativeWidth : canvas.width;
         const sourceHeight = logistic ? nativeHeight : canvas.height;
-        const pixelBudget = nativeResolution ? sourceWidth * sourceHeight
-          : logistic ? (preview ? 36000 : sourceWidth * sourceHeight)
-          : name === 'lyapunov' ? (preview ? 18000 : 240000)
-          : name === 'mandelbrot' ? mandelbrotPixelBudget(view.level, preview, dragging)
-          : Math.min(mandelbrotPixelBudget(view.level, preview, dragging), preview ? 28000 : 280000);
+        // Only the Mandelbrot set spends the whole budget of its zoom level.
+        const pixelBudget = diagrams[name].pixelBudget?.[preview ? 0 : 1]
+          ?? Math.min(mandelbrotPixelBudget(view.level, preview, dragging), name === 'mandelbrot' ? Infinity : preview ? 28000 : 280000);
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (sourceWidth * sourceHeight)));
         const width = Math.max(1, Math.round(sourceWidth * ratio));
         const height = Math.max(1, Math.round(sourceHeight * ratio));
         mandelbrot.draw({ name, options: options && { ...options }, view, scale,
-          palette: name === 'rauzy' ? geometry : escape, width, height, preview });
+          palette: diagrams[name].rasterPalette === 'geometry' ? geometry : escape, width, height, preview });
         return;
       }
       const { width, height } = canvas;
       const factor = height / scale;
       const yScale = diagrams[name].yScale;
       const project = (x, y) => [width / 2 + x * factor, height / 2 - y * factor * yScale];
-      const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
-      if (name === 'ammannBeenker' || name === 'takagi') {
-        const zoom = 2 ** Number(view.level);
-        const x = fromViewFixed(view.x), y = fromViewFixed(view.y);
+      const zoom = 2 ** Number(view.level);
+      const centerX = fromViewFixed(view.x), centerY = fromViewFixed(view.y);
+      const frame = {
+        context, name, view, options, preview, width, height, factor, yScale,
+        unit: factor * zoom,
+        appearance: [background, low, mid, high],
+        project: (x, y) => project(x * zoom - centerX, y * zoom - centerY),
+        projectFixed: (x, y) => project(fromViewFixed(x), fromViewFixed(y)),
+        visible: (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height,
+      };
+      if (plainBackdrop.has(name)) {
         context.fillStyle = background;
         context.fillRect(0, 0, width, height);
-        const projectExhibit = (px, py) => project(px * zoom - x, py * zoom - y);
-        if (name === 'takagi') {
-          const [originX, originY] = projectExhibit(-takagiCenter[0], -takagiCenter[1]);
-          drawTakagi(context, options.terms, originX, originY, factor * zoom, [background, mid, high]);
-        } else {
-          drawAmmannBeenker(context, projectExhibit, visible, [low, mid]);
-        }
-        return;
-      }
-      const projectFixed = (x, y) => project(fromViewFixed(x), fromViewFixed(y));
-      const gradient = context.createLinearGradient(0, height, width, 0);
-      gradient.addColorStop(0, low);
-      gradient.addColorStop(0.5, mid);
-      gradient.addColorStop(1, high);
-      const backdrop = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.68);
-      backdrop.addColorStop(0, background);
-      backdrop.addColorStop(1, edge);
-      context.fillStyle = backdrop;
-      context.fillRect(0, 0, width, height);
-      context.fillStyle = gradient;
-      context.strokeStyle = gradient;
-      context.beginPath();
-
-      if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant', 'penrose', 'pinwheel', 'inversion', 'kleinian', 'maskit'].includes(name)) {
-        const zoom = 2 ** Number(view.level);
-        const projectExhibit = (x, y) => project(x * zoom - fromViewFixed(view.x), y * zoom - fromViewFixed(view.y));
-        const appearance = [background, low, mid, high];
-        if (options?.progress !== undefined) drawExhibitPath(context, name, options, projectExhibit, appearance, visible);
-        else if (name === 'pythagoras') drawPythagorasTree(context, options.angle, projectExhibit, factor * zoom, appearance, visible, preview);
-        else if (name === 'cantor') drawCantorDust(context, projectExhibit, factor * zoom, appearance, visible);
-        else if (name === 'ford') drawFordCircles(context, projectExhibit, factor * zoom, appearance, visible);
-        else if (name === 'plant') drawPlant(context, options.preset, projectExhibit, appearance, visible);
-        else if (name === 'penrose') drawPenrose(context, options.mode, projectExhibit, visible, appearance);
-        else if (name === 'pinwheel') drawPinwheel(context, projectExhibit, visible, appearance);
-        else if (name === 'inversion') drawCircleInversion(context, projectExhibit, factor * zoom, appearance, visible);
-        else if (name === 'maskit') drawMaskit(context, projectExhibit, factor * zoom, appearance, visible, preview);
-        else if (name === 'kleinian') drawKleinian(context, projectExhibit, factor * zoom, appearance, visible, preview, options);
-        else drawApollonian(context, projectExhibit, factor * zoom, appearance, visible, preview);
-        return;
-      }
-
-      if (name === 'carpet') {
-        function square(left, top, size) {
-          if (!visible(left, top, left + size, top + size)) return;
-          if (size <= 4) {
-            context.rect(left, top, size, size);
-            return;
-          }
-          const step = size / 3;
-          for (let y = 0; y < 3; y++) {
-            for (let x = 0; x < 3; x++) {
-              if (x !== 1 || y !== 1) square(left + x * step, top + y * step, step);
-            }
-          }
-        }
-        visitTiles(name, view, width, height, factor, yScale, (left, top, size) => {
-          square(...projectFixed(left, top), fromViewFixed(size) * factor);
-        });
-        context.fill();
-      } else if (name === 'triangle') {
-        let pendingTriangles = 0;
-        function triangle(left, top, size) {
-          const altitude = size * Math.sqrt(3) / 2;
-          if (!visible(left, top, left + size, top + altitude)) return;
-          if (size <= 4) {
-            context.moveTo(left + size / 2, top);
-            context.lineTo(left + size, top + altitude);
-            context.lineTo(left, top + altitude);
-            context.closePath();
-            // Keep Canvas fills small when many triangles meet at vertices.
-            if (++pendingTriangles === 128) {
-              context.fill();
-              context.beginPath();
-              pendingTriangles = 0;
-            }
-            return;
-          }
-          const half = size / 2;
-          triangle(left + half / 2, top, half);
-          triangle(left, top + altitude / 2, half);
-          triangle(left + half, top + altitude / 2, half);
-        }
-        visitTiles(name, view, width, height, factor, yScale, (left, top, size) => {
-          triangle(...projectFixed(left, top), fromViewFixed(size) * factor);
-        });
-        if (pendingTriangles) context.fill();
       } else {
-        const altitude = Math.sqrt(3) / 2;
-        function edge(x1, y1, x2, y2) {
-          const dx = (x2 - x1) / 3;
-          const dy = (y2 - y1) / 3;
-          const margin = Math.hypot(dx, dy);
-          if (!visible(Math.min(x1, x2) - margin, Math.min(y1, y2) - margin, Math.max(x1, x2) + margin, Math.max(y1, y2) + margin)) return;
-          if (margin <= 1.5) {
-            context.moveTo(x1, y1);
-            context.lineTo(x2, y2);
-            return;
-          }
-          const peakX = (x1 + x2) / 2 - dy * altitude;
-          const peakY = (y1 + y2) / 2 + dx * altitude;
-          edge(x1, y1, x1 + dx, y1 + dy);
-          edge(x1 + dx, y1 + dy, peakX, peakY);
-          edge(peakX, peakY, x2 - dx, y2 - dy);
-          edge(x2 - dx, y2 - dy, x2, y2);
-        }
-        visitKochEdges(view, width, height, factor, yScale, (x1, y1, x2, y2) => {
-          edge(...projectFixed(x1, y1), ...projectFixed(x2, y2));
-        });
-        context.lineCap = 'round';
-        context.lineWidth = 2.4;
-        context.shadowColor = mid;
-        context.shadowBlur = 14;
-        context.stroke();
-        context.shadowBlur = 0;
-        context.lineWidth = 1.1;
-        context.stroke();
+        const gradient = context.createLinearGradient(0, height, width, 0);
+        gradient.addColorStop(0, low);
+        gradient.addColorStop(0.5, mid);
+        gradient.addColorStop(1, high);
+        const backdrop = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.68);
+        backdrop.addColorStop(0, background);
+        backdrop.addColorStop(1, edge);
+        context.fillStyle = backdrop;
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = gradient;
+        context.strokeStyle = gradient;
+        context.beginPath();
       }
+      (options?.progress !== undefined ? drawPath : vectorExhibits[name])(frame);
     },
   };
 }

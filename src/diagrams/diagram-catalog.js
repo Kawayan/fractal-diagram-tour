@@ -36,6 +36,21 @@ const juliaPresets = [
   ['デンドライト', 0, 1],
 ].map(([label, x, y]) => ({ label, options: { x: toViewFixed(x), y: toViewFixed(y), level: 0n } }));
 
+// Raster exhibits that are drawn at the canvas resolution, during input too.
+const nativePixels = [Infinity, Infinity];
+
+// Besides its texts and view, an exhibit describes how the explorer draws it:
+//   pattern          index of a screen pattern; drawn by the pattern renderers
+//   raster           computed as pixels, in the worker
+//   solid            rotated by dragging instead of panned
+//   pixelBudget      raster only: the most pixels to compute as [while moving, settled]
+//   rasterPalette    raster only: 'geometry' for region colors instead of the escape ramp
+//   coarsePreview    a vector drawing with a cheaper version to show while the view moves
+//   previewOnSelect  show the preview first when the exhibit is selected
+//   previewDelay     ms without input before the settled drawing (64 by default)
+//   drawOnInput      draw in the input handler instead of the next frame:
+//                    'wheel' for wheel input, 'always' for pointer moves too
+//   ownLayer         give the canvas its own compositor layer
 export const diagrams = {
   bloom: {
     group: 'patterns', pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。',
@@ -99,7 +114,7 @@ export const diagrams = {
     options: { degree: { ...iterationDegree, legacy: 3 } },
   },
   apollonian: {
-    group: 'geometry', maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n],
+    group: 'geometry', coarsePreview: true, maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n],
     highlights: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
   },
   inversion: {
@@ -109,7 +124,7 @@ export const diagrams = {
     highlights: [['3円の全体', 0, 0, 0], ['小円が集まるすき間', 0.43, 0, 3.5]],
   },
   kleinian: {
-    group: 'geometry', maxLevel: 8n, label: 'クライン群の極限集合', english: 'Kleinian Limit Set',
+    group: 'geometry', coarsePreview: true, maxLevel: 8n, label: 'クライン群の極限集合', english: 'Kleinian Limit Set',
     detail: '2つのメビウス変換から作る群で、変換を繰り返しても点が集まる先の集合です。生成元を並べた語をたどり、その曲線を描きます。',
     span: 4.9, narrowAspect: 0.5, yScale: 1, focus: [toViewFixed(-0.3), toViewFixed(1.5)],
     highlights: [['集合の全体', 0, 0, 0], ['らせんの重なり', -0.3, 1.5, 2.5]],
@@ -140,7 +155,7 @@ export const diagrams = {
     options: curveOptions(11, 3, 13),
   },
   pythagoras: {
-    group: 'geometry', maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n],
+    group: 'geometry', coarsePreview: true, maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n],
     highlights: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
     options: { angle: { initial: 45, min: 25, max: 65, integer: true } },
   },
@@ -150,17 +165,17 @@ export const diagrams = {
     options: curveOptions(5, 1, 5, 5),
   },
   fern: {
-    group: 'growth', raster: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)],
+    group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)],
     highlights: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
   },
   rauzy: {
-    group: 'growth', raster: true, maxLevel: 3n, label: 'ロージー・フラクタル', english: 'Tribonacci Rauzy Fractal',
+    group: 'growth', raster: true, drawOnInput: 'wheel', previewOnSelect: true, pixelBudget: nativePixels, rasterPalette: 'geometry', maxLevel: 3n, label: 'ロージー・フラクタル', english: 'Tribonacci Rauzy Fractal',
     detail: '0→01、1→02、2→0 の置換を繰り返し、文字の累積出現数を平面に写します。次の文字に応じて3領域を色分けします。',
     span: 2.65, narrowAspect: 1.12, yScale: 1, centerX: toViewFixed(0.30), focus: [toViewFixed(0.52), toViewFixed(0.23)],
     highlights: [['3領域の全体', 0.30, 0, 0], ['3色が集まる境界', 0.52, 0.23, 2.2]],
   },
   dla: {
-    group: 'growth', raster: true, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。誘電破壊モデルに切り替えると、電位の分布に従って稲妻のように伸びます。', span: 3.25, yScale: 1, focus: [0n, 0n],
+    group: 'growth', raster: true, pixelBudget: nativePixels, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。誘電破壊モデルに切り替えると、電位の分布に従って稲妻のように伸びます。', span: 3.25, yScale: 1, focus: [0n, 0n],
     highlights: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
     options: {
       seed: { initial: 103, min: 0, max: 4294967295, integer: true },
@@ -176,16 +191,16 @@ export const diagrams = {
     validOptions: ({ model, particles }) => particles <= dlaModelMaxParticles[model],
   },
   flame: {
-    group: 'growth', raster: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)],
+    group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)],
     highlights: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
     options: { preset: { initial: 0, choices: { 0: '炎', 1: '花弁' } } },
   },
   butterfly: {
-    group: 'growth', raster: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n],
+    group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n],
     highlights: [['蝶の全体', 0, 0, 0], ['小さな翼', -1.17, 0.7, 2.3]],
   },
   takagi: {
-    group: 'growth', directCanvasInput: true, maxLevel: 13n, label: '高木曲線', english: 'Takagi Curve',
+    group: 'growth', drawOnInput: 'always', ownLayer: true, maxLevel: 13n, label: '高木曲線', english: 'Takagi Curve',
     detail: '幅と高さが半分ずつの三角波を足すと、細かい折れが現れます。項数を増やすと、連続でどこでも微分できない高木関数に近づきます。',
     span: 1.02, narrowAspect: 1.18, yScale: 1, focus: [0n, toViewFixed(0.5 - takagiCenter[1])],
     highlights: [['曲線の全体', 0, 0, 0], ['x = 1/3 付近の折れ', 1 / 3 - takagiCenter[0], ({ terms }) => takagiAt(1 / 3, terms) - takagiCenter[1], 3]],
@@ -282,28 +297,28 @@ export const diagrams = {
     options: { samples: { initial: 36000, min: 2000, max: 144000, integer: true } },
   },
   lyapunov: {
-    group: 'growth', raster: true, maxLevel: 8n, label: 'Markus–Lyapunovフラクタル', english: 'Markus–Lyapunov Fractal',
+    group: 'growth', raster: true, previewOnSelect: true, pixelBudget: [18000, 240000], maxLevel: 8n, label: 'Markus–Lyapunovフラクタル', english: 'Markus–Lyapunov Fractal',
     detail: '横軸の係数Aと縦軸の係数Bを交互に使い、ロジスティック写像の安定域を明るく、カオス域を暗く描きます。',
     span: 1.55, yScale: 1, focus: [toViewFixed(3.22), toViewFixed(3.22)], narrowAspect: 0.9,
     highlights: [['安定域とカオス域', 3.22, 3.22, 0], ['帯が交わる境界', 3.52, 3.57, 2.6]],
   },
   logisticBifurcation: {
-    group: 'growth', raster: true, maxLevel: 10n, label: 'ロジスティック写像の分岐図', english: 'Logistic Map Bifurcation Diagram',
+    group: 'growth', raster: true, drawOnInput: 'wheel', ownLayer: true, pixelBudget: [36000, Infinity], maxLevel: 10n, label: 'ロジスティック写像の分岐図', english: 'Logistic Map Bifurcation Diagram',
     detail: '横軸は係数 r、縦軸は x です。x を r × x × (1 − x) で繰り返し更新し、最初の反復を除いた値を描きます。枝が倍に増え、カオスの帯の中にも周期が現れます。',
     span: 1.7, narrowAspect: 1, yScale: 1, centerX: toViewFixed(3.25), centerY: toViewFixed(0.5),
     focus: [toViewFixed(3.55), toViewFixed(0.63)],
     highlights: [['周期倍分岐', 3.26, 0.66, 1.1], ['周期3の窓・中央の枝', 3.838, 0.51, 5.1]],
   },
   dejong: {
-    group: 'growth', raster: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
+    group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
     highlights: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
   },
   clifford: {
-    group: 'growth', raster: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
+    group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
     highlights: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
   },
   gumowskiMira: {
-    group: 'growth', raster: true, maxLevel: 5n, label: 'Gumowski–Mira 写像', english: 'Gumowski–Mira Map',
+    group: 'growth', raster: true, drawOnInput: 'wheel', ownLayer: true, previewOnSelect: true, pixelBudget: nativePixels, maxLevel: 5n, label: 'Gumowski–Mira 写像', english: 'Gumowski–Mira Map',
     detail: '点の座標を繰り返し更新し、よく通る場所を明るく描きます。係数 μ を切り替えると、軌道の帯の形が変わります。',
     span: 3.4, narrowAspect: 1, yScale: 1, focus: [toViewFixed(-0.55), toViewFixed(-0.25)],
     highlights: [['軌道の全体', 0, 0, 0], ['帯の折り返し', -0.55, -0.25, 1.6]],
@@ -331,7 +346,7 @@ export const diagrams = {
     highlights: [['三角形の全体', 0, 0, 0], ['向きが混ざる部分', 0.85, -0.4, 2]],
   },
   ammannBeenker: {
-    group: 'geometry', directCanvasInput: true, maxLevel: 6n, label: 'アンマン–ビーンカー・タイリング', english: 'Ammann–Beenker Tiling',
+    group: 'geometry', drawOnInput: 'always', ownLayer: true, maxLevel: 6n, label: 'アンマン–ビーンカー・タイリング', english: 'Ammann–Beenker Tiling',
     detail: '正方形と鋭角が45°のひし形で、周期を持たない敷き詰めを作ります。中央にはひし形が8枚集まり、星形になります。',
     span: 3.55, narrowAspect: 1, yScale: 1, focus: [0n, 0n],
     highlights: [['8方向に広がる星形', 0, 0, 2], ['正方形とひし形の接点', 0.0710678119, 0, 4]],
@@ -368,7 +383,7 @@ export const diagrams = {
     options: solidOptions, depthLabel: '反復数の設定', depthValue: (depth) => 1 + depth,
   },
   lorenz: {
-    group: 'solid', solid: true, directCanvasInput: true, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
+    group: 'solid', solid: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
     detail: 'ローレンツ方程式に従って動く点の軌道です。二つの翼の間を移る様子を再生し、回転して奥行きを見られます。',
     span: 3, yScale: 1, focus: [0n, 0n],
     highlights: [['左右の翼', 0, 0, 0], ['横から見た奥行き', 0, 0, 0.4]],
