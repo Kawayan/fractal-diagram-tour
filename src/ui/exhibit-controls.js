@@ -4,6 +4,7 @@ import { fordCircle } from '../diagrams/geometric-exhibits.js';
 import { dlaComparing } from '../view/dla-layout.js';
 import { advanceCurvePlayback } from './curve-playback.js';
 import { kleinianSliceChoice } from '../diagrams/kleinian.js';
+import { lorenzDuration } from '../diagrams/lorenz.js';
 
 const dlaTickMs = 100;
 const dlaHighlightMs = 450;
@@ -39,6 +40,8 @@ export function setupExhibitControls(root, juliaHint, {
   const pathGenerationValue = root.querySelector('#path-generation-value');
   const pathPlay = pathOptions.querySelector('button');
   const pathPlayback = root.querySelector('#path-playback');
+  const lorenzProgress = root.querySelector('#lorenz-progress');
+  const lorenzProgressValue = root.querySelector('#lorenz-progress-value');
   const takagiOptions = root.querySelector('#takagi-options');
   const takagiTerms = root.querySelector('#takagi-terms');
   const takagiTermsValue = root.querySelector('#takagi-terms-value');
@@ -108,6 +111,7 @@ export function setupExhibitControls(root, juliaHint, {
   }
 
   setSelectChoices(pathPlayback, diagrams.dragon.options.playback.choices);
+  lorenzProgress.max = lorenzDuration * 10;
   setInputRange(dlaSeed, dlaLimits.seed);
   setInputRange(dlaTimeline, dlaLimits.particles);
   setInputRange(dlaStick, dlaLimits.stick);
@@ -131,17 +135,17 @@ export function setupExhibitControls(root, juliaHint, {
   juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
 
   function updateSpongeControls() {
-    const solid = diagrams[diagram].solid;
-    spongeOptions.hidden = !solid;
+    const { solid, options } = diagrams[diagram];
+    spongeOptions.hidden = !solid || !options.depth;
     getCanvas().setAttribute('aria-label', solid
       ? `${diagrams[diagram].label}。矢印キーで回転、プラス・マイナスキーでズーム`
       : diagram === 'dla' && dlaComparing(diagramOptions)
         ? '拡散律速凝集。点、直線、円周の比較。矢印キーで移動、プラス・マイナスキーでズーム'
       : 'フラクタル。矢印キーで移動、プラス・マイナスキーでズーム');
-    if (!solid) return;
-    setInputRange(spongeDepth, diagrams[diagram].options.depth);
+    if (spongeOptions.hidden) return;
+    setInputRange(spongeDepth, options.depth);
     spongeDepth.value = diagramOptions.depth;
-    const { depthLabel = '細分化の段階', depthValue = (depth) => depth, options } = diagrams[diagram];
+    const { depthLabel = '細分化の段階', depthValue = (depth) => depth } = diagrams[diagram];
     root.querySelector('#solid-depth-label').textContent = depthLabel;
     spongeDepthValue.textContent = depthValue(diagramOptions.depth);
     spongeDepth.setAttribute('aria-valuetext', spongeDepthValue.textContent);
@@ -160,7 +164,7 @@ export function setupExhibitControls(root, juliaHint, {
   function aimSponge(inside) {
     const { yaw, pitch } = diagrams[diagram].options;
     Object.assign(diagramOptions, { yaw: inside ? 0.4 : yaw.initial, pitch: inside ? -0.22 : pitch.initial });
-    diagramOptions.inside = Number(inside);
+    if (diagram !== 'lorenz') diagramOptions.inside = Number(inside);
     updateSpongeControls();
   }
 
@@ -436,13 +440,31 @@ export function setupExhibitControls(root, juliaHint, {
   function setPathPlaying(value) {
     pathPlaying = value;
     pathTime = undefined;
-    pathPlay.textContent = value ? '一時停止' : diagramOptions?.progress < 1 ? '描画を再開' : '線を描き始める';
+    if (diagram === 'lorenz') {
+      pathPlay.textContent = value ? '一時停止' : diagramOptions.progress === 1 ? '最初から再生' : '軌道を再生';
+    } else {
+      pathPlay.textContent = value ? '一時停止' : diagramOptions?.progress < 1 ? '描画を再開' : '線を描き始める';
+    }
+  }
+
+  function updateLorenzProgress() {
+    const value = Math.round(diagramOptions.progress * lorenzDuration * 10);
+    lorenzProgress.value = value;
+    const label = `t = ${(value / 10).toFixed(1)}`;
+    if (lorenzProgressValue.textContent !== label) {
+      lorenzProgressValue.textContent = label;
+      lorenzProgress.setAttribute('aria-valuetext', label);
+    }
   }
 
   function updateGeometryControls() {
     const generation = diagrams[diagram].options?.generation;
     pathOptions.hidden = diagramOptions?.progress === undefined;
     pathGeneration.parentElement.hidden = pathGenerationValue.hidden = !generation;
+    const lorenz = diagram === 'lorenz';
+    pathPlayback.hidden = pathPlayback.previousElementSibling.hidden = lorenz;
+    lorenzProgress.parentElement.hidden = !lorenz;
+    if (lorenz) updateLorenzProgress();
     if (generation) {
       setInputRange(pathGeneration, generation);
       pathGeneration.value = diagramOptions.generation;
@@ -530,6 +552,12 @@ export function setupExhibitControls(root, juliaHint, {
   };
   pathPlayback.onchange = () => {
     diagramOptions.playback = Number(pathPlayback.value);
+  };
+  lorenzProgress.oninput = () => {
+    diagramOptions.progress = lorenzProgress.valueAsNumber / (lorenzDuration * 10);
+    setPathPlaying(false);
+    updateLorenzProgress();
+    requestDraw();
   };
   treeAngle.oninput = () => {
     diagramOptions.angle = treeAngle.valueAsNumber;
@@ -636,8 +664,11 @@ export function setupExhibitControls(root, juliaHint, {
     advancePath(now) {
       if (pathPlaying) {
         const generation = diagramOptions.generation;
-        const continued = advanceCurvePlayback(diagramOptions, diagrams[diagram].options.generation, now - (pathTime ?? now));
+        const lorenz = diagram === 'lorenz';
+        const continued = advanceCurvePlayback(diagramOptions, diagrams[diagram].options.generation,
+          now - (pathTime ?? now), lorenz ? 12000 : undefined);
         pathTime = now;
+        if (lorenz) updateLorenzProgress();
         if (diagramOptions.generation !== generation) {
           pathGeneration.value = diagramOptions.generation;
           pathGenerationValue.textContent = diagramOptions.generation;
@@ -654,7 +685,7 @@ export function setupExhibitControls(root, juliaHint, {
         aimSponge(index === 1);
       } else {
         aimSponge(false);
-        if (index === 1) Object.assign(diagramOptions, { yaw: -0.73, pitch: 0.12 });
+        if (index === 1) Object.assign(diagramOptions, diagram === 'lorenz' ? { yaw: 1.47, pitch: 0.12 } : { yaw: -0.73, pitch: 0.12 });
       }
     },
     rotateSolid(screenX, screenY) {

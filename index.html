@@ -116,7 +116,7 @@
   <main class="shell">
     <header>
       <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.14</span></div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.15</span></div>
         <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
       </div>
       <div class="zoom-readout">
@@ -198,6 +198,11 @@
               </div>
               <label for="path-playback">再生方法</label>
               <select id="path-playback" disabled></select>
+              <div class="range-control" id="lorenz-progress-control" hidden>
+                <label class="group-label" for="lorenz-progress">軌道の時刻</label>
+                <output class="range-value" id="lorenz-progress-value" aria-hidden="true"></output>
+                <input id="lorenz-progress" type="range" min="0" step="1" disabled>
+              </div>
               <button type="button" data-action="path-play" disabled>線を描き始める</button>
             </div>
             <div id="takagi-options" class="range-control" hidden>

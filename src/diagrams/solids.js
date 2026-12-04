@@ -1,3 +1,5 @@
+import { solidCamera } from '../view/solid-camera.js';
+
 const solidFragment = `precision highp float;
 out vec4 pixel;
 uniform vec2 resolution;
@@ -180,15 +182,12 @@ export function createSolidRenderer(name) {
       const h = Math.max(1, Math.round(height * ratio));
       if (surface.width !== w) surface.width = w;
       if (surface.height !== h) surface.height = h;
-      const orbit = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
-      const distance = 1.75 + 4 / Math.max(0.3, zoom);
-      const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
-      const up = [-Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch) * Math.cos(yaw)];
+      const { eye, forward, right, up } = solidCamera(yaw, pitch, zoom);
       gl.viewport(0, 0, w, h);
       gl.useProgram(program);
       gl.uniform2f(uniforms.resolution, w, h);
-      gl.uniform3fv(uniforms.eye, inside ? [0, 0, 0.36] : orbit.map((value) => value * distance));
-      gl.uniform3fv(uniforms.forward, orbit.map((value) => -value));
+      gl.uniform3fv(uniforms.eye, inside ? [0, 0, 0.36] : eye);
+      gl.uniform3fv(uniforms.forward, forward);
       gl.uniform3fv(uniforms.right, right);
       gl.uniform3fv(uniforms.up, up);
       const [background, low, mid, high] = palette;

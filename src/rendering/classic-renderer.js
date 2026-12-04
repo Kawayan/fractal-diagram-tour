@@ -5,6 +5,7 @@ import { dlaComparing, dlaPanels } from '../view/dla-layout.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
 import { createSolidRenderer } from '../diagrams/solids.js';
+import { createLorenzRenderer } from './lorenz-renderer.js';
 import { drawPinwheel } from '../diagrams/pinwheel.js';
 import { drawAmmannBeenker } from '../diagrams/ammann-beenker.js';
 import { drawTakagi, takagiCenter } from '../diagrams/takagi.js';
@@ -89,12 +90,14 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) throw new Error('Canvas 2D unavailable');
   let aspect;
+  let nativeWidth = canvas.width, nativeHeight = canvas.height;
   let mandelbrot;
   let buffer;
   let bufferContext;
   let dlaComparisonSurface;
   let dlaComparisonContext;
   const solids = new Map();
+  let drawLorenz;
 
   function drawButterflyAxes() {
     const { width, height } = canvas;
@@ -169,6 +172,8 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1600000 / (width * height)));
       const pixelWidth = Math.max(1, Math.round(width * ratio));
       const pixelHeight = Math.max(1, Math.round(height * ratio));
+      nativeWidth = pixelWidth;
+      nativeHeight = pixelHeight;
       if (canvas.width === pixelWidth && canvas.height === pixelHeight) return;
       mandelbrot?.cancel();
       canvas.width = pixelWidth;
@@ -187,8 +192,21 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       const [background, low, mid, high, edge = '#050710'] = geometry;
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (diagrams[name].solid) {
-        if (!solids.has(name)) solids.set(name, createSolidRenderer(name));
         const zoom = 2 ** (Number(view.level) + view.phase);
+        if (name === 'lorenz') {
+          // Let CSS scale the interaction preview. The settled frame and PNG use native pixels.
+          const ratio = preview ? Math.min(1, Math.sqrt(320000 / (nativeWidth * nativeHeight))) : 1;
+          const width = Math.max(1, Math.round(nativeWidth * ratio));
+          const height = Math.max(1, Math.round(nativeHeight * ratio));
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+          drawLorenz ??= createLorenzRenderer(context);
+          drawLorenz(zoom, options, geometry, preview);
+          return;
+        }
+        if (!solids.has(name)) solids.set(name, createSolidRenderer(name));
         const image = solids.get(name).draw(canvas.width, canvas.height, zoom, options, palettes[paletteIndex].geometry, preview);
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         return;

@@ -270,8 +270,9 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         surface.dispatchEvent(new WheelEvent('wheel', {
           deltaY: -74, clientX: left + width / 2, clientY: top + height / 2, bubbles: true, cancelable: true,
         }));
-        return window.exhibitFrames.${diagram}.count === before + 1 && canvas.width === size[0] && canvas.height === size[1];
-      })()`), `${diagram} should handle wheel input with one draw at the existing resolution`);
+        return window.exhibitFrames.${diagram}.count === before + 1 &&
+          (${diagram === 'lorenz'} || (canvas.width === size[0] && canvas.height === size[1]));
+      })()`), `${diagram} should handle wheel input with one immediate draw`);
     }
     if (diagram === 'takagi') {
       const { initial, min, max } = diagramCatalog.takagi.options.terms;
@@ -354,19 +355,24 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       if (diagram === 'menger' && await evaluate('document.querySelector("[data-action=sponge-inside]").ariaPressed === "false"')) {
         await click('[data-action=sponge-inside]');
       }
-      await afterPaint(diagram, () => change('#sponge-depth', '3'));
+      if (diagramCatalog[diagram].options.depth) await afterPaint(diagram, () => change('#sponge-depth', '3'));
       if (diagram === 'menger') {
         assert(await evaluate(`sampleExhibitCanvas('#classic-view') > 1`), 'The sponge interior is blank');
       }
       const camera = async () => new URLSearchParams((await share()).slice(1));
       const initial = await camera();
-      assert.equal(initial.get('depth'), '3');
+      if (diagramCatalog[diagram].options.depth) assert.equal(initial.get('depth'), '3');
       await afterPaint(diagram, () => dragMouseBy(0, 40));
       const dragged = await camera();
       assert(Number(dragged.get('pitch')) > Number(initial.get('pitch')), `Dragging down should increase the ${diagram} pitch`);
       assert(Math.abs(Number(dragged.get('yaw')) - Number(initial.get('yaw'))) < 1e-12);
       await evaluate(`document.querySelector('#view').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`);
       assert(Number((await camera()).get('pitch')) < Number(dragged.get('pitch')), 'ArrowUp should retain its pitch direction');
+    }
+    if (diagram === 'lorenz') {
+      await afterPaint(diagram, () => change('#lorenz-progress', '600'));
+      assert.equal(await evaluate('document.querySelector("#lorenz-progress-value").textContent'), 't = 60.0');
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('progress'), '0.5');
     }
     let growthVideo;
     if (diagram === 'dla') {
@@ -461,6 +467,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       const progress = Number(new URLSearchParams((await share()).slice(1)).get('progress'));
       assert(progress > 0 && progress < 1, `${diagram} did not pause midway`);
     }
+    if (diagram === 'lorenz') {
+      const end = await evaluate('document.querySelector("#lorenz-progress").max');
+      await afterPaint(diagram, () => change('#lorenz-progress', end));
+    }
     const startingView = highlight === 'initial' ? '[data-action=reset]' : `[data-highlight]:nth-of-type(${highlight})`;
     if (highlight) await afterPaint(diagram, () => click(startingView));
     await displayStage();
@@ -509,17 +519,27 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     assert.equal(drag.length, samples, `${diagram} drag input count`);
     assert.equal(zoom.length, samples, `${diagram} zoom input count`);
 
+    if (diagram === 'lorenz') await afterPaint(diagram, () => change('#lorenz-progress', '600'));
     await evaluate('window.pngResult = null');
     await click('[data-action=png]');
     await waitFor('window.pngResult?.[0] === "image/png"');
     const [,, h] = await evaluate('window.pngResult');
     assert(h >= 200, `${diagram} saved a thumbnail instead of the main canvas`);
+    if (diagram === 'lorenz') {
+      assert(await evaluate(`(() => {
+        const stage = document.querySelector('#stage');
+        const { clientWidth: width, clientHeight: height } = stage;
+        const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(1600000 / (width * height)));
+        return window.pngResult[1] === Math.round(width * ratio) && window.pngResult[2] === Math.round(height * ratio);
+      })()`), 'Lorenz should save the full-resolution PNG');
+    }
     const hash = await share();
     const staticFrame = diagramCatalog[diagram].directCanvasInput
       ? await evaluate(`document.querySelector('#classic-view').toDataURL()`)
       : undefined;
     if (diagram === 'takagi') await afterPaint(diagram, () => change('#takagi-terms', '1'));
     if (diagram === 'gumowskiMira') await afterPaint(diagram, () => change('#gumowski-mira-mu', String(diagramCatalog.gumowskiMira.options.mu.initial)));
+    if (diagram === 'lorenz') await afterPaint(diagram, () => change('#lorenz-progress', '300'));
     await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
     if (staticFrame) {
@@ -562,6 +582,20 @@ export async function verifySolidFallback({ cdp, evaluate, waitFor, url, diagram
   for (const name of diagrams.filter((name) => diagramCatalog[name].solid)) {
     await waitFor(`Boolean(document.querySelector('[data-diagram=${name}]:enabled'))`);
     await evaluate(`document.querySelector('[data-diagram=${name}]').click()`);
+    if (name === 'lorenz') {
+      await waitFor('document.querySelector("[data-diagram=lorenz]").ariaPressed === "true"');
+      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+      await waitFor(`(() => {
+        if (!document.querySelector('#message').hidden) return false;
+        const canvas = document.querySelector('#classic-view');
+        const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        for (let i = 4; i < data.length; i += 4) {
+          if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2]) return true;
+        }
+        return false;
+      })()`);
+      continue;
+    }
     await waitFor('!document.querySelector("#message").hidden && document.querySelector("#message-text").textContent.includes("WebGL 2")');
     await evaluate('document.querySelector("[data-diagram=koch]").click()');
     await waitFor('document.querySelector("#message").hidden && document.querySelector("[data-diagram=koch]").ariaPressed === "true"');
