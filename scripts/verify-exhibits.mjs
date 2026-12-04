@@ -9,12 +9,17 @@ function installExhibitObservers() {
   window.exhibitFrames = {};
   window.addEventListener('pointerdown', (event) => { window.exhibitPointerId = event.pointerId; }, true);
   window.exhibitPaint = (name, preview, job) => {
+    if (name === 'gumowskiMira' && preview) {
+      const canvas = document.querySelector('#classic-view');
+      window.gumowskiMiraNativePreview = job.width === canvas.width && job.height === canvas.height;
+    }
     if (!preview) {
       const frame = window.exhibitFrames[name];
       window.exhibitFrames[name] = {
         count: (frame?.count ?? 0) + 1, time: performance.now(),
         width: job?.width, height: job?.height, particles: job?.options?.particles,
         compare: job?.options?.compare, highlightFrom: job?.options?.highlightFrom,
+        mu: job?.options?.mu,
       };
     }
   };
@@ -316,6 +321,18 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     }
     if (diagram === 'pythagoras') await afterPaint(diagram, () => change('#tree-angle', '37'));
     if (diagram === 'flame') await afterPaint(diagram, () => change('#flame-preset', '1'));
+    if (diagram === 'gumowskiMira') {
+      const { initial, choices } = diagramCatalog.gumowskiMira.options.mu;
+      const selected = new URLSearchParams((await share()).slice(1));
+      assert.equal(selected.get('mu'), String(initial));
+      for (const mu of Object.keys(choices)) {
+        await afterPaint(diagram, () => change('#gumowski-mira-mu', mu));
+        assert.equal(await evaluate('window.exhibitFrames.gumowskiMira.mu'), Number(mu));
+        selected.set('mu', mu);
+        assert.equal(await share(), `#${selected}`, 'Changing μ moved the camera');
+        assert(await evaluate('sampleExhibitCanvas("#classic-view") > 1'), `μ = ${mu} drew a blank image`);
+      }
+    }
     if (diagram === 'turing') {
       await afterPaint(diagram, () => change('#turing-kind', '1'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('kind'), '1');
@@ -451,6 +468,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     const waitForFinalFrame = () => waitFor(`window.exhibitFrames.${diagram}?.time >= benchLastInput()`);
     const timeToFinalFrame = () => evaluate(`Math.max(0, (window.exhibitFrames.${diagram}?.time ?? 0) - benchLastInput())`);
     const before = await evaluate(count(diagram));
+    if (diagram === 'gumowskiMira') await evaluate('window.gumowskiMiraNativePreview = false');
     await evaluate('startBench()');
     await drive('drag');
     let dragSettle;
@@ -465,6 +483,13 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await waitForFinalFrame();
     const { drag, zoom, recordCopies, dlaZoom, rauzyPaint } = await evaluate('endBench()');
     const settle = await timeToFinalFrame();
+    if (diagram === 'gumowskiMira') {
+      assert(await evaluate(`(() => {
+        const canvas = document.querySelector('#classic-view');
+        const frame = window.exhibitFrames.gumowskiMira;
+        return window.gumowskiMiraNativePreview && canvas.width === frame.width && canvas.height === frame.height;
+      })()`), 'Gumowski–Mira preview and detail should match the canvas pixel dimensions');
+    }
     let zoomRecording;
     if (recording) {
       await sleep(400);
@@ -494,6 +519,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       ? await evaluate(`document.querySelector('#classic-view').toDataURL()`)
       : undefined;
     if (diagram === 'takagi') await afterPaint(diagram, () => change('#takagi-terms', '1'));
+    if (diagram === 'gumowskiMira') await afterPaint(diagram, () => change('#gumowski-mira-mu', String(diagramCatalog.gumowskiMira.options.mu.initial)));
     await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
     if (staticFrame) {

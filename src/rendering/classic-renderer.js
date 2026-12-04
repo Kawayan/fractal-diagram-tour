@@ -200,7 +200,8 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
-        const pixelBudget = name === 'dla' || name === 'rauzy' ? canvas.width * canvas.height
+        const nativeResolution = name === 'dla' || name === 'rauzy' || name === 'gumowskiMira';
+        const pixelBudget = nativeResolution ? canvas.width * canvas.height
           : name === 'lyapunov' ? (preview ? 18000 : 240000)
           : name === 'mandelbrot' ? mandelbrotPixelBudget(view.level, preview, dragging)
           : Math.min(mandelbrotPixelBudget(view.level, preview, dragging), preview ? 28000 : 280000);

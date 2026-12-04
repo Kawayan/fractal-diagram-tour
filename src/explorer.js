@@ -695,7 +695,8 @@ async function start() {
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
     // Start the work here so the new view can reach the next presentation frame.
-    if (diagrams[diagram].directCanvasInput || diagram === 'rauzy' || (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
+    if (diagrams[diagram].directCanvasInput || diagram === 'rauzy' || diagram === 'gumowskiMira' ||
+      (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
   }, { passive: false });
 
   function clearPointers() {
@@ -794,7 +795,7 @@ async function start() {
     diagram = name;
     classicCanvas.hidden = isPattern();
     // Let the compositor update these drawings independently of the surrounding UI.
-    classicCanvas.style.willChange = diagrams[name].directCanvasInput ? 'transform' : '';
+    classicCanvas.style.willChange = diagrams[name].directCanvasInput || name === 'gumowskiMira' ? 'transform' : '';
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;
@@ -810,7 +811,7 @@ async function start() {
     exhibitControls.select(name, shared?.options, Boolean(mandelbrotReturn));
     updateTourControls();
     await prepareView();
-    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford', 'lyapunov', 'rauzy'].includes(diagram)) previewMotion();
+    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford', 'gumowskiMira', 'lyapunov', 'rauzy'].includes(diagram)) previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });

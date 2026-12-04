@@ -409,7 +409,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     }
     return renderDla(options, panels, width, height, colors, isCurrent);
   }
-  if (['fern', 'flame', 'dejong', 'clifford'].includes(name)) {
+  if (['fern', 'flame', 'dejong', 'clifford', 'gumowskiMira'].includes(name)) {
     return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   }
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
