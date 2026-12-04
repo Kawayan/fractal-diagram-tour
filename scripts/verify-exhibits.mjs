@@ -293,8 +293,12 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(`#${view}`)};`));
         assert.equal(await evaluate('Number(document.querySelector("#path-playback").value)'), mode);
         await click('[data-action=path-play]');
-        await waitForSharedView(`Number(view.get('generation')) === ${expected} && Number(view.get('progress')) < 0.99`);
-        await click('[data-action=path-play]');
+        await waitFor(`(() => {
+          const view = new URLSearchParams((${readSharedHash}).slice(1));
+          if (Number(view.get('generation')) !== ${expected} || Number(view.get('progress')) >= 0.99) return false;
+          document.querySelector('[data-action=path-play]').click();
+          return true;
+        })()`);
         const paused = new URLSearchParams((await share()).slice(1));
         assert.equal(Number(paused.get('generation')), expected);
         assert(Number(paused.get('progress')) < 0.99, 'The next pass did not start');
