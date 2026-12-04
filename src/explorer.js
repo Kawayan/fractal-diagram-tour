@@ -657,7 +657,8 @@ async function start() {
     const span = pattern ? 1 : worldSpan(diagram, aspect);
     const [, targetX, targetY, zoom] = landmark;
     const fixed = pattern ? asFixed : toViewFixed;
-    const target = { x: fixed(targetX), y: fixed(targetY), zoom };
+    const yAtLandmark = typeof targetY === 'function' ? targetY(exhibitControls.options) : targetY;
+    const target = { x: fixed(targetX), y: fixed(yAtLandmark), zoom };
     const view = pattern ? { x, y, level, phase } : classicView;
     const plan = planTour(view, target, span * Math.min(1, aspect), pattern ? unit : viewUnit);
     tour = { plan, index, elapsed: reducedMotion?.matches ? plan.duration : 0, paused: false };
@@ -694,7 +695,7 @@ async function start() {
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
     // Start the work here so the new view can reach the next presentation frame.
-    if (diagram === 'ammannBeenker' || diagram === 'rauzy' || (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
+    if (diagrams[diagram].directCanvasInput || diagram === 'rauzy' || (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
   }, { passive: false });
 
   function clearPointers() {
@@ -740,8 +741,8 @@ async function start() {
       const delta = Math.max(-4, Math.min(4, Math.log2(after.distance / before.distance)));
       zoomAt(delta, ...screenPoint(after.x, after.y));
     }
-    // The cached tiling is cheap to draw. Submit once with the combined pan and pinch.
-    if (diagram === 'ammannBeenker') drawInput();
+    // These Canvas drawings are cheap to submit once with the combined pan and pinch.
+    if (diagrams[diagram].directCanvasInput) drawInput();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     stage.addEventListener(type, (event) => {
@@ -792,8 +793,8 @@ async function start() {
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
     classicCanvas.hidden = isPattern();
-    // Let the compositor update the moving tiles independently of the surrounding UI.
-    classicCanvas.style.willChange = name === 'ammannBeenker' ? 'transform' : '';
+    // Let the compositor update these drawings independently of the surrounding UI.
+    classicCanvas.style.willChange = diagrams[name].directCanvasInput ? 'transform' : '';
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;

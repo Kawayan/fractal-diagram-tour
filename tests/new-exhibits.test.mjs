@@ -6,6 +6,7 @@ import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
 import { projectTribonacci, tribonacciPrefix } from '../src/diagrams/rauzy.js';
 import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
 import { ammannBeenkerSeed, subdivideAmmannBeenker } from '../src/diagrams/ammann-beenker.js';
+import { takagiAt, takagiVertices } from '../src/diagrams/takagi.js';
 import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
@@ -184,6 +185,24 @@ test('Ammann–Beenker patch has an eight-rhombus star and pairs half squares in
   }
 });
 
+test('Takagi midpoint refinement agrees with the triangular-wave sum', () => {
+  assert.deepEqual([...takagiVertices(1)], [0, 0.5, 0]);
+  for (const terms of [1, 2, 8, 14]) {
+    const vertices = takagiVertices(terms);
+    assert.equal(vertices.length, 2 ** terms + 1);
+    for (const x of [0, 1 / 9, 1 / 4, 1 / 3, 1 / 2, 1]) {
+      let sum = 0;
+      for (let k = 0; k < terms; k++) {
+        const u = x * 2 ** k;
+        sum += Math.abs(u - Math.round(u)) * 2 ** -k;
+      }
+      assert(Math.abs(takagiAt(x, terms) - sum) < 1e-12);
+      assert(Math.abs(takagiAt(x, terms) - takagiAt(1 - x, terms)) < 1e-12);
+    }
+  }
+  assert(Math.abs(takagiAt(1 / 3, 14) - 2 / 3) < 2 ** -14);
+});
+
 test('inverting a circle twice in the same mirror restores it', () => {
   const mirror = { x: 1, y: -1, radius: 2 };
   const original = { x: 4, y: -1, radius: 1 };
@@ -262,7 +281,7 @@ test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 58);
+  assert.equal(Object.keys(diagrams).length, 59);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);

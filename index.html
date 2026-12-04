@@ -116,7 +116,7 @@
   <main class="shell">
     <header>
       <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.12</span></div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.13</span></div>
         <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
       </div>
       <div class="zoom-readout">
@@ -199,6 +199,11 @@
               <label for="path-playback">再生方法</label>
               <select id="path-playback" disabled></select>
               <button type="button" data-action="path-play" disabled>線を描き始める</button>
+            </div>
+            <div id="takagi-options" class="range-control" hidden>
+              <label class="group-label" for="takagi-terms">項数</label>
+              <output class="range-value" id="takagi-terms-value" for="takagi-terms" aria-hidden="true"></output>
+              <input id="takagi-terms" type="range" step="1" disabled>
             </div>
             <form id="ford-options" class="group" hidden>
               <label>分子 <input id="ford-numerator" type="number" step="1" required disabled></label>

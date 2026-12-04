@@ -7,6 +7,7 @@ import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawP
 import { createSolidRenderer } from '../diagrams/solids.js';
 import { drawPinwheel } from '../diagrams/pinwheel.js';
 import { drawAmmannBeenker } from '../diagrams/ammann-beenker.js';
+import { drawTakagi, takagiCenter } from '../diagrams/takagi.js';
 import { drawCircleInversion } from '../diagrams/circle-inversion.js';
 import { drawKleinian } from '../diagrams/kleinian.js';
 import { drawMaskit } from '../diagrams/maskit.js';
@@ -215,12 +216,18 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       const yScale = diagrams[name].yScale;
       const project = (x, y) => [width / 2 + x * factor, height / 2 - y * factor * yScale];
       const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
-      if (name === 'ammannBeenker') {
+      if (name === 'ammannBeenker' || name === 'takagi') {
         const zoom = 2 ** Number(view.level);
         const x = fromViewFixed(view.x), y = fromViewFixed(view.y);
         context.fillStyle = background;
         context.fillRect(0, 0, width, height);
-        drawAmmannBeenker(context, (px, py) => project(px * zoom - x, py * zoom - y), visible, [low, mid]);
+        const projectExhibit = (px, py) => project(px * zoom - x, py * zoom - y);
+        if (name === 'takagi') {
+          const [originX, originY] = projectExhibit(-takagiCenter[0], -takagiCenter[1]);
+          drawTakagi(context, options.terms, originX, originY, factor * zoom, [background, mid, high]);
+        } else {
+          drawAmmannBeenker(context, projectExhibit, visible, [low, mid]);
+        }
         return;
       }
       const projectFixed = (x, y) => project(fromViewFixed(x), fromViewFixed(y));
