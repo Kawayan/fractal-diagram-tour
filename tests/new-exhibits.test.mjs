@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
 import { harperBands } from '../src/diagrams/hofstadter.js';
 import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
+import { logisticOrbit } from '../src/diagrams/logistic-bifurcation.js';
 import { projectTribonacci, tribonacciPrefix } from '../src/diagrams/rauzy.js';
 import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
 import { ammannBeenkerSeed, subdivideAmmannBeenker } from '../src/diagrams/ammann-beenker.js';
@@ -20,6 +21,17 @@ import { automatonRows } from '../src/diagrams/point-exhibits.js';
 import { dlaMeasureMinParticles, measureDlaDimension } from '../src/diagrams/dla-dimension.js';
 import { advanceCca, ccaBox, ccaParticles, createCcaState } from '../src/diagrams/cca.js';
 import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
+
+test('logistic map reaches a fixed point, period doubling and the period-three window', () => {
+  for (const [r, period] of [[2.8, 1], [3.2, 2], [3.5, 4], [3.83, 3]]) {
+    const orbit = [];
+    logisticOrbit(r, 2048, 24, (x) => orbit.push(x));
+    assert.equal(orbit.length, 24);
+    assert.equal(new Set(orbit.map((x) => x.toFixed(9))).size, period, `r = ${r}`);
+    assert(orbit.slice(period).every((x, index) => Math.abs(x - orbit[index]) < 1e-10));
+    if (period === 1) assert(Math.abs(orbit[0] - (1 - 1 / r)) < 1e-10);
+  }
+});
 
 test('space-filling curve generations visit every grid point and Moore closes with one unit step', () => {
   for (const [name, count] of [['hilbert', 64], ['moore', 65], ['peano', 729], ['levy', 9]]) {
@@ -348,7 +360,7 @@ test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 61);
+  assert.equal(Object.keys(diagrams).length, 62);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);

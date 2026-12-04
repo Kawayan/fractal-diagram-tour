@@ -35,6 +35,7 @@ const root = new URL('../', import.meta.url);
 const pagesPath = '/fractal-diagram-tour/';
 const names = ['bloom', 'rosette', 'labyrinth', 'ripples', 'koch', 'triangle', 'carpet', 'mandelbrot'];
 const diagrams = options.diagram ?? (options.exhibits ? exhibitNames : names);
+const profileLogistic = options.exhibits && diagrams.includes('logisticBifurcation');
 const profileRaster = Boolean(options.exhibits && diagrams.some((name) => name === 'dla' || name === 'rauzy'));
 assert(diagrams.every((name) => [...names, ...exhibitNames].includes(name)), 'Unknown diagram');
 const duration = Number(options.seconds ?? (options.settle ? '0.5' : options.preview || options.exhibits ? '1' : '5')) * 1000;
@@ -62,7 +63,7 @@ if (options.exhibits) {
   hooks['explorer.js'].push(['    const zoomLevel = isPattern()', '    if (!isRaster()) globalThis.exhibitPaint?.(diagram, false);']);
   hooks['classic-renderer.js'].push(['onMandelbrotFrame?.', 'globalThis.exhibitPaint?.(job.name, job.preview, job);']);
 }
-if (options.settle || options.preview || profileRaster) {
+if (options.settle || options.preview || profileRaster || profileLogistic) {
   hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
     '    previewTimer = setTimeout(() => {\n      globalThis.benchIdle?.();', true]);
   const moduleWorker = !options.ref || Boolean(execFileSync('git', [
@@ -142,7 +143,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-function installInputRecorder(measureRecording, measurePreview, wheelDelta, profileRaster) {
+function installInputRecorder(measureRecording, measurePreview, wheelDelta, profileRaster, profileLogistic) {
   const pending = [];
   let lastInput = 0;
   let measuring = false;
@@ -166,6 +167,8 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
   let dlaZoom;
   let zoomMeasuring;
   let rauzyPaint;
+  let logisticInputs;
+  let logisticPreviews;
   if (measureRecording) {
     const outputs = new WeakSet();
     const staging = new WeakSet();
@@ -211,7 +214,8 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
   window.benchIdle = () => { idle = performance.now(); };
   window.benchSubmit = (job) => {
     if (job.preview && matchingInput) matchingInput.view = job.view;
-    timing.set(job, { submitted: performance.now(), input: matchingInput });
+    timing.set(job, { submitted: performance.now(), input: matchingInput,
+      logisticInput: job.name === 'logisticBifurcation' && job.preview ? logisticInputs?.at(-1) : undefined });
   };
   window.benchDispatch = (job) => { timing.get(job).dispatched = performance.now(); };
   window.benchReady = (job, data) => {
@@ -219,6 +223,15 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
   };
   window.benchImage = (job) => {
     const times = timing.get(job);
+    const previewInput = times?.logisticInput;
+    if (measuring && previewInput) {
+      const drawn = performance.now();
+      // A newer view incorporates preceding input events coalesced by the worker queue.
+      while (logisticInputs[0]?.time <= previewInput.time) {
+        const input = logisticInputs.shift();
+        logisticPreviews[input.kind].push(drawn - input.time);
+      }
+    }
     if (measuring && job.name === 'rauzy' && times?.ready && job.preview) {
       const sample = { compute: times.compute, paint: performance.now() - times.ready, width: job.width, height: job.height };
       rauzyPaint.push(sample);
@@ -292,12 +305,14 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
     samples = { drag: [], zoom: [] };
     dlaZoom = { input: [], drawWait: [], frame: [], compute: [], handoff: [], paint: [], copy: [], capture: [], nativeResolution: true };
     rauzyPaint = [];
+    logisticInputs = [];
+    logisticPreviews = { drag: [], zoom: [] };
     zoomMeasuring = false;
   };
   window.endBench = () => {
     measuring = false;
     zoomMeasuring = false;
-    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches, staleFullFrames, dlaZoom, rauzyPaint,
+    return { ...samples, fullImage, recordCopies, copyTimes, previews, previewGaps, finalViewMatches, staleFullFrames, dlaZoom, rauzyPaint, logisticPreviews,
       lastInputPreviewed: Boolean(matchingInput && matchingInput === drawnInput) };
   };
   window.sendBench = async (kind, duration) => {
@@ -313,6 +328,7 @@ function installInputRecorder(measureRecording, measurePreview, wheelDelta, prof
       await new Promise((done) => setTimeout(done, Math.max(0, due - performance.now())));
       // A timer can fire before its nominal deadline. Compare paints with the actual input time.
       lastInput = performance.now();
+      if (profileLogistic && measuring) logisticInputs.push({ kind, time: lastInput });
       fullImage = undefined;
       idle = detail = undefined;
       pending.push({ kind, time: due, dispatched: lastInput });
@@ -531,7 +547,7 @@ try {
     await cdp('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
   }
   await cdp('Page.addScriptToEvaluateOnNewDocument', {
-    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta}, ${profileRaster})`,
+    source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta}, ${profileRaster}, ${profileLogistic})`,
   });
   const chromeInfo = await (await fetch(`${debugging}/json/version`)).json();
   console.log(chromeInfo.Browser);

@@ -287,6 +287,13 @@ export const diagrams = {
     span: 1.55, yScale: 1, focus: [toViewFixed(3.22), toViewFixed(3.22)], narrowAspect: 0.9,
     highlights: [['安定域とカオス域', 3.22, 3.22, 0], ['帯が交わる境界', 3.52, 3.57, 2.6]],
   },
+  logisticBifurcation: {
+    group: 'growth', raster: true, maxLevel: 10n, label: 'ロジスティック写像の分岐図', english: 'Logistic Map Bifurcation Diagram',
+    detail: '横軸は係数 r、縦軸は x です。x を r × x × (1 − x) で繰り返し更新し、最初の反復を除いた値を描きます。枝が倍に増え、カオスの帯の中にも周期が現れます。',
+    span: 1.7, narrowAspect: 1, yScale: 1, centerX: toViewFixed(3.25), centerY: toViewFixed(0.5),
+    focus: [toViewFixed(3.55), toViewFixed(0.63)],
+    highlights: [['周期倍分岐', 3.26, 0.66, 1.1], ['周期3の窓・中央の枝', 3.838, 0.51, 5.1]],
+  },
   dejong: {
     group: 'growth', raster: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
     highlights: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
