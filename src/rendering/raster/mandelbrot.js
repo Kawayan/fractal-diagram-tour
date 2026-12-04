@@ -4,6 +4,7 @@ import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../dia
 import { dlaComparing, dlaPanels } from '../../view/dla-layout.js';
 import { renderButterfly } from '../../diagrams/hofstadter.js';
 import { renderLyapunov } from '../../diagrams/lyapunov.js';
+import { renderLogisticBifurcation } from '../../diagrams/logistic-bifurcation.js';
 import { renderRauzy } from '../../diagrams/rauzy.js';
 import { renderHyperbolic } from '../../diagrams/hyperbolic.js';
 
@@ -186,7 +187,7 @@ function makeMandelbrotColors(palette) {
   return colors;
 }
 
-function shallowViewport(view, scale, width, height) {
+export function shallowViewport(view, scale, width, height) {
   const level = Number(view.level);
   const zoomScale = 2 ** -level;
   const step = scale * zoomScale / height;
@@ -415,6 +416,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
   if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   if (name === 'hyperbolic') return renderHyperbolic(shallowViewport(view, scale, width, height), width, height, preview, options.tiling, colors, isCurrent);
   if (name === 'lyapunov') return renderLyapunov(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
+  if (name === 'logisticBifurcation') return renderLogisticBifurcation(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
   if (name === 'buddha') return renderBuddhabrot(options, shallowViewport(view, scale, width, height), width, height, colors, isCurrent);
   if (name === 'automaton') return renderAutomaton(options.rule, shallowViewport(view, scale, width, height), width, height, colors);
   const julia = name === 'julia' ? options : undefined;

@@ -197,6 +197,16 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     if (diagramCatalog[diagram].pattern === undefined) {
       assert(await evaluate(`sampleExhibitCanvas('#classic-view') > 1`), `${diagram} drew a blank initial image`);
     }
+    if (diagram === 'logisticBifurcation') {
+      assert(await evaluate(`(() => {
+        const { width, height } = document.querySelector('#classic-view');
+        const context = document.querySelector('#classic-view').getContext('2d');
+        const x = Math.floor(width / 6), y = Math.floor(height / 6);
+        const pixels = context.getImageData(x, y, x * 4, y * 4).data;
+        const colors = new Uint32Array(pixels.buffer);
+        return colors.some((color) => color !== colors[0]);
+      })()`), 'The default camera should frame the branches inside the plot');
+    }
     for (let index = 0; index < 2; index++) {
       await afterPaint(diagram, () => click(`[data-highlight]:nth-of-type(${index + 1})`));
       assert(await evaluate('document.querySelector("#message").hidden'), `${diagram} failed at highlight ${index + 1}`);
@@ -491,7 +501,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     if (diagram === 'dla') await click('[data-action=dla-play]');
     await waitFor(`(${count(diagram)}) > ${before}`);
     await waitForFinalFrame();
-    const { drag, zoom, recordCopies, dlaZoom, rauzyPaint } = await evaluate('endBench()');
+    const { drag, zoom, recordCopies, dlaZoom, rauzyPaint, logisticPreviews } = await evaluate('endBench()');
     const settle = await timeToFinalFrame();
     if (diagram === 'gumowskiMira') {
       assert(await evaluate(`(() => {
@@ -521,7 +531,20 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
 
     if (diagram === 'lorenz') await afterPaint(diagram, () => change('#lorenz-progress', '600'));
     await evaluate('window.pngResult = null');
-    await click('[data-action=png]');
+    let logisticExport;
+    if (diagram === 'logisticBifurcation') {
+      logisticExport = await evaluate(`(() => {
+        const { width, height } = window.exhibitFrames.logisticBifurcation;
+        const stage = document.querySelector('#stage');
+        const { clientWidth, clientHeight } = stage;
+        const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(1600000 / (clientWidth * clientHeight)));
+        const native = [Math.round(clientWidth * ratio), Math.round(clientHeight * ratio)];
+        document.querySelector('[data-action=png]').click();
+        return { frame: [width, height], native };
+      })()`);
+    } else {
+      await click('[data-action=png]');
+    }
     await waitFor('window.pngResult?.[0] === "image/png"');
     const [,, h] = await evaluate('window.pngResult');
     assert(h >= 200, `${diagram} saved a thumbnail instead of the main canvas`);
@@ -531,7 +554,13 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         const { clientWidth: width, clientHeight: height } = stage;
         const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(1600000 / (width * height)));
         return window.pngResult[1] === Math.round(width * ratio) && window.pngResult[2] === Math.round(height * ratio);
-      })()`), 'Lorenz should save the full-resolution PNG');
+      })()`), `${diagram} should save the full-resolution PNG`);
+    }
+    if (diagram === 'logisticBifurcation') {
+      assert.deepEqual(await evaluate('window.pngResult.slice(1)'), logisticExport.native,
+        'The exported PNG must use the native pixel dimensions at the time of export');
+      assert.deepEqual(logisticExport.frame, logisticExport.native,
+        'The final worker image must use the native pixel dimensions');
     }
     const hash = await share();
     const staticFrame = diagramCatalog[diagram].directCanvasInput
@@ -547,6 +576,11 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         `The restored ${diagram} composition differs from the shared image`);
     }
     const p95 = (data) => +data.toSorted((a, b) => a - b)[Math.ceil(data.length * 0.95) - 1].toFixed(1);
+    const previewTimings = diagram === 'logisticBifurcation'
+      ? Object.fromEntries(Object.entries(logisticPreviews).map(([kind, values]) => {
+        assert(values.length > 0, `No ${kind} previews were painted`);
+        return [kind, { p95: p95(values), samples: values.length }];
+      })) : undefined;
     const { nativeResolution, capture, ...zoomSamples } = dlaZoom;
     if (diagram === 'dla') {
       assert(nativeResolution && zoomSamples.frame.length > 0, 'DLA zoom must present native-resolution frames');
@@ -567,7 +601,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       dragSettleMs: dragSettle, settleMs: raster ? +settle.toFixed(1) : null, samples, growthVideo, zoomTimings,
       zoomFrames: diagram === 'dla' ? dlaZoom.frame.length : undefined,
       zoomCaptureFps: capture.length > 1 ? +((capture.length - 1) * 1000 / (capture.at(-1) - capture[0])).toFixed(1) : undefined,
-      zoomRecording, rauzyTimings }));
+      zoomRecording, rauzyTimings, previewTimings }));
   }
 }
 

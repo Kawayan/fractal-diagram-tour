@@ -348,7 +348,8 @@ async function start() {
   }
 
   function initialClassicView(name) {
-    return { x: diagrams[name].centerX ?? 0n, y: 0n, level: 0n, phase: 0 };
+    const { centerX = 0n, centerY = 0n } = diagrams[name];
+    return { x: centerX, y: centerY, level: 0n, phase: 0 };
   }
 
   function drawPattern() {
@@ -697,7 +698,7 @@ async function start() {
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
     // Start the work here so the new view can reach the next presentation frame.
-    if (diagrams[diagram].directCanvasInput || diagram === 'rauzy' || diagram === 'gumowskiMira' ||
+    if (diagrams[diagram].directCanvasInput || diagram === 'rauzy' || diagram === 'gumowskiMira' || diagram === 'logisticBifurcation' ||
       (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
   }, { passive: false });
 
@@ -797,7 +798,7 @@ async function start() {
     diagram = name;
     classicCanvas.hidden = isPattern();
     // Let the compositor update these drawings independently of the surrounding UI.
-    classicCanvas.style.willChange = diagrams[name].directCanvasInput || name === 'gumowskiMira' ? 'transform' : '';
+    classicCanvas.style.willChange = diagrams[name].directCanvasInput || name === 'gumowskiMira' || name === 'logisticBifurcation' ? 'transform' : '';
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;
@@ -948,7 +949,7 @@ async function start() {
     }
   };
   document.querySelector('[data-action="png"]').onclick = () => {
-    if (isRaster() && !rasterFrameReady) {
+    if (isRaster() && (!rasterFrameReady || (diagram === 'logisticBifurcation' && !classicRenderer.hasNativePixels))) {
       shareStatus.textContent = '描画が表示されたらPNGを保存できます。';
       return;
     }

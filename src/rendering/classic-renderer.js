@@ -1,4 +1,4 @@
-import { mandelbrotPixelBudget } from './raster/mandelbrot.js';
+import { mandelbrotPixelBudget, shallowViewport } from './raster/mandelbrot.js';
 import { createMandelbrotRenderer } from './raster/raster-renderer.js';
 import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
 import { dlaComparing, dlaPanels } from '../view/dla-layout.js';
@@ -9,6 +9,7 @@ import { createLorenzRenderer } from './lorenz-renderer.js';
 import { drawPinwheel } from '../diagrams/pinwheel.js';
 import { drawAmmannBeenker } from '../diagrams/ammann-beenker.js';
 import { drawTakagi, takagiCenter } from '../diagrams/takagi.js';
+import { drawLogisticAxes } from '../diagrams/logistic-bifurcation.js';
 import { drawCircleInversion } from '../diagrams/circle-inversion.js';
 import { drawKleinian } from '../diagrams/kleinian.js';
 import { drawMaskit } from '../diagrams/maskit.js';
@@ -130,8 +131,21 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
     context.restore();
   }
 
+  function drawRasterAxes(job) {
+    if (job.name === 'butterfly') drawButterflyAxes();
+    if (job.name === 'logisticBifurcation') {
+      const { width, height } = canvas;
+      drawLogisticAxes(context, shallowViewport(job.view, job.scale, width, height), width, height);
+    }
+  }
+
   function present(job, image, measures) {
     if (measures) onDlaMeasure?.(measures, job);
+    if (job.name === 'logisticBifurcation') {
+      // Let the compositor scale the preview instead of upsampling it on every input.
+      if (canvas.width !== job.width) canvas.width = job.width;
+      if (canvas.height !== job.height) canvas.height = job.height;
+    }
     if (job.width === canvas.width && job.height === canvas.height) {
       let source = canvas;
       if (job.name === 'dla' && dlaComparing(job.options)) {
@@ -151,7 +165,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       } else {
         context.putImageData(image, 0, 0);
       }
-      if (job.name === 'butterfly') drawButterflyAxes();
+      drawRasterAxes(job);
       onMandelbrotFrame?.(source);
       return;
     }
@@ -162,11 +176,14 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
     bufferContext.putImageData(image, 0, 0);
     context.imageSmoothingQuality = 'high';
     context.drawImage(buffer, 0, 0, canvas.width, canvas.height);
-    if (job.name === 'butterfly') drawButterflyAxes();
+    drawRasterAxes(job);
     onMandelbrotFrame?.();
   }
 
   return {
+    get hasNativePixels() {
+      return canvas.width === nativeWidth && canvas.height === nativeHeight;
+    },
     resize(width, height) {
       aspect = width / height;
       const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1600000 / (width * height)));
@@ -219,13 +236,17 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
           mandelbrot = createMandelbrotRenderer(present, onError);
         }
         const nativeResolution = name === 'dla' || name === 'rauzy' || name === 'gumowskiMira';
-        const pixelBudget = nativeResolution ? canvas.width * canvas.height
+        const logistic = name === 'logisticBifurcation';
+        const sourceWidth = logistic ? nativeWidth : canvas.width;
+        const sourceHeight = logistic ? nativeHeight : canvas.height;
+        const pixelBudget = nativeResolution ? sourceWidth * sourceHeight
+          : logistic ? (preview ? 36000 : sourceWidth * sourceHeight)
           : name === 'lyapunov' ? (preview ? 18000 : 240000)
           : name === 'mandelbrot' ? mandelbrotPixelBudget(view.level, preview, dragging)
           : Math.min(mandelbrotPixelBudget(view.level, preview, dragging), preview ? 28000 : 280000);
-        const ratio = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
-        const width = Math.max(1, Math.round(canvas.width * ratio));
-        const height = Math.max(1, Math.round(canvas.height * ratio));
+        const ratio = Math.min(1, Math.sqrt(pixelBudget / (sourceWidth * sourceHeight)));
+        const width = Math.max(1, Math.round(sourceWidth * ratio));
+        const height = Math.max(1, Math.round(sourceHeight * ratio));
         mandelbrot.draw({ name, options: options && { ...options }, view, scale,
           palette: name === 'rauzy' ? geometry : escape, width, height, preview });
         return;
