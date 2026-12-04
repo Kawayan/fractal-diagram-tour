@@ -39,6 +39,9 @@ export function setupExhibitControls(root, juliaHint, {
   const pathGenerationValue = root.querySelector('#path-generation-value');
   const pathPlay = pathOptions.querySelector('button');
   const pathPlayback = root.querySelector('#path-playback');
+  const takagiOptions = root.querySelector('#takagi-options');
+  const takagiTerms = root.querySelector('#takagi-terms');
+  const takagiTermsValue = root.querySelector('#takagi-terms-value');
   const fordOptions = root.querySelector('#ford-options');
   const fordNumerator = root.querySelector('#ford-numerator');
   const fordDenominator = root.querySelector('#ford-denominator');
@@ -110,6 +113,7 @@ export function setupExhibitControls(root, juliaHint, {
   setInputRange(dlaEta, dlaLimits.eta);
   setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
   setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
+  setInputRange(takagiTerms, diagrams.takagi.options.terms);
   fordNumerator.value = fordFraction.numerator;
   fordDenominator.value = fordFraction.denominator;
   setSelectChoices(dlaShape, dlaLimits.shape.choices);
@@ -400,6 +404,11 @@ export function setupExhibitControls(root, juliaHint, {
     if (diagram === 'flame') flamePreset.value = diagramOptions.preset;
     plantPreset.parentElement.hidden = diagram !== 'plant';
     if (diagram === 'plant') plantPreset.value = diagramOptions.preset;
+    takagiOptions.hidden = diagram !== 'takagi';
+    if (diagram === 'takagi') {
+      takagiTerms.value = diagramOptions.terms;
+      takagiTermsValue.textContent = diagramOptions.terms;
+    }
     kleinianPreset.parentElement.hidden = diagram !== 'kleinian';
     if (diagram === 'kleinian') {
       // The slice choice is listed only while a picked group is shown.
@@ -502,6 +511,11 @@ export function setupExhibitControls(root, juliaHint, {
     diagramOptions.generation = pathGeneration.valueAsNumber;
     if (pathPlaying) diagramOptions.progress = 0;
     pathGenerationValue.textContent = pathGeneration.value;
+    requestDraw();
+  };
+  takagiTerms.oninput = () => {
+    diagramOptions.terms = takagiTerms.valueAsNumber;
+    takagiTermsValue.textContent = diagramOptions.terms;
     requestDraw();
   };
   pathPlayback.onchange = () => {

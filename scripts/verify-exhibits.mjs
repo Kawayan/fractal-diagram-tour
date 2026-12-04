@@ -255,18 +255,32 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       }
       if (highlight && diagram === 'penrose') await afterPaint(diagram, () => change('#penrose-mode', '0'));
     }
-    if (diagram === 'ammannBeenker') {
+    if (diagramCatalog[diagram].directCanvasInput) {
       assert(await evaluate(`(() => {
         const surface = document.querySelector('#view');
         const { left, top, width, height } = surface.getBoundingClientRect();
         const canvas = document.querySelector('#classic-view');
         const size = [canvas.width, canvas.height];
-        const before = window.exhibitFrames.ammannBeenker.count;
+        const before = window.exhibitFrames.${diagram}.count;
         surface.dispatchEvent(new WheelEvent('wheel', {
           deltaY: -74, clientX: left + width / 2, clientY: top + height / 2, bubbles: true, cancelable: true,
         }));
-        return window.exhibitFrames.ammannBeenker.count === before + 1 && canvas.width === size[0] && canvas.height === size[1];
-      })()`), 'Ammann–Beenker should handle wheel input with one draw at the existing resolution');
+        return window.exhibitFrames.${diagram}.count === before + 1 && canvas.width === size[0] && canvas.height === size[1];
+      })()`), `${diagram} should handle wheel input with one draw at the existing resolution`);
+    }
+    if (diagram === 'takagi') {
+      const { initial, min, max } = diagramCatalog.takagi.options.terms;
+      const selected = new URLSearchParams((await share()).slice(1));
+      assert.equal(selected.get('terms'), String(initial));
+      await afterPaint(diagram, () => change('#takagi-terms', String(min)));
+      selected.set('terms', min);
+      assert.equal(await share(), `#${selected}`, 'Changing Takagi terms moved the camera');
+      const firstTerm = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
+      await afterPaint(diagram, () => change('#takagi-terms', String(max)));
+      selected.set('terms', max);
+      assert.equal(await share(), `#${selected}`, 'Changing Takagi terms moved the camera');
+      assert.notEqual(await evaluate(`document.querySelector('#classic-view').toDataURL()`), firstTerm,
+        'Changing Takagi terms did not change the graph');
     }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
     if (diagram === 'gosper') {
@@ -472,12 +486,15 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     const [,, h] = await evaluate('window.pngResult');
     assert(h >= 200, `${diagram} saved a thumbnail instead of the main canvas`);
     const hash = await share();
-    const ammannFrame = diagram === 'ammannBeenker' ? await evaluate(`document.querySelector('#classic-view').toDataURL()`) : undefined;
+    const staticFrame = diagramCatalog[diagram].directCanvasInput
+      ? await evaluate(`document.querySelector('#classic-view').toDataURL()`)
+      : undefined;
+    if (diagram === 'takagi') await afterPaint(diagram, () => change('#takagi-terms', '1'));
     await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
-    if (ammannFrame) {
-      assert.equal(await evaluate(`document.querySelector('#classic-view').toDataURL()`) === ammannFrame, true,
-        'The restored Ammann–Beenker composition differs from the shared image');
+    if (staticFrame) {
+      assert(await evaluate(`document.querySelector('#classic-view').toDataURL()`) === staticFrame,
+        `The restored ${diagram} composition differs from the shared image`);
     }
     const p95 = (data) => +data.toSorted((a, b) => a - b)[Math.ceil(data.length * 0.95) - 1].toFixed(1);
     const { nativeResolution, capture, ...zoomSamples } = dlaZoom;

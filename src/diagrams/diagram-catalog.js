@@ -3,6 +3,7 @@ import { kleinianPresets, kleinianScale, kleinianSliceChoice } from './kleinian.
 import { maskitCenter } from './maskit.js';
 import { hyperbolicTilings } from './hyperbolic.js';
 import { turingKinds, turingPattern } from './turing.js';
+import { takagiAt, takagiCenter } from './takagi.js';
 
 export const classicMinLevel = -4n;
 // Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
@@ -182,6 +183,13 @@ export const diagrams = {
     group: 'growth', raster: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n],
     highlights: [['蝶の全体', 0, 0, 0], ['小さな翼', -1.17, 0.7, 2.3]],
   },
+  takagi: {
+    group: 'growth', directCanvasInput: true, maxLevel: 13n, label: '高木曲線', english: 'Takagi Curve',
+    detail: '幅と高さが半分ずつの三角波を足すと、細かい折れが現れます。項数を増やすと、連続でどこでも微分できない高木関数に近づきます。',
+    span: 1.02, narrowAspect: 1.18, yScale: 1, focus: [0n, toViewFixed(0.5 - takagiCenter[1])],
+    highlights: [['曲線の全体', 0, 0, 0], ['x = 1/3 付近の折れ', 1 / 3 - takagiCenter[0], ({ terms }) => takagiAt(1 / 3, terms) - takagiCenter[1], 3]],
+    options: { terms: { initial: 8, min: 1, max: 14, integer: true } },
+  },
   menger: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n],
     highlights: [['外から立方体を見る', 0, 0, 0], ['穴の内側を見る', 0, 0, 0.6]],
@@ -308,7 +316,7 @@ export const diagrams = {
     highlights: [['三角形の全体', 0, 0, 0], ['向きが混ざる部分', 0.85, -0.4, 2]],
   },
   ammannBeenker: {
-    group: 'geometry', maxLevel: 6n, label: 'アンマン–ビーンカー・タイリング', english: 'Ammann–Beenker Tiling',
+    group: 'geometry', directCanvasInput: true, maxLevel: 6n, label: 'アンマン–ビーンカー・タイリング', english: 'Ammann–Beenker Tiling',
     detail: '正方形と鋭角が45°のひし形で、周期を持たない敷き詰めを作ります。中央にはひし形が8枚集まり、星形になります。',
     span: 3.55, narrowAspect: 1, yScale: 1, focus: [0n, 0n],
     highlights: [['8方向に広がる星形', 0, 0, 2], ['正方形とひし形の接点', 0.0710678119, 0, 4]],
