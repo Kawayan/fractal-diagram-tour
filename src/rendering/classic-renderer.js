@@ -6,6 +6,7 @@ import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
 import { createSolidRenderer } from '../diagrams/solids.js';
 import { drawPinwheel } from '../diagrams/pinwheel.js';
+import { drawAmmannBeenker } from '../diagrams/ammann-beenker.js';
 import { drawCircleInversion } from '../diagrams/circle-inversion.js';
 import { drawKleinian } from '../diagrams/kleinian.js';
 import { drawMaskit } from '../diagrams/maskit.js';
@@ -213,6 +214,15 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       const factor = height / scale;
       const yScale = diagrams[name].yScale;
       const project = (x, y) => [width / 2 + x * factor, height / 2 - y * factor * yScale];
+      const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
+      if (name === 'ammannBeenker') {
+        const zoom = 2 ** Number(view.level);
+        const x = fromViewFixed(view.x), y = fromViewFixed(view.y);
+        context.fillStyle = background;
+        context.fillRect(0, 0, width, height);
+        drawAmmannBeenker(context, (px, py) => project(px * zoom - x, py * zoom - y), visible, [low, mid]);
+        return;
+      }
       const projectFixed = (x, y) => project(fromViewFixed(x), fromViewFixed(y));
       const gradient = context.createLinearGradient(0, height, width, 0);
       gradient.addColorStop(0, low);
@@ -226,7 +236,6 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       context.fillStyle = gradient;
       context.strokeStyle = gradient;
       context.beginPath();
-      const visible = (left, top, right, bottom) => right >= 0 && left <= width && bottom >= 0 && top <= height;
 
       if (options?.progress !== undefined || ['pythagoras', 'apollonian', 'cantor', 'ford', 'plant', 'penrose', 'pinwheel', 'inversion', 'kleinian', 'maskit'].includes(name)) {
         const zoom = 2 ** Number(view.level);

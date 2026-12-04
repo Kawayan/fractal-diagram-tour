@@ -234,7 +234,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await afterPaint(diagram, () => change('#automaton-rule', '150'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('rule'), '150');
     }
-    if (['penrose', 'pinwheel', 'inversion'].includes(diagram)) {
+    if (['penrose', 'pinwheel', 'ammannBeenker', 'inversion'].includes(diagram)) {
       for (const mode of diagram === 'penrose' ? ['0', '1'] : [undefined]) {
         await afterPaint(diagram, () => click('[data-action=reset]'));
         if (mode !== undefined) {
@@ -454,8 +454,13 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     const [,, h] = await evaluate('window.pngResult');
     assert(h >= 200, `${diagram} saved a thumbnail instead of the main canvas`);
     const hash = await share();
+    const ammannFrame = diagram === 'ammannBeenker' ? await evaluate(`document.querySelector('#classic-view').toDataURL()`) : undefined;
     await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
+    if (ammannFrame) {
+      assert.equal(await evaluate(`document.querySelector('#classic-view').toDataURL()`) === ammannFrame, true,
+        'The restored Ammann–Beenker composition differs from the shared image');
+    }
     const p95 = (data) => +data.toSorted((a, b) => a - b)[Math.ceil(data.length * 0.95) - 1].toFixed(1);
     const { nativeResolution, capture, ...zoomSamples } = dlaZoom;
     if (diagram === 'dla') {

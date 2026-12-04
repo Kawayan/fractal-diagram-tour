@@ -307,6 +307,12 @@ export const diagrams = {
     span: 4.2, narrowAspect: 1.25, yScale: 1, focus: [toViewFixed(0.85), toViewFixed(-0.4)],
     highlights: [['三角形の全体', 0, 0, 0], ['向きが混ざる部分', 0.85, -0.4, 2]],
   },
+  ammannBeenker: {
+    group: 'geometry', maxLevel: 6n, label: 'アンマン–ビーンカー・タイリング', english: 'Ammann–Beenker Tiling',
+    detail: '正方形と鋭角が45°のひし形で、周期を持たない敷き詰めを作ります。中央にはひし形が8枚集まり、星形になります。',
+    span: 3.55, narrowAspect: 1, yScale: 1, focus: [0n, 0n],
+    highlights: [['8方向に広がる星形', 0, 0, 2], ['正方形とひし形の接点', 0.0710678119, 0, 4]],
+  },
   tetra: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'シェルピンスキーの四面体', english: 'Sierpiński Tetrahedron', detail: '四面体を分割し、4つの頂点に接する小さな四面体を残します。', span: 3, yScale: 1, focus: [0n, 0n],
     highlights: [['四面体の全体', 0, 0, 0], ['頂点まわりの穴', 0, 0, 1.25]],
