@@ -1,3 +1,4 @@
+import { sampleTuring, turingTile } from '../diagrams/turing.js';
 import { palettes, patternHighlight } from './palettes.js';
 
 const tileSamples = 256;
@@ -10,7 +11,40 @@ function smoothstep(min, max, value) {
 
 const mix = (a, b, t) => a + (b - a) * t;
 
-// Keep the tile formulas in sync with the shader in explorer.js.
+// Shippō tsunagi: circles of radius 1/2 on a square lattice and on its center points.
+// Neighbors on the diagonal overlap in lens-shaped petals.
+function shippo(u, v) {
+  const lattice = Math.min(Math.hypot(u, v), Math.hypot(1 - u, v), Math.hypot(u, 1 - v));
+  const centered = Math.min(Math.hypot(0.5 - u, 0.5 - v), Math.hypot(0.5 - u, 0.5 + v), Math.hypot(0.5 + u, 0.5 - v));
+  const outline = Math.exp(-70 * Math.min(Math.abs(lattice - 0.5), Math.abs(centered - 0.5)));
+  const lens = (1 - smoothstep(0.47, 0.5, lattice)) * (1 - smoothstep(0.47, 0.5, centered));
+  const petal = lens * Math.min(1, 40 * (0.5 - lattice) * (0.5 - centered));
+  const middle = Math.min(Math.hypot(u, v), Math.hypot(0.5 - u, 0.5 - v));
+  const core = Math.exp(-300 * middle * middle);
+  const ring = Math.exp(-60 * Math.abs(middle - 0.17));
+  return [0.78 * outline + 0.5 * petal + 0.32 * core + 0.12 * ring, mix(smoothstep(0.05, 0.45, middle), 0.95, lens)];
+}
+
+// Seigaiha: rows of concentric fans, each row half a fan to the side of the last and drawn
+// in front of the row above. The fans face up, so this tile is not mirrored vertically.
+function seigaiha(x, y) {
+  const radius = 0.5, row = 0.25;
+  for (let line = Math.ceil((y - radius) / row); line <= Math.floor(y / row); line++) {
+    const shift = Math.abs(line % 2) * 0.5;
+    const centerX = Math.round(x - shift) + shift;
+    const reach = Math.hypot(x - centerX, y - line * row);
+    if (reach >= radius) continue;
+    const band = 4 * reach / radius;
+    const arc = Math.exp(-12 * Math.abs(band - Math.round(band)));
+    const edge = Math.exp(-60 * (radius - reach));
+    return [0.62 * arc + 0.3 * edge + 0.2 * (1 - reach / radius), 0.25 * Math.abs(line % 2) + 0.6 * reach / radius];
+  }
+  return [0, 0];
+}
+
+// Keep the tile formulas in sync with the shader in explorer.js. A motif gets a point of
+// the quarter tile [0, 1/2]², mirrored into a whole tile, unless it is marked full; then it
+// gets a point of the whole tile [0, 1)².
 const motifs = [
   (u, v) => {
     const sum = u + v;
@@ -45,29 +79,38 @@ const motifs = [
     const interference = 0.5 + 0.5 * Math.cos(20 * (radius - other));
     return [0.10 + 0.80 * wave * wave, interference];
   },
+  shippo,
+  { motif: seigaiha, full: true },
+  { motif: (u, v) => sampleTuring(turingTile(0), u, v) },
+  { motif: (u, v) => sampleTuring(turingTile(1), u, v) },
 ];
 
-function sampleMotif(motif) {
-  const light = new Float32Array(tileSamples ** 2);
+function sampleMotif(entry) {
+  const { motif, full = false } = typeof entry === 'function' ? { motif: entry } : entry;
+  // A whole tile needs twice the samples for the same detail as a mirrored quarter.
+  const size = full ? 2 * tileSamples : tileSamples;
+  const light = new Float32Array(size ** 2);
   const color = new Float32Array(light.length);
-  for (let y = 0; y < tileSamples; y++) {
-    for (let x = 0; x < tileSamples; x++) {
-      const u = x / (2 * (tileSamples - 1));
-      const v = y / (2 * (tileSamples - 1));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = full ? x / size : x / (2 * (size - 1));
+      const v = full ? y / size : y / (2 * (size - 1));
       const [intensity, hue] = motif(u, v);
-      const index = y * tileSamples + x;
+      const index = y * size + x;
       light[index] = intensity ** 1.35;
       color[index] = hue;
     }
   }
-  return { light, color };
+  return { light, color, size, full };
 }
 
-function sampleAxis(samples, offset, frequency, inverted) {
+function sampleAxis(samples, offset, frequency, inverted, { size, full }) {
   for (let pixel = 0; pixel < samples.length; pixel++) {
     const screen = (pixel + 0.5) / samples.length - 0.5;
     const point = offset + (inverted ? -screen : screen) * frequency;
-    samples[pixel] = Math.round(Math.abs(point - Math.round(point)) * 2 * (tileSamples - 1));
+    samples[pixel] = full
+      ? Math.min(size - 1, Math.floor((point - Math.floor(point)) * size))
+      : Math.round(Math.abs(point - Math.round(point)) * 2 * (size - 1));
   }
 }
 
@@ -110,8 +153,8 @@ export function createCanvasRenderer(canvas) {
         const layer = layers[index];
         const frequency = 2 ** (octave - phase);
         layer.weight = weight;
-        sampleAxis(layer.columns, offsets[index].x, frequency * aspect, false);
-        sampleAxis(layer.rows, offsets[index].y, frequency, true);
+        sampleAxis(layer.columns, offsets[index].x, frequency * aspect, false, motif);
+        sampleAxis(layer.rows, offsets[index].y, frequency, true, motif);
         total += weight;
         active.push(layer);
       }
@@ -123,7 +166,7 @@ export function createCanvasRenderer(canvas) {
           let light = 0;
           let color = 0;
           for (const layer of active) {
-            const tile = layer.rows[y] * tileSamples + layer.columns[x];
+            const tile = layer.rows[y] * motif.size + layer.columns[x];
             light += motif.light[tile] * layer.weight;
             color += motif.color[tile] * layer.weight;
           }

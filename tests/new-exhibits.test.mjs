@@ -177,7 +177,7 @@ test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 54);
+  assert.equal(Object.keys(diagrams).length, 57);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);

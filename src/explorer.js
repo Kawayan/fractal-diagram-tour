@@ -11,6 +11,7 @@ import { setupExhibitControls } from './ui/exhibit-controls.js';
 import { planTour, smoothMotion } from './view/camera-motion.js';
 import { kleinianScale, kleinianSliceChoice } from './diagrams/kleinian.js';
 import { insideMaskitSlice, maskitCenter } from './diagrams/maskit.js';
+import { turingPattern, turingTile } from './diagrams/turing.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -36,6 +37,9 @@ const exhibitPanel = document.querySelector('#exhibit-controls');
 const buttons = [...document.querySelectorAll('button[disabled]')]
   .filter((button) => button !== recordButton && !exhibitPanel.contains(button));
 
+// A pattern exhibit with a kind option draws the tile that many places after its own.
+const patternIndex = (name, options) => diagrams[name].pattern + (options?.kind ?? 0);
+
 const fragmentShader = /* glsl */ `
   varying vec2 vUv;
   uniform vec2 uAspect;
@@ -44,10 +48,30 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uColors[4];
   uniform vec3 uHighlight;
   uniform int uPattern;
+  uniform sampler2D uTuring;
 
-  // Match these folded tiles to the Canvas 2D sampler.
+  // Match these tiles to the Canvas 2D sampler.
+  vec2 seigaiha(vec2 point) {
+    vec2 tile = fract(point);
+    for (int i = 0; i < 3; i++) {
+      float line = ceil((tile.y - 0.5) / 0.25) + float(i);
+      if (line > floor(tile.y / 0.25)) break;
+      float shift = abs(mod(line, 2.0)) * 0.5;
+      vec2 center = vec2(floor(tile.x - shift + 0.5) + shift, line * 0.25);
+      float reach = length(tile - center);
+      if (reach >= 0.5) continue;
+      float band = 8.0 * reach;
+      float arc = exp(-12.0 * abs(band - floor(band + 0.5)));
+      float edge = exp(-60.0 * (0.5 - reach));
+      return vec2(0.62 * arc + 0.3 * edge + 0.2 * (1.0 - 2.0 * reach), 0.25 * abs(mod(line, 2.0)) + 1.2 * reach);
+    }
+    return vec2(0.0);
+  }
+
   vec2 motif(vec2 point) {
+    if (uPattern == 5) return seigaiha(point);
     vec2 tile = abs(fract(point + 0.5) - 0.5);
+    if (uPattern >= 6) return texture2D(uTuring, tile * 2.0).rg;
     vec2 fold = vec2(tile.x + tile.y, abs(tile.x - tile.y));
     float radius = length(tile);
     if (uPattern == 1) {
@@ -65,6 +89,17 @@ const fragmentShader = /* glsl */ `
       float diagonal = exp(-48.0 * fold.y) * smoothstep(0.16, 0.41, square);
       float cross = exp(-52.0 * inner) * (1.0 - smoothstep(0.14, 0.31, square));
       return vec2(0.72 * corridors + 0.39 * diagonal + 0.34 * cross, smoothstep(0.03, 0.49, square));
+    }
+    if (uPattern == 4) {
+      float lattice = min(radius, min(length(vec2(1.0 - tile.x, tile.y)), length(vec2(tile.x, 1.0 - tile.y))));
+      float centered = min(length(0.5 - tile), min(length(vec2(0.5 - tile.x, 0.5 + tile.y)), length(vec2(0.5 + tile.x, 0.5 - tile.y))));
+      float outline = exp(-70.0 * min(abs(lattice - 0.5), abs(centered - 0.5)));
+      float lens = (1.0 - smoothstep(0.47, 0.5, lattice)) * (1.0 - smoothstep(0.47, 0.5, centered));
+      float petal = lens * min(1.0, 40.0 * (0.5 - lattice) * (0.5 - centered));
+      float middle = min(radius, length(0.5 - tile));
+      float core = exp(-300.0 * middle * middle);
+      float ring = exp(-60.0 * abs(middle - 0.17));
+      return vec2(0.78 * outline + 0.5 * petal + 0.32 * core + 0.12 * ring, mix(smoothstep(0.05, 0.45, middle), 0.95, lens));
     }
     if (uPattern == 3) {
       float other = length(vec2(0.5) - tile);
@@ -123,7 +158,29 @@ async function createWebGLRenderer(canvas) {
     uColors: { value: palettes[0].pattern.map((color) => new three.Vector3(...color)) },
     uHighlight: { value: new three.Vector3(...patternHighlight) },
     uPattern: { value: 0 },
+    uTuring: { value: null },
   };
+  // Reaction–diffusion tiles go to the shader as textures: light in red, hue in green.
+  const turingTextures = new Map();
+  function turingTexture(kind) {
+    let texture = turingTextures.get(kind);
+    if (!texture) {
+      const { size, light, hue } = turingTile(kind);
+      const data = new Uint8Array(4 * size * size);
+      for (let index = 0; index < light.length; index++) {
+        data[4 * index] = Math.round(255 * light[index]);
+        data[4 * index + 1] = Math.round(255 * hue[index]);
+        data[4 * index + 3] = 255;
+      }
+      texture = new three.DataTexture(data, size, size, three.RGBAFormat);
+      texture.magFilter = texture.minFilter = three.LinearFilter;
+      texture.needsUpdate = true;
+      turingTextures.set(kind, texture);
+    }
+    return texture;
+  }
+  uniforms.uTuring.value = new three.DataTexture(new Uint8Array(4), 1, 1, three.RGBAFormat);
+  uniforms.uTuring.value.needsUpdate = true;
   const material = new three.ShaderMaterial({
     uniforms,
     vertexShader: `varying vec2 vUv;
@@ -169,6 +226,7 @@ async function createWebGLRenderer(canvas) {
         appliedPalette = palette;
       }
       uniforms.uPattern.value = pattern;
+      if (pattern >= turingPattern) uniforms.uTuring.value = turingTexture(pattern - turingPattern);
       for (let i = 0; i < offsets.length; i++) uniforms.uOffsets.value[i].set(offsets[i].x, offsets[i].y);
       renderer.render(scene, camera);
       if (shaderError) throw shaderError;
@@ -176,6 +234,7 @@ async function createWebGLRenderer(canvas) {
     dispose() {
       plane.geometry.dispose();
       material.dispose();
+      for (const texture of turingTextures.values()) texture.dispose();
       renderer.dispose();
     },
   };
@@ -294,7 +353,7 @@ async function start() {
 
   function drawPattern() {
     updateOffsets(x, y);
-    renderer.draw(width / height, phase, offsets, palette, diagrams[diagram].pattern);
+    renderer.draw(width / height, phase, offsets, palette, patternIndex(diagram, exhibitControls.options));
     recording.capture(canvas, requestDraw);
   }
 
@@ -796,7 +855,7 @@ async function start() {
         const thumbnailRenderer = createCanvasRenderer(thumbnail);
         thumbnailRenderer.resize(width, height);
         updateOffsets(initialX, initialY);
-        thumbnailRenderer.draw(width / height, 0, offsets, 0, pattern);
+        thumbnailRenderer.draw(width / height, 0, offsets, 0, patternIndex(name, initialExhibitOptions(name)));
       } else if (diagrams[name].raster) {
         thumbnail.width = width;
         thumbnail.height = height;
