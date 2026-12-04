@@ -280,6 +280,10 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     }
     if (diagram === 'pythagoras') await afterPaint(diagram, () => change('#tree-angle', '37'));
     if (diagram === 'flame') await afterPaint(diagram, () => change('#flame-preset', '1'));
+    if (diagram === 'turing') {
+      await afterPaint(diagram, () => change('#turing-kind', '1'));
+      assert.equal(new URLSearchParams((await share()).slice(1)).get('kind'), '1');
+    }
     if (diagram === 'hyperbolic') {
       await afterPaint(diagram, () => change('#hyperbolic-tiling', '2'));
       assert.equal(new URLSearchParams((await share()).slice(1)).get('tiling'), '2');

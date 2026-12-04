@@ -2,6 +2,7 @@ import { toViewFixed, viewUnit } from '../view/classic-view.js';
 import { kleinianPresets, kleinianScale, kleinianSliceChoice } from './kleinian.js';
 import { maskitCenter } from './maskit.js';
 import { hyperbolicTilings } from './hyperbolic.js';
+import { turingKinds, turingPattern } from './turing.js';
 
 export const classicMinLevel = -4n;
 // Growth models of the DLA exhibit: random walk, dielectric breakdown, cluster-cluster aggregation.
@@ -49,6 +50,19 @@ export const diagrams = {
   ripples: {
     group: 'patterns', pattern: 3, label: '波紋', english: 'Interference Ripples', detail: '複数の点から広がる波が重なり、明るい筋と暗い筋を作ります。',
     highlights: [['波の重なり', 0, 0, 4], ['波紋のしま', -0.29, 0.53, 5]],
+  },
+  shippo: {
+    group: 'patterns', pattern: 4, label: '七宝つなぎ', english: 'Shippō Circles', detail: '同じ大きさの円を半径ずつずらして重ね、重なりがレンズ形の花弁になります。',
+    highlights: [['四枚の花弁', 0.5, 0.5, 4], ['レンズ形の重なり', 0.1015625, 0.0703125, 5]],
+  },
+  seigaiha: {
+    group: 'patterns', pattern: 5, label: '青海波', english: 'Seigaiha Waves', detail: '同心円の扇を半分ずつずらして段に重ね、波の鱗が並びます。',
+    highlights: [['扇の中心', 0.5, 0.25, 4], ['扇の重なり', 0.1640625, 0.1, 5]],
+  },
+  turing: {
+    group: 'patterns', pattern: turingPattern, label: 'チューリング模様', english: 'Turing Patterns', detail: '反応拡散方程式が作る斑点や迷路が、大きさを変えて重なります。',
+    highlights: [['鏡映の交点', 0.5, 0.5, 4], ['大小の模様の重なり', -0.3, 0.1, 6]],
+    options: { kind: { initial: 0, choices: Object.fromEntries(turingKinds.map(({ label }, index) => [index, label])) } },
   },
   koch: {
     group: 'geometry', label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n],

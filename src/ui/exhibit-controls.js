@@ -80,6 +80,7 @@ export function setupExhibitControls(root, juliaHint, {
   const plantPreset = root.querySelector('#plant-preset');
   const kleinianPreset = root.querySelector('#kleinian-preset');
   const hyperbolicTiling = root.querySelector('#hyperbolic-tiling');
+  const turingKind = root.querySelector('#turing-kind');
   const solidSlice = root.querySelector('#solid-slice');
   const solidSliceValue = root.querySelector('#solid-slice-value');
   const automatonRule = root.querySelector('#automaton-rule');
@@ -118,6 +119,7 @@ export function setupExhibitControls(root, juliaHint, {
   setSelectChoices(plantPreset, diagrams.plant.options.preset.choices);
   setSelectChoices(kleinianPreset, diagrams.kleinian.options.preset.choices);
   setSelectChoices(hyperbolicTiling, diagrams.hyperbolic.options.tiling.choices);
+  setSelectChoices(turingKind, diagrams.turing.options.kind.choices);
   setSelectChoices(automatonRule, diagrams.automaton.options.rule.choices);
   setSelectChoices(penroseMode, diagrams.penrose.options.mode.choices);
   juliaPreset.prepend(...juliaPresets.map(({ label }, index) => new Option(label, String(index))));
@@ -374,6 +376,10 @@ export function setupExhibitControls(root, juliaHint, {
     invalidateRaster();
     requestDraw();
   };
+  turingKind.onchange = () => {
+    diagramOptions.kind = Number(turingKind.value);
+    requestDraw();
+  };
   automatonRule.onchange = () => {
     diagramOptions.rule = Number(automatonRule.value);
     invalidateRaster();
@@ -402,6 +408,8 @@ export function setupExhibitControls(root, juliaHint, {
     }
     hyperbolicTiling.parentElement.hidden = diagram !== 'hyperbolic';
     if (diagram === 'hyperbolic') hyperbolicTiling.value = diagramOptions.tiling;
+    turingKind.parentElement.hidden = diagram !== 'turing';
+    if (diagram === 'turing') turingKind.value = diagramOptions.kind;
     automatonRule.parentElement.hidden = diagram !== 'automaton';
     if (diagram === 'automaton') automatonRule.value = diagramOptions.rule;
   }
