@@ -5,6 +5,7 @@ import { harperBands } from '../src/diagrams/hofstadter.js';
 import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
 import { projectTribonacci, tribonacciPrefix } from '../src/diagrams/rauzy.js';
 import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
+import { ammannBeenkerSeed, subdivideAmmannBeenker } from '../src/diagrams/ammann-beenker.js';
 import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
@@ -99,6 +100,90 @@ test('pinwheel covers both orientations with five similar, non-overlapping trian
   }
 });
 
+const polygonEdges = (polygon) => polygon.map((point, index) => [point, polygon[(index + 1) % polygon.length]]);
+const difference = ([ax, ay], [bx, by]) => [ax - bx, ay - by];
+const crossProduct = ([x, y], [u, v]) => x * v - y * u;
+const polygonArea = (polygon) => polygonEdges(polygon).reduce((sum, [a, b]) => sum + crossProduct(a, b), 0) / 2;
+
+test('Ammann–Beenker substitution partitions both prototiles after rotation and reflection', () => {
+  const s = Math.SQRT1_2;
+  const rhombus = [[0, 0], [1, 0], [1 + s, s], [s, s]];
+  const halfSquare = [[0, 0], [0, 1], [1, 1]];
+  const epsilon = 1e-9;
+  const side = 1 / (1 + Math.SQRT2);
+  for (const [shape, rhombi, halves] of [[rhombus, 3, 4], [halfSquare, 2, 3]]) {
+    for (const mirror of [1, -1]) {
+      const parent = shape.map(([x, y]) => [2 + (mirror * x - y) * s, -3 + (mirror * x + y) * s]);
+      const children = subdivideAmmannBeenker(parent);
+      const area = polygonArea(parent);
+      assert.equal(children.filter((tile) => tile.length === 4).length, rhombi);
+      assert.equal(children.filter((tile) => tile.length === 3).length, halves);
+      assert(Math.abs(children.reduce((sum, tile) => sum + Math.abs(polygonArea(tile)), 0) - Math.abs(area)) < epsilon);
+      for (const [index, tile] of children.entries()) {
+        for (const [edge, [a, b]] of polygonEdges(tile).entries()) {
+          const length = tile.length === 3 && edge === 2 ? side * Math.SQRT2 : side;
+          assert(Math.abs(Math.hypot(...difference(a, b)) - length) < epsilon);
+          assert(polygonEdges(parent).every(([p, q]) =>
+            Math.sign(area) * crossProduct(difference(q, p), difference(a, p)) >= -epsilon));
+        }
+        for (const other of children.slice(index + 1)) {
+          const separated = [...polygonEdges(tile), ...polygonEdges(other)].some(([a, b]) => {
+            const axis = difference(b, a);
+            const first = tile.map((point) => crossProduct(axis, point));
+            const second = other.map((point) => crossProduct(axis, point));
+            return Math.max(...first) <= Math.min(...second) + epsilon || Math.max(...second) <= Math.min(...first) + epsilon;
+          });
+          assert(separated, 'Child tile interiors overlap');
+        }
+      }
+    }
+  }
+});
+
+test('Ammann–Beenker patch has an eight-rhombus star and pairs half squares in its interior', () => {
+  const patch = ammannBeenkerSeed.flatMap(subdivideAmmannBeenker)
+    .flatMap(subdivideAmmannBeenker).flatMap(subdivideAmmannBeenker);
+  const atOrigin = ([x, y]) => Math.hypot(x, y) < 1e-9;
+  const star = patch.filter((tile) => tile.some(atOrigin));
+  assert.equal(star.length, 8);
+  assert(star.every((tile) => tile.length === 4));
+
+  const pointKey = (point) => point.map((x) => Math.round(x * 1e8)).join(',');
+  const key = (a, b) => [pointKey(a), pointKey(b)].sort().join(':');
+  const onEdge = (p, [a, b]) => {
+    const edge = difference(b, a);
+    const relative = difference(p, a);
+    const offset = edge[0] * relative[0] + edge[1] * relative[1];
+    return Math.abs(crossProduct(edge, relative)) < 1e-9 && offset >= -1e-9 && offset <= 1 + 1e-9;
+  };
+  const outside = ammannBeenkerSeed.flatMap((tile) => polygonEdges(tile).slice(1, 3));
+  const edges = new Map();
+  for (const tile of patch) {
+    for (const [a, b] of polygonEdges(tile)) {
+      const id = key(a, b);
+      const edge = edges.get(id) ?? { a, b, count: 0 };
+      edge.count++;
+      edges.set(id, edge);
+    }
+  }
+  for (const { a, b, count } of edges.values()) {
+    assert.equal(count, outside.some((edge) => onEdge(a, edge) && onEdge(b, edge)) ? 1 : 2);
+  }
+  const halfSquares = new Map();
+  for (const [a, corner, b] of patch.filter((tile) => tile.length === 3)) {
+    const id = key(a, b);
+    const side = Math.sign(crossProduct(difference(b, a), difference(corner, a)));
+    const direction = pointKey(a) < pointKey(b) ? side : -side;
+    const pair = halfSquares.get(id) ?? [];
+    pair.push(direction);
+    halfSquares.set(id, pair);
+  }
+  for (const [id, pair] of halfSquares) {
+    assert.equal(pair.length, edges.get(id).count);
+    if (pair.length === 2) assert.equal(pair[0], -pair[1]);
+  }
+});
+
 test('inverting a circle twice in the same mirror restores it', () => {
   const mirror = { x: 1, y: -1, radius: 2 };
   const original = { x: 4, y: -1, radius: 1 };
@@ -177,7 +262,7 @@ test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 57);
+  assert.equal(Object.keys(diagrams).length, 58);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);
