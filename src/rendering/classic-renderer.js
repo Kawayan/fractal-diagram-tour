@@ -1,5 +1,5 @@
 import { mandelbrotPixelBudget, shallowViewport } from './raster/mandelbrot.js';
-import { createMandelbrotRenderer } from './raster/raster-renderer.js';
+import { createRasterRenderer } from './raster/raster-renderer.js';
 import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
 import { dlaComparing, dlaPanels } from '../view/dla-layout.js';
 import { palettes } from './palettes.js';
@@ -200,12 +200,12 @@ const drawPath = (frame) => drawExhibitPath(frame.context, frame.name, frame.opt
 // These exhibits fill the canvas with one color instead of the gradient backdrop.
 const plainBackdrop = new Set(['takagi', 'ammannBeenker']);
 
-export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaMeasure) {
+export function createClassicRenderer(canvas, onError, onRasterFrame, onDlaMeasure) {
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) throw new Error('Canvas 2D unavailable');
   let aspect;
   let nativeWidth = canvas.width, nativeHeight = canvas.height;
-  let mandelbrot;
+  let raster;
   let buffer;
   let bufferContext;
   let dlaComparisonSurface;
@@ -279,7 +279,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
         context.putImageData(image, 0, 0);
       }
       drawRasterAxes(job);
-      onMandelbrotFrame?.(source);
+      onRasterFrame?.(source);
       return;
     }
     if (buffer.width !== job.width || buffer.height !== job.height) {
@@ -290,7 +290,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
     context.imageSmoothingQuality = 'high';
     context.drawImage(buffer, 0, 0, canvas.width, canvas.height);
     drawRasterAxes(job);
-    onMandelbrotFrame?.();
+    onRasterFrame?.();
   }
 
   return {
@@ -305,15 +305,15 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
       nativeWidth = pixelWidth;
       nativeHeight = pixelHeight;
       if (canvas.width === pixelWidth && canvas.height === pixelHeight) return;
-      mandelbrot?.cancel();
+      raster?.cancel();
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
     },
     cancel() {
-      mandelbrot?.cancel();
+      raster?.cancel();
     },
     dispose() {
-      mandelbrot?.dispose();
+      raster?.dispose();
       for (const solid of solids.values()) solid.dispose();
       solids.clear();
     },
@@ -342,11 +342,11 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
         return;
       }
       if (diagrams[name].raster) {
-        if (!mandelbrot) {
+        if (!raster) {
           buffer = document.createElement('canvas');
           bufferContext = buffer.getContext('2d', { alpha: false });
           if (!bufferContext) throw new Error('Canvas 2D unavailable');
-          mandelbrot = createMandelbrotRenderer(present, onError);
+          raster = createRasterRenderer(present, onError);
         }
         const logistic = name === 'logisticBifurcation';
         const sourceWidth = logistic ? nativeWidth : canvas.width;
@@ -357,7 +357,7 @@ export function createClassicRenderer(canvas, onError, onMandelbrotFrame, onDlaM
         const ratio = Math.min(1, Math.sqrt(pixelBudget / (sourceWidth * sourceHeight)));
         const width = Math.max(1, Math.round(sourceWidth * ratio));
         const height = Math.max(1, Math.round(sourceHeight * ratio));
-        mandelbrot.draw({ name, options: options && { ...options }, view, scale,
+        raster.draw({ name, options: options && { ...options }, view, scale,
           palette: diagrams[name].rasterPalette === 'geometry' ? geometry : escape, width, height, preview });
         return;
       }

@@ -69,7 +69,7 @@
 ## 開発
 
 - `index.html` が通常版の入口です。`src/explorer.js` が画面の操作と描画をつなぎ、`src/ui/` が図形別のコントロールと録画を担当します。
-- `src/diagrams/` に図形の定義と図形固有の計算があります。`src/view/` は座標、ツアーの経路計算、共有URLを担当します。
+- `src/diagrams/` に図形の定義と図形固有の計算があります。図形ごとの描き方（プレビューの有無、計算する画素数、入力時の描画のタイミング）は `src/diagrams/diagram-catalog.js` の各図形のフィールドで指定します。`src/view/` は座標、ツアーの経路計算、共有URLを担当します。
 - `src/rendering/` が描画を担当し、`src/rendering/raster/` にピクセル描画、要求の管理、Workerの入口があります。Three.jsは `vendor/` に同梱しています。
 - 通常版は `src/rendering/raster/raster-worker.js` をモジュールWorkerとして起動します。マンデルブロ集合の通常倍率ではWorkerが `native/mandelbrot.wasm` を読み込みます。Wasmが使えない場合はWorker内でJavaScriptに切り替え、Workerが使えない場合はメインスレッドで描画します。
 - `fractal-explorer.html` は画面とWorkerをそれぞれesbuildでバンドルし、Three.jsとWasmも埋め込んだ単体版です。再生成には初回に `npm ci` を実行し、変更後は `node scripts/build-standalone.mjs` を実行します。

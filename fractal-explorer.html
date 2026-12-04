@@ -5110,7 +5110,92 @@ y);renderer.render(scene,camera);if(shaderError)throw shaderError},dispose(){pla
 texture.dispose();renderer.dispose()}}}var viewUnit=3n<<48n;function toViewFixed(value){return BigInt(Math.round(value*Number(viewUnit)))}function fromViewFixed(value){return Number(value)/Number(viewUnit)}var yieldChannel;var yieldQueue=[];function yieldTask(){if(typeof setImmediate==="function")return new Promise(resolve=>setImmediate(resolve));if(!yieldChannel){
 yieldChannel=new MessageChannel;yieldChannel.port1.onmessage=()=>yieldQueue.shift()?.()}return new Promise(resolve=>{yieldQueue.push(resolve);yieldChannel.port2.
 postMessage(0)})}function timeSlicer(isCurrent,budget=12){let start2=performance.now();return async()=>{if(performance.now()-start2<=budget)return true;await yieldTask();
-start2=performance.now();return isCurrent()}}var ccaParticles=1e4;var ccaBox=394;var checkpointInterval=64;var checkpointWork=5e5;function nextRandom(state){state.rng=state.rng+1831565813>>>0;let mixed=Math.
+start2=performance.now();return isCurrent()}}var deepMandelbrotLevel=36n;var perturbationLimit=900n;function mandelbrotPixelBudget(level,preview,dragging=false){if(preview&&dragging){if(level<deepMandelbrotLevel)
+return 6e4;if(level<perturbationLimit)return 16e3}if(level<deepMandelbrotLevel)return preview?95e3:14e5;if(level<perturbationLimit)return preview?26e3:36e4;return Math.
+max(preview?96:256,Math.floor((preview?45e4:24e5)/Number(level)))}function smoothEscape(iteration,magnitude){return iteration+1-Math.log2(Math.log2(magnitude)/2)}
+function fixedParameter({x:x2,y:y2,level},precision){const shift=precision-level;return[(x2<<shift)/viewUnit,(y2<<shift)/viewUnit]}function createDeepSampler(view,scale2,width,height,iterations,julia){
+const guardBits=64n;const precision=view.level+guardBits;const one=1n<<precision;const bulbRadius=1n<<2n*precision-4n;const[parameterX,parameterY]=julia?fixedParameter(
+julia,precision):[0n,0n];const absolute=value=>value<0n?-value:value;const parameterBound=absolute(parameterX)+absolute(parameterY);const radius=julia&&parameterBound>
+3n*one?parameterBound+one:4n*one;const escapeRadius=radius*radius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(
+Math.round(scale2*2**Number(guardBits)/height));const quarterStep=step>>2n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;
+const pixelOffset=(index,quarter)=>BigInt(index)*step+(quarter?BigInt(quarter)*quarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+
+one;if(bulbX*bulbX+cy22<=bulbRadius)return true;const offset3=cx2-(one>>2n);const q2=offset3*offset3+cy22;return q2*(q2+offset3*one)<=cy22<<2n*precision-2n}function exactEscape(px,py){
+if(!julia&&isKnownInterior(px,py))return null;const cx2=julia?parameterX:px;const cy2=julia?parameterY:py;let x3=julia?px:0n;let y3=julia?py:0n;for(let i2=0;i2<
+iterations;i2++){const xx=x3*x3;const yy=y3*y3;const magnitude=xx+yy;if(magnitude>escapeRadius){return smoothEscape(i2,Number(magnitude>>2n*precision-32n)/2**32)}
+y3=(x3*y3>>precision-1n)+cy2;x3=(xx-yy>>precision)+cx2}return null}if(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,centerY)){return(column,row,dx=0,dy=0)=>exactEscape(
+left+pixelOffset(column,dx),top-pixelOffset(row,dy))}const reach=step*BigInt(Math.max(width,height));const nearLandmark=!julia&&centerX>=-reach&&centerX<=reach&&
+centerY>=one-reach&&centerY<=one+reach;const refX=nearLandmark?0n:centerX;const refY=nearLandmark?one:centerY;const floatScale=2**Number(precision);const orbitX=new Float64Array(
+iterations);const orbitY=new Float64Array(iterations);const orbitMagnitude=new Float64Array(iterations);let orbitLength=0;let x2=julia?refX:0n;let y2=julia?refY:
+0n;const cx=julia?parameterX:refX;const cy=julia?parameterY:refY;const bailout=Number(escapeRadius>>2n*precision-32n)/2**32;for(let i2=0;i2<iterations;i2++){const rx=Number(
+x2)/floatScale;const ry=Number(y2)/floatScale;orbitX[i2]=rx;orbitY[i2]=ry;orbitMagnitude[i2]=rx*rx+ry*ry;orbitLength++;const xx=x2*x2;const yy=y2*y2;if(xx+yy>escapeRadius)
+break;y2=(x2*y2>>precision-1n)+cy;x2=(xx-yy>>precision)+cx}const deltaLeft=Number(left-refX)/floatScale;const deltaTop=Number(top-refY)/floatScale;const deltaStep=Number(
+step)/floatScale;const deltaQuarter=Number(quarterStep)/floatScale;return(column,row,sampleX=0,sampleY=0)=>{const offsetX=deltaLeft+column*deltaStep+sampleX*deltaQuarter;
+const offsetY=deltaTop-row*deltaStep-sampleY*deltaQuarter;const dcX=julia?0:offsetX;const dcY=julia?0:offsetY;let dx=julia?offsetX:0;let dy=julia?offsetY:0;for(let i2=0;i2<
+orbitLength;i2++){const rx=orbitX[i2];const ry=orbitY[i2];const px=rx+dx;const py=ry+dy;const magnitude=px*px+py*py;if(magnitude>bailout)return smoothEscape(i2,
+magnitude);if(magnitude<1e-8*orbitMagnitude[i2]){return exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY))}const nextX=(2*rx+dx)*dx-(2*ry+
+dy)*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}return orbitLength<iterations?exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY)):null}}
+function makeColorRamp(palette){const bands=4096;const colors=new Uint32Array(bands+1);const bytes=new Uint8Array(colors.buffer);if(Array.isArray(palette)){const[
+hue,hueRange,saturation=.72]=palette;for(let index=0;index<bands;index++){const wave=.5-.5*Math.cos(2*Math.PI*index/bands);const angle=hue+hueRange*wave;const light=.19+
+.68*wave;const amplitude=saturation*Math.min(light,1-light);for(let channel=0;channel<3;channel++){bytes[4*index+channel]=Math.round(255*(light+amplitude*Math.cos(
+(angle+120*channel)*Math.PI/180)))}bytes[4*index+3]=255}bytes.set(saturation===0?[10,10,10,255]:[8,10,23,255],bands*4)}else{const stops=palette.stops;let upper=1;
+for(let index=0;index<bands;index++){const position=index/bands;while(position>stops[upper][0])upper++;const[left,from]=stops[upper-1];const[right,to2]=stops[upper];
+const span=(position-left)/(right-left);const mix2=span*span*(3-2*span);for(let channel=0;channel<3;channel++){const shift=16-8*channel;const start2=from>>shift&
+255;const end=to2>>shift&255;bytes[4*index+channel]=Math.round(start2+(end-start2)*mix2)}bytes[4*index+3]=255}bytes.set([2,3,10,255],bands*4)}return colors}function shallowViewport(view,scale2,width,height){
+const level=Number(view.level);const zoomScale=2**-level;const step=scale2*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomScale-(width-1)*step/
+2;const top=Number(view.y)/Number(viewUnit)*zoomScale+(height-1)*step/2;return{left,top,step}}function createShallowSampler(view,scale2,width,height,iterations){
+const{left,top,step}=shallowViewport(view,scale2,width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;const cy2=cy*
+cy;const offset3=cx-.25;const q2=offset3*offset3+cy2;if(q2*(q2+offset3)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){
+const xx=x2*x2;const yy=y2*y2;if(xx+yy>16)return smoothEscape(i2,xx+yy);y2=2*x2*y2+cy;x2=xx-yy+cx}return null}}function createJuliaSampler(view,scale2,width,height,iterations,parameter){
+const{left,top,step}=shallowViewport(view,scale2,width,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Number(value)/2**64);const bailout=Math.max(
+4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<iterations;i2++){const xx=x2*
+x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscape(i2,magnitude);y2=2*x2*y2+cy;x2=xx-yy+cx}return null}}function createShipSampler(view,scale2,width,height,iterations){
+const{left,top,step}=shallowViewport(view,scale2,width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=0;
+let y2=0;for(let i2=0;i2<iterations;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(i2,magnitude);y2=cy-2*Math.abs(
+x2*y2);x2=xx-yy+cx}return null}}function createComplexVariant(name,view,scale2,width,height,iterations,options){const{left,top,step}=shallowViewport(view,scale2,
+width,height);const power=options?.power??2;return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=top-(row+dy/4)*step;let x2=name==="phoenix"?
+px:0;let y2=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i2=0;i2<iterations;i2++){const xx=x2*x2,yy=y2*y2;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(
+i2,magnitude);let re2=xx-yy,im=2*x2*y2;for(let degree=2;degree<power;degree++)[re2,im]=[re2*x2-im*y2,re2*y2+im*x2];if(name==="phoenix"){[x2,y2,previousX,previousY]=
+[re2+.5667-.5*previousX,im-.5*previousY,x2,y2]}else{x2=re2+px;y2=(name==="tricorn"?-im:im)+py}}return null}}function createNewtonSampler(view,scale2,width,height,iterations,degree){
+const{left,top,step}=shallowViewport(view,scale2,width,height);const limit=Math.min(iterations,120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},
+(_2,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<
+limit;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root2=(degree+
+Math.round(Math.atan2(y2,x2)/sector))%degree;const[rx,ry]=roots[root2];if((x2-rx)**2+(y2-ry)**2<1e-12)return root2+.85/(1+i2*.08)}let re2=xx-yy,im=2*x2*y2;for(let exponent=2;exponent<
+degree-1;exponent++)[re2,im]=[re2*x2-im*y2,re2*y2+im*x2];const denominator=degree*(re2*re2+im*im);y2=(degree-1)*y2/degree-im/denominator;x2=(degree-1)*x2/degree+
+re2/denominator}return null}}function createNovaSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,width,height);const limit=Math.
+min(iterations,400);const tolerance=1e-12;return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=1;let y2=0;for(let i2=0;i2<
+limit;i2++){const xx=x2*x2,yy=y2*y2;const r2=xx+yy;if(r2===0||r2>1e12)return null;const inverseX=(xx-yy)/(r2*r2),inverseY=-2*x2*y2/(r2*r2);const nextX=x2-(x2/3-
+inverseX/3)+cx;const nextY=y2-(y2/3-inverseY/3)+cy;const moved=(nextX-x2)**2+(nextY-y2)**2;x2=nextX;y2=nextY;if(moved<tolerance)return i2+1-Math.log2(Math.max(1,
+Math.log(moved)/Math.log(tolerance)))}return null}}function createMagnetSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,
+width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){const magnitude=x2*
+x2+y2*y2;if(magnitude>1e4)return smoothEscape(i2,magnitude);if((x2-1)**2+y2*y2<1e-10)return null;const numeratorX=x2*x2-y2*y2+cx-1,numeratorY=2*x2*y2+cy;const denominatorX=2*
+x2+cx-2,denominatorY=2*y2+cy;const norm=denominatorX*denominatorX+denominatorY*denominatorY;if(norm===0)return null;const qx=(numeratorX*denominatorX+numeratorY*
+denominatorY)/norm;const qy=(numeratorY*denominatorX-numeratorX*denominatorY)/norm;x2=qx*qx-qy*qy;y2=2*qx*qy}return null}}async function renderMandelbrotWasm(kernel,{
+view,scale:scale2,palette,width,height,preview},iterations,colors,isCurrent){const{left,top,step}=shallowViewport(view,scale2,width,height);const frame=kernel.mandelbrot_frame(
+width,height,iterations,preview?0:1,left,top,step,palette.frequency??.28,palette.offset??0,colors.length);try{new Uint32Array(kernel.memory.buffer,kernel.mandelbrot_colors(
+frame),colors.length).set(colors);const rowsPerCall=Math.max(1,Math.min(8,Math.floor(4096/width)));const pause=timeSlicer(isCurrent,8);for(let refine=0;refine<(preview?
+1:2);refine++){for(let row=0;row<height;row+=rowsPerCall){kernel.mandelbrot_rows(frame,row,Math.min(row+rowsPerCall,height),refine);if(!await pause())return}}return new Uint8Array(
+kernel.memory.buffer,kernel.mandelbrot_pixels(frame),width*height*4).slice().buffer}finally{kernel.mandelbrot_free(frame)}}var variantSampler=(view,scale2,width,height,iterations,{
+name,options})=>createComplexVariant(name,view,scale2,width,height,iterations,options);var samplers={mandelbrot:createShallowSampler,julia:(view,scale2,width,height,iterations,{
+options})=>options?createJuliaSampler(view,scale2,width,height,iterations,options):createShallowSampler(view,scale2,width,height,iterations),ship:createShipSampler,
+newton:(view,scale2,width,height,iterations,{options})=>createNewtonSampler(view,scale2,width,height,iterations,options?.degree??3),nova:createNovaSampler,magnet:createMagnetSampler,
+multibrot:variantSampler,tricorn:variantSampler,phoenix:variantSampler};async function renderEscapeTime({name="mandelbrot",options,view,scale:scale2,palette,width,
+height,preview},isCurrent,kernel,onKernelError){const quadratic=name==="mandelbrot"||name==="julia";const deep=quadratic&&view.level>=deepMandelbrotLevel;const level=Number(
+view.level);const iterations=deep?Math.max(640,Math.ceil(135+3*level)):Math.round(135+12*Math.max(0,level+view.phase));const newtonDegree=options?.degree??3;const colors=makeColorRamp(
+palette);if(name==="mandelbrot"&&!deep&&kernel){try{return await renderMandelbrotWasm(kernel,{view,scale:scale2,palette,width,height,preview},iterations,colors,
+isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}const pixels=new Uint32Array(width*height);const sample=deep?createDeepSampler(view,scale2,width,height,
+iterations,name==="julia"?options:void 0):(samplers[name]??createShallowSampler)(view,scale2,width,height,iterations,{name,options});const bands=colors.length-1;
+const frequency=palette.frequency??.28;const offset3=palette.offset??0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.
+max(0,Math.min(1,(level-Number(deepMandelbrotLevel))/24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(
+0,value);return Math.log1p(escape)+detail*escape};const colorIndex=value=>{if(value===-1)return bands;if(name==="newton"){const root2=Math.floor(value);return Math.
+floor(bands*(.02+(root2+(value-root2)*.8)*.45/newtonDegree))}const phase=value*frequency+offset3;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};
+const pause=timeSlicer(isCurrent,8);for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;const value=tone(sample(
+column,row));pixels[index]=colors[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%8===0&&!await pause())return}if(!await pause())return}if(tones){
+const output=new Uint8Array(pixels.buffer);const ramp=new Uint8Array(colors.buffer);const differs=(a2,b2)=>Math.abs(a2-b2)>.14;for(let row=0;row<height;row++){for(let column=0;column<
+width;column++){const index=row*width+column;const value=tones[index];const acrossX=column>0&&differs(value,tones[index-1])||column+1<width&&differs(value,tones[index+
+1]);const acrossY=row>0&&differs(value,tones[index-width])||row+1<height&&differs(value,tones[index+width]);if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal2=(column+
+row)%2===0?1:-1;const dy=acrossY?diagonal2:0;const a2=4*colorIndex(tone(sample(column,row,-dx,-dy)));const b2=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<
+3;channel++){const address=index*4+channel;output[address]=2*output[address]+ramp[a2+channel]+ramp[b2+channel]+2>>2}}if(deep&&column%8===0&&!await pause())return}
+if(!await pause())return}}return pixels.buffer}var ccaParticles=1e4;var ccaBox=394;var checkpointInterval=64;var checkpointWork=5e5;function nextRandom(state){state.rng=state.rng+1831565813>>>0;let mixed=Math.
 imul(state.rng^state.rng>>>15,state.rng|1);mixed^=mixed+Math.imul(mixed^mixed>>>7,mixed|61);return((mixed^mixed>>>14)>>>0)/2**32}var wrap=value=>(value%ccaBox+ccaBox)%
 ccaBox;function createCcaState(seed){const state={rng:seed>>>0,x:new Int32Array(ccaParticles),y:new Int32Array(ccaParticles),wx:new Int32Array(ccaParticles),wy:new Int32Array(
 ccaParticles),label:new Int32Array(ccaParticles),contacts:[],work:0,grid:new Int32Array(ccaBox*ccaBox).fill(-1),members:[],clusters:[],merges:0,checkpoints:[]};
@@ -5547,101 +5632,19 @@ last;pixel++)horizontal[pixel]|=region}if((index&8191)===0&&!await pause())retur
 const words=new Uint32Array(horizontal.buffer);const rowMasks=new Uint8Array(stride);const rowWords=new Uint32Array(rowMasks.buffer);const wordStride=rowWords.length;
 for(let y2=0;y2<height;y2++){const start2=y2*wordStride;rowWords.set(words.subarray(start2,start2+wordStride));for(let dy=1;dy<=reach+padding;dy++){const source=start2+
 dy*wordStride;for(let x2=0;x2<wordStride;x2++)rowWords[x2]|=words[source+x2]}const offset3=y2*width;for(let x2=0;x2<width;x2++)pixels[offset3+x2]=colors[rowMasks[x2]];
-if((y2&31)===0&&!await pause())return}return pixels.buffer}var deepMandelbrotLevel=36n;var perturbationLimit=900n;function mandelbrotPixelBudget(level,preview,dragging=false){if(preview&&dragging){if(level<deepMandelbrotLevel)
-return 6e4;if(level<perturbationLimit)return 16e3}if(level<deepMandelbrotLevel)return preview?95e3:14e5;if(level<perturbationLimit)return preview?26e3:36e4;return Math.
-max(preview?96:256,Math.floor((preview?45e4:24e5)/Number(level)))}function smoothEscape(iteration,magnitude){return iteration+1-Math.log2(Math.log2(magnitude)/2)}
-function fixedParameter({x:x2,y:y2,level},precision){const shift=precision-level;return[(x2<<shift)/viewUnit,(y2<<shift)/viewUnit]}function createDeepSampler(view,scale2,width,height,iterations,julia){
-const guardBits=64n;const precision=view.level+guardBits;const one=1n<<precision;const bulbRadius=1n<<2n*precision-4n;const[parameterX,parameterY]=julia?fixedParameter(
-julia,precision):[0n,0n];const absolute=value=>value<0n?-value:value;const parameterBound=absolute(parameterX)+absolute(parameterY);const radius=julia&&parameterBound>
-3n*one?parameterBound+one:4n*one;const escapeRadius=radius*radius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(
-Math.round(scale2*2**Number(guardBits)/height));const quarterStep=step>>2n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;
-const pixelOffset=(index,quarter)=>BigInt(index)*step+(quarter?BigInt(quarter)*quarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+
-one;if(bulbX*bulbX+cy22<=bulbRadius)return true;const offset3=cx2-(one>>2n);const q2=offset3*offset3+cy22;return q2*(q2+offset3*one)<=cy22<<2n*precision-2n}function exactEscape(px,py){
-if(!julia&&isKnownInterior(px,py))return null;const cx2=julia?parameterX:px;const cy2=julia?parameterY:py;let x3=julia?px:0n;let y3=julia?py:0n;for(let i2=0;i2<
-iterations;i2++){const xx=x3*x3;const yy=y3*y3;const magnitude=xx+yy;if(magnitude>escapeRadius){return smoothEscape(i2,Number(magnitude>>2n*precision-32n)/2**32)}
-y3=(x3*y3>>precision-1n)+cy2;x3=(xx-yy>>precision)+cx2}return null}if(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,centerY)){return(column,row,dx=0,dy=0)=>exactEscape(
-left+pixelOffset(column,dx),top-pixelOffset(row,dy))}const reach=step*BigInt(Math.max(width,height));const nearLandmark=!julia&&centerX>=-reach&&centerX<=reach&&
-centerY>=one-reach&&centerY<=one+reach;const refX=nearLandmark?0n:centerX;const refY=nearLandmark?one:centerY;const floatScale=2**Number(precision);const orbitX=new Float64Array(
-iterations);const orbitY=new Float64Array(iterations);const orbitMagnitude=new Float64Array(iterations);let orbitLength=0;let x2=julia?refX:0n;let y2=julia?refY:
-0n;const cx=julia?parameterX:refX;const cy=julia?parameterY:refY;const bailout=Number(escapeRadius>>2n*precision-32n)/2**32;for(let i2=0;i2<iterations;i2++){const rx=Number(
-x2)/floatScale;const ry=Number(y2)/floatScale;orbitX[i2]=rx;orbitY[i2]=ry;orbitMagnitude[i2]=rx*rx+ry*ry;orbitLength++;const xx=x2*x2;const yy=y2*y2;if(xx+yy>escapeRadius)
-break;y2=(x2*y2>>precision-1n)+cy;x2=(xx-yy>>precision)+cx}const deltaLeft=Number(left-refX)/floatScale;const deltaTop=Number(top-refY)/floatScale;const deltaStep=Number(
-step)/floatScale;const deltaQuarter=Number(quarterStep)/floatScale;return(column,row,sampleX=0,sampleY=0)=>{const offsetX=deltaLeft+column*deltaStep+sampleX*deltaQuarter;
-const offsetY=deltaTop-row*deltaStep-sampleY*deltaQuarter;const dcX=julia?0:offsetX;const dcY=julia?0:offsetY;let dx=julia?offsetX:0;let dy=julia?offsetY:0;for(let i2=0;i2<
-orbitLength;i2++){const rx=orbitX[i2];const ry=orbitY[i2];const px=rx+dx;const py=ry+dy;const magnitude=px*px+py*py;if(magnitude>bailout)return smoothEscape(i2,
-magnitude);if(magnitude<1e-8*orbitMagnitude[i2]){return exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY))}const nextX=(2*rx+dx)*dx-(2*ry+
-dy)*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}return orbitLength<iterations?exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY)):null}}
-function makeMandelbrotColors(palette){const bands=4096;const colors=new Uint32Array(bands+1);const bytes=new Uint8Array(colors.buffer);if(Array.isArray(palette)){
-const[hue,hueRange,saturation=.72]=palette;for(let index=0;index<bands;index++){const wave=.5-.5*Math.cos(2*Math.PI*index/bands);const angle=hue+hueRange*wave;const light=.19+
-.68*wave;const amplitude=saturation*Math.min(light,1-light);for(let channel=0;channel<3;channel++){bytes[4*index+channel]=Math.round(255*(light+amplitude*Math.cos(
-(angle+120*channel)*Math.PI/180)))}bytes[4*index+3]=255}bytes.set(saturation===0?[10,10,10,255]:[8,10,23,255],bands*4)}else{const stops=palette.stops;let upper=1;
-for(let index=0;index<bands;index++){const position=index/bands;while(position>stops[upper][0])upper++;const[left,from]=stops[upper-1];const[right,to2]=stops[upper];
-const span=(position-left)/(right-left);const mix2=span*span*(3-2*span);for(let channel=0;channel<3;channel++){const shift=16-8*channel;const start2=from>>shift&
-255;const end=to2>>shift&255;bytes[4*index+channel]=Math.round(start2+(end-start2)*mix2)}bytes[4*index+3]=255}bytes.set([2,3,10,255],bands*4)}return colors}function shallowViewport(view,scale2,width,height){
-const level=Number(view.level);const zoomScale=2**-level;const step=scale2*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomScale-(width-1)*step/
-2;const top=Number(view.y)/Number(viewUnit)*zoomScale+(height-1)*step/2;return{left,top,step}}function createShallowSampler(view,scale2,width,height,iterations){
-const{left,top,step}=shallowViewport(view,scale2,width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;const cy2=cy*
-cy;const offset3=cx-.25;const q2=offset3*offset3+cy2;if(q2*(q2+offset3)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){
-const xx=x2*x2;const yy=y2*y2;if(xx+yy>16)return smoothEscape(i2,xx+yy);y2=2*x2*y2+cy;x2=xx-yy+cx}return null}}function createJuliaSampler(view,scale2,width,height,iterations,parameter){
-const{left,top,step}=shallowViewport(view,scale2,width,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Number(value)/2**64);const bailout=Math.max(
-4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<iterations;i2++){const xx=x2*
-x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscape(i2,magnitude);y2=2*x2*y2+cy;x2=xx-yy+cx}return null}}function createShipSampler(view,scale2,width,height,iterations){
-const{left,top,step}=shallowViewport(view,scale2,width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=0;
-let y2=0;for(let i2=0;i2<iterations;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(i2,magnitude);y2=cy-2*Math.abs(
-x2*y2);x2=xx-yy+cx}return null}}function createComplexVariant(name,view,scale2,width,height,iterations,options){const{left,top,step}=shallowViewport(view,scale2,
-width,height);const power=options?.power??2;return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=top-(row+dy/4)*step;let x2=name==="phoenix"?
-px:0;let y2=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i2=0;i2<iterations;i2++){const xx=x2*x2,yy=y2*y2;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(
-i2,magnitude);let re2=xx-yy,im=2*x2*y2;for(let degree=2;degree<power;degree++)[re2,im]=[re2*x2-im*y2,re2*y2+im*x2];if(name==="phoenix"){[x2,y2,previousX,previousY]=
-[re2+.5667-.5*previousX,im-.5*previousY,x2,y2]}else{x2=re2+px;y2=(name==="tricorn"?-im:im)+py}}return null}}function createNewtonSampler(view,scale2,width,height,iterations,degree){
-const{left,top,step}=shallowViewport(view,scale2,width,height);const limit=Math.min(iterations,120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},
-(_2,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<
-limit;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root2=(degree+
-Math.round(Math.atan2(y2,x2)/sector))%degree;const[rx,ry]=roots[root2];if((x2-rx)**2+(y2-ry)**2<1e-12)return root2+.85/(1+i2*.08)}let re2=xx-yy,im=2*x2*y2;for(let exponent=2;exponent<
-degree-1;exponent++)[re2,im]=[re2*x2-im*y2,re2*y2+im*x2];const denominator=degree*(re2*re2+im*im);y2=(degree-1)*y2/degree-im/denominator;x2=(degree-1)*x2/degree+
-re2/denominator}return null}}function createNovaSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,width,height);const limit=Math.
-min(iterations,400);const tolerance=1e-12;return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=1;let y2=0;for(let i2=0;i2<
-limit;i2++){const xx=x2*x2,yy=y2*y2;const r2=xx+yy;if(r2===0||r2>1e12)return null;const inverseX=(xx-yy)/(r2*r2),inverseY=-2*x2*y2/(r2*r2);const nextX=x2-(x2/3-
-inverseX/3)+cx;const nextY=y2-(y2/3-inverseY/3)+cy;const moved=(nextX-x2)**2+(nextY-y2)**2;x2=nextX;y2=nextY;if(moved<tolerance)return i2+1-Math.log2(Math.max(1,
-Math.log(moved)/Math.log(tolerance)))}return null}}function createMagnetSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,
-width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){const magnitude=x2*
-x2+y2*y2;if(magnitude>1e4)return smoothEscape(i2,magnitude);if((x2-1)**2+y2*y2<1e-10)return null;const numeratorX=x2*x2-y2*y2+cx-1,numeratorY=2*x2*y2+cy;const denominatorX=2*
-x2+cx-2,denominatorY=2*y2+cy;const norm=denominatorX*denominatorX+denominatorY*denominatorY;if(norm===0)return null;const qx=(numeratorX*denominatorX+numeratorY*
-denominatorY)/norm;const qy=(numeratorY*denominatorX-numeratorX*denominatorY)/norm;x2=qx*qx-qy*qy;y2=2*qx*qy}return null}}async function renderMandelbrotWasm(kernel,{
-view,scale:scale2,palette,width,height,preview},iterations,colors,isCurrent){const{left,top,step}=shallowViewport(view,scale2,width,height);const frame=kernel.mandelbrot_frame(
-width,height,iterations,preview?0:1,left,top,step,palette.frequency??.28,palette.offset??0,colors.length);try{new Uint32Array(kernel.memory.buffer,kernel.mandelbrot_colors(
-frame),colors.length).set(colors);const rowsPerCall=Math.max(1,Math.min(8,Math.floor(4096/width)));const pause=timeSlicer(isCurrent,8);for(let refine=0;refine<(preview?
-1:2);refine++){for(let row=0;row<height;row+=rowsPerCall){kernel.mandelbrot_rows(frame,row,Math.min(row+rowsPerCall,height),refine);if(!await pause())return}}return new Uint8Array(
-kernel.memory.buffer,kernel.mandelbrot_pixels(frame),width*height*4).slice().buffer}finally{kernel.mandelbrot_free(frame)}}async function renderMandelbrot({name="\
-mandelbrot",options,view,scale:scale2,palette,width,height,preview,thumbnail},isCurrent,kernel,onKernelError){if(name==="rauzy")return renderRauzy(shallowViewport(
-view,scale2,width,height),width,height,preview,palette,isCurrent,thumbnail);const quadratic=name==="mandelbrot"||name==="julia";const deep=quadratic&&view.level>=
-deepMandelbrotLevel;const level=Number(view.level);const iterations=deep?Math.max(640,Math.ceil(135+3*level)):Math.round(135+12*Math.max(0,level+view.phase));const newtonDegree=options?.
-degree??3;const colors=makeMandelbrotColors(palette);if(name==="dla"){const compare=dlaComparing(options)&&Math.max(width,height)>=3;const panels=compare?dlaPanels(
-width,height):[{shape:options.shape,x:0,y:0,width,height}];for(const panel of panels){const panelScale=compare?scale2*panel.height/Math.min(panel.width,panel.height):
-scale2;panel.viewport=shallowViewport(view,panelScale,panel.width,panel.height)}return renderDla(options,panels,width,height,colors,isCurrent)}if(["fern","flame",
-"dejong","clifford","gumowskiMira"].includes(name)){return renderPointExhibit(name,options,shallowViewport(view,scale2,width,height),width,height,preview,colors,
-isCurrent)}if(name==="butterfly")return renderButterfly(shallowViewport(view,scale2,width,height),width,height,preview,colors,isCurrent);if(name==="hyperbolic")
-return renderHyperbolic(shallowViewport(view,scale2,width,height),width,height,preview,options.tiling,colors,isCurrent);if(name==="lyapunov")return renderLyapunov(
-shallowViewport(view,scale2,width,height),width,height,preview,colors,isCurrent);if(name==="logisticBifurcation")return renderLogisticBifurcation(shallowViewport(
-view,scale2,width,height),width,height,preview,colors,isCurrent);if(name==="buddha")return renderBuddhabrot(options,shallowViewport(view,scale2,width,height),width,
-height,colors,isCurrent);if(name==="automaton")return renderAutomaton(options.rule,shallowViewport(view,scale2,width,height),width,height,colors);const julia=name===
-"julia"?options:void 0;if(name==="mandelbrot"&&!deep&&kernel){try{return await renderMandelbrotWasm(kernel,{view,scale:scale2,palette,width,height,preview},iterations,
-colors,isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}const pixels=new Uint32Array(width*height);let sample;if(deep)sample=createDeepSampler(view,scale2,
-width,height,iterations,julia);else if(julia)sample=createJuliaSampler(view,scale2,width,height,iterations,julia);else if(name==="ship")sample=createShipSampler(
-view,scale2,width,height,iterations);else if(name==="newton")sample=createNewtonSampler(view,scale2,width,height,iterations,newtonDegree);else if(name==="nova")
-sample=createNovaSampler(view,scale2,width,height,iterations);else if(name==="magnet")sample=createMagnetSampler(view,scale2,width,height,iterations);else if(["\
-multibrot","tricorn","phoenix"].includes(name))sample=createComplexVariant(name,view,scale2,width,height,iterations,options);else sample=createShallowSampler(view,
-scale2,width,height,iterations);const bands=colors.length-1;const frequency=palette.frequency??.28;const offset3=palette.offset??0;const tones=!preview&&view.level<
-perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-Number(deepMandelbrotLevel))/24))*.047;const tone=value=>{if(value===
-null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log1p(escape)+detail*escape};const colorIndex=value=>{if(value===-1)return bands;
-if(name==="newton"){const root2=Math.floor(value);return Math.floor(bands*(.02+(root2+(value-root2)*.8)*.45/newtonDegree))}const phase=value*frequency+offset3;return Math.
-min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};const pause=timeSlicer(isCurrent,8);for(let row=0;row<height;row++){for(let column=0;column<width;column++){
-const index=row*width+column;const value=tone(sample(column,row));pixels[index]=colors[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%8===0&&!await pause())
-return}if(!await pause())return}if(tones){const output=new Uint8Array(pixels.buffer);const ramp=new Uint8Array(colors.buffer);const differs=(a2,b2)=>Math.abs(a2-
-b2)>.14;for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;const value=tones[index];const acrossX=column>0&&differs(
-value,tones[index-1])||column+1<width&&differs(value,tones[index+1]);const acrossY=row>0&&differs(value,tones[index-width])||row+1<height&&differs(value,tones[index+
-width]);if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal2=(column+row)%2===0?1:-1;const dy=acrossY?diagonal2:0;const a2=4*colorIndex(tone(sample(column,
-row,-dx,-dy)));const b2=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<3;channel++){const address=index*4+channel;output[address]=2*output[address]+
-ramp[a2+channel]+ramp[b2+channel]+2>>2}}if(deep&&column%8===0&&!await pause())return}if(!await pause())return}}return pixels.buffer}function createRasterWorker(){const url=URL.createObjectURL(new Blob(['(()=>{var yieldChannel;var yieldQueue=[];function yieldTask(){if(typeof setImmediate==="f\
+if((y2&31)===0&&!await pause())return}return pixels.buffer}function renderDlaPanels({options,view,scale:scale2,width,height,palette},viewport,isCurrent){const compare=dlaComparing(options)&&Math.max(width,height)>=3;const panels=compare?
+dlaPanels(width,height):[{shape:options.shape,x:0,y:0,width,height}];for(const panel of panels){const panelScale=compare?scale2*panel.height/Math.min(panel.width,
+panel.height):scale2;panel.viewport=shallowViewport(view,panelScale,panel.width,panel.height)}return renderDla(options,panels,width,height,makeColorRamp(palette),
+isCurrent)}var renderPoints=({name,options,width,height,preview,palette},viewport,isCurrent)=>renderPointExhibit(name,options,viewport,width,height,preview,makeColorRamp(
+palette),isCurrent);var renderers={rauzy:({width,height,preview,palette,thumbnail},viewport,isCurrent)=>renderRauzy(viewport,width,height,preview,palette,isCurrent,
+thumbnail),dla:renderDlaPanels,fern:renderPoints,flame:renderPoints,dejong:renderPoints,clifford:renderPoints,gumowskiMira:renderPoints,butterfly:({width,height,
+preview,palette},viewport,isCurrent)=>renderButterfly(viewport,width,height,preview,makeColorRamp(palette),isCurrent),hyperbolic:({options,width,height,preview,
+palette},viewport,isCurrent)=>renderHyperbolic(viewport,width,height,preview,options.tiling,makeColorRamp(palette),isCurrent),lyapunov:({width,height,preview,palette},viewport,isCurrent)=>renderLyapunov(
+viewport,width,height,preview,makeColorRamp(palette),isCurrent),logisticBifurcation:({width,height,preview,palette},viewport,isCurrent)=>renderLogisticBifurcation(
+viewport,width,height,preview,makeColorRamp(palette),isCurrent),buddha:({options,width,height,palette},viewport,isCurrent)=>renderBuddhabrot(options,viewport,width,
+height,makeColorRamp(palette),isCurrent),automaton:({options,width,height,palette},viewport)=>renderAutomaton(options.rule,viewport,width,height,makeColorRamp(palette))};
+async function renderRaster(job,isCurrent,kernel,onKernelError){const render=renderers[job.name];if(!render)return renderEscapeTime(job,isCurrent,kernel,onKernelError);
+return render(job,shallowViewport(job.view,job.scale,job.width,job.height),isCurrent)}function createRasterWorker(){const url=URL.createObjectURL(new Blob(['(()=>{var yieldChannel;var yieldQueue=[];function yieldTask(){if(typeof setImmediate==="f\
 unction")return new Promise(resolve=>setImmediate(resolve));if(!yieldChannel){\nyieldChannel=new MessageChannel;yieldChannel.port1.onmessage=()=>yieldQueue.shift\
 ()?.()}return new Promise(resolve=>{yieldQueue.push(resolve);yieldChannel.port2.\npostMessage(0)})}function timeSlicer(isCurrent,budget=12){let start=performance\
 .now();return async()=>{if(performance.now()-start<=budget)return true;await yieldTask();\nstart=performance.now();return isCurrent()}}var ccaParticles=1e4;var c\
@@ -5940,153 +5943,157 @@ nst px=panel.x+(x*size-left)/step;const py=panel.y+(top-y*size)/step;const recen
 ngth-2)*colorValue(point,index))];const drawRadius=recent?Math.max(1.6,radius*1.2):radius;if(px+drawRadius<panel.x||px-drawRadius>panel.\nx+panel.width-1)continu\
 e;const lowY=Math.max(panel.y,Math.ceil(py-drawRadius));const highY=Math.min(panel.y+panel.height-1,Math.floor(py+drawRadius));const radiusSquared=drawRadius**\n\
 2;for(let row=lowY;row<=highY;row++){const halfSpan=Math.sqrt(Math.max(0,radiusSquared-(row-py)**2));const lowX=Math.max(panel.x,Math.ceil(px-halfSpan));const h\
-ighX=Math.\nmin(panel.x+panel.width-1,Math.floor(px+halfSpan));if(lowX<=highX)pixels.fill(color,row*width+lowX,row*width+highX+1)}}}return pixels.buffer}function\
- dlaComparing(options){return Boolean(options?.compare)&&options.model!==dlaModels.cca}function dlaPanels(width,height){const columns=width>=height;const length\
-=columns?\nwidth:height;const extent=Math.floor(length/3);const offset=Math.floor((length-extent*3)/2);return[0,1,2].map(shape=>({shape,x:columns?offset+shape*ex\
-tent:0,y:columns?\n0:offset+shape*extent,width:columns?extent:width,height:columns?height:extent}))}function harperBands(p,q){if(q===1)return[[-4,4]];const extre\
-mum=(phase,twist)=>{const diagonal=Array.from({length:q},(_,index)=>2*Math.cos(2*Math.PI*p*index/q+\nphase));const countBelow=energy=>{let count=0;let pivot=diag\
-onal[0]-energy;let last=diagonal[q-1]-energy;let link=q===2?1+twist:twist;for(let i=0;i<q-1;i++){if(Math.\nabs(pivot)<1e-12)pivot=-1e-12;if(pivot<0)count++;last-\
-=link*link/pivot;if(i===q-2)break;link=(i===q-3?1:0)-link/pivot;pivot=diagonal[i+1]-energy-1/pivot}return count+\nNumber(last<0)};return diagonal.map((_,index)=>\
-{let low=-4.01;let high=4.01;for(let i=0;i<23;i++){const middle=(low+high)/2;if(countBelow(middle)>index)high=middle;else\nlow=middle}return(low+high)/2})};const\
- a=extremum(0,1);const b=extremum(Math.PI/q,-1);return a.map((value,i)=>[Math.min(value,b[i]),Math.max(value,b[i])])}var butterflyCache=new Map;\nasync function \
-renderButterfly(viewport,width,height,preview,colors,isCurrent){const{left,top,step}=viewport;const denominatorLimit=preview?27:64;const pixels=new Uint32Array(\
-\nwidth*height).fill(colors.at(-1));const right=left+(width-1)*step;const toRow=energy=>Math.round((top-energy)/step);const toColumn=flux=>Math.round((7*(flux-.5\
-)-\nleft)/step);const grid=colors[Math.floor(colors.length*.08)];for(const energy of[-4,-2,0,2,4]){const row=toRow(energy);if(row>=0&&row<height){const from=Math\
-.min(\nwidth,Math.max(0,toColumn(0)));const to=Math.min(width,Math.max(0,toColumn(1)+1));pixels.fill(grid,row*width+from,row*width+to)}}const coprime=(a,b)=>{whi\
-le(b)[\na,b]=[b,a%b];return a===1};const pause=timeSlicer(isCurrent,8);for(let q=denominatorLimit;q>=1;q--){const first=Math.max(0,Math.ceil(q*(.5+(left-step)/7)\
-));const last=Math.\nmin(q,Math.floor(q*(.5+(right+step)/7)));for(let p=first;p<=last;p++){if(!coprime(p,q))continue;const col=toColumn(p/q);if(col<0||col>=width\
-)continue;const key=`${Math.\nmin(p,q-p)}/${q}`;if(!butterflyCache.has(key))butterflyCache.set(key,harperBands(Math.min(p,q-p),q));for(const[low,high]of butterfl\
-yCache.get(key)){const color=colors[Math.\nmin(colors.length-2,Math.floor(colors.length*(.21+.24*(low+high+8)/16)))];for(let row=Math.max(0,toRow(high));row<=Mat\
-h.min(height-1,toRow(low));row++)pixels[row*\nwidth+col]=color}if(!await pause())return}}return pixels.buffer}function alternatingLyapunov(a,b,preview){let x=.42\
-;const warmupPairs=preview?8:48;for(let pair=0;pair<warmupPairs;pair++){x=a*x*(1-x);x=b*x*(1-x)}let sum=0;const batches=preview?\n4:24;for(let batch=0;batch<batc\
-hes;batch++){let product=1;for(let pair=0;pair<4;pair++){product*=a*(1-2*x);x=a*x*(1-x);product*=b*(1-2*x);x=b*x*(1-x)}if(product===\n0)return-Infinity;sum+=Math\
-.log(Math.abs(product))}return sum/(8*batches)}async function renderLyapunov({left,top,step},width,height,preview,colors,isCurrent){const pixels=new Uint32Array\
-(\nwidth*height);const bands=colors.length-1;const pause=timeSlicer(isCurrent,8);for(let row=0;row<height;row++){const b=top-row*step;for(let column=0;column<wid\
-th;column++){\nconst a=left+column*step;let color=bands;if(a>=0&&a<=4&&b>=0&&b<=4){const exponent=alternatingLyapunov(a,b,preview);const tone=exponent<0?.32+.24*\
-Math.min(1,Math.\nsqrt(-exponent)):.04+.14*(1-Math.min(1,exponent/Math.LN2));color=Math.floor(bands*tone)}pixels[row*width+column]=colors[color]}if(!await pause(\
-))return}return pixels.\nbuffer}function logisticOrbit(r,burnIn,samples,visit){let x=.42;for(let i=0;i<burnIn;i++)x=r*x*(1-x);for(let i=0;i<samples;i++){x=r*x*(1\
--x);visit(x)}}async function renderLogisticBifurcation({\nleft,top,step},width,height,preview,colors,isCurrent){const background=colors.at(-1);const point=colors\
-[Math.floor(colors.length*.3)];const densePoint=colors[Math.\nfloor(colors.length*.49)];const pixels=new Uint32Array(width*height);pixels.fill(background);const \
-burnIn=preview?384:2048;const samples=preview?80:448;const pause=timeSlicer(\nisCurrent,4);for(let column=0;column<width;column++){const center=left+column*step;\
-const plot=x=>{const row=Math.round((top-x)/step);if(row<0||row>=height)return;\nconst index=row*width+column;pixels[index]=pixels[index]===background?point:dens\
-ePoint};const parameters=preview?[center]:[center-step/4,center+step/4];for(const r of parameters){\nif(r>=0&&r<=4)logisticOrbit(r,burnIn,samples,plot)}if(column\
-%32===31&&!await pause())return}return isCurrent()?pixels.buffer:void 0}var tribonacci=1.839286755214161;var real=(1-tribonacci)/2;var imaginary=Math.sqrt(1/tri\
-bonacci-real**2);var steps2=[[1,0],[real-1,imaginary],[tribonacci*real,-tribonacci*\nimaginary]];function tribonacciPrefix(length){let word=new Uint8Array(length\
-);let next=new Uint8Array(length);for(let size=1;size<length;){let written=0;for(let i=0;i<\nsize&&written<length;i++){const letter=word[i];next[written++]=0;if(\
-letter<2&&written<length)next[written++]=letter+1}[word,next]=[next,word];size=written}return word}\nfunction projectTribonacci(length){const word=tribonacciPref\
-ix(length);const coordinates2=new Float32Array(2*word.length);let x=0,y=0;for(const[index,letter]of word.\nentries()){coordinates2[2*index]=x;coordinates2[2*inde\
-x+1]=y;const[dx,dy]=steps2[letter];x+=dx;y+=dy}return{word,coordinates:coordinates2}}var thumbnailPoints=32e3;\nvar previewPoints=128e3;var detailPoints=48e4;var\
- coarseCloud;var detailCloud;function regionColors(palette){const colors=new Uint32Array(8);const bytes=new Uint8Array(\ncolors.buffer);const rgb=palette.map(hex\
-=>[1,3,5].map(offset=>Number.parseInt(hex.slice(offset,offset+2),16)));bytes.set([...rgb[0],255]);for(let mask=1;mask<colors.\nlength;mask++){const regions=rgb.s\
-lice(1,4).filter((_,index)=>mask&1<<index);for(let channel=0;channel<3;channel++){bytes[4*mask+channel]=Math.round(regions.reduce(\n(sum,color)=>sum+color[channe\
-l],0)/regions.length)}bytes[4*mask+3]=255}return colors}async function renderRauzy({left,top,step},width,height,preview,palette,isCurrent,thumbnail=false){\ncons\
-t count=thumbnail?thumbnailPoints:preview?previewPoints:detailPoints;if(preview&&!detailCloud&&(coarseCloud?.word.length??0)<count)coarseCloud=projectTribonacci\
-(\ncount);if(!preview)detailCloud??=projectTribonacci(detailPoints);const{word,coordinates:coordinates2}=detailCloud??coarseCloud;const padding=thumbnail?0:Math.\
-min(\n24,Math.ceil((preview?.005:.0027)/step));const reach=Math.max(1,padding);const centering=thumbnail?0:.5;const stride=Math.ceil(width/4)*4;const horizontal=\
-new Uint8Array(\nstride*(height+reach+padding));const pause=timeSlicer(isCurrent,8);for(let index=0;index<count;index++){const column=Math.floor((coordinates2[2*\
-index]-left)/step+\ncentering);const row=Math.floor((top-coordinates2[2*index+1])/step+centering);if(column>=-reach&&column<width+padding&&row>=-reach&&row<heigh\
-t+padding){const region=1<<\nword[index];const offset=(row+reach)*stride;const first=offset+Math.max(0,column-padding);const last=offset+Math.min(width-1,column+\
-reach);for(let pixel=first;pixel<=\nlast;pixel++)horizontal[pixel]|=region}if((index&8191)===0&&!await pause())return}const colors=regionColors(palette);const pi\
-xels=new Uint32Array(width*height);\nconst words=new Uint32Array(horizontal.buffer);const rowMasks=new Uint8Array(stride);const rowWords=new Uint32Array(rowMasks\
-.buffer);const wordStride=rowWords.length;\nfor(let y=0;y<height;y++){const start=y*wordStride;rowWords.set(words.subarray(start,start+wordStride));for(let dy=1;\
-dy<=reach+padding;dy++){const source=start+\ndy*wordStride;for(let x=0;x<wordStride;x++)rowWords[x]|=words[source+x]}const offset=y*width;for(let x=0;x<width;x++\
-)pixels[offset+x]=colors[rowMasks[x]];if((y&\n31)===0&&!await pause())return}return pixels.buffer}var deepMandelbrotLevel=36n;var perturbationLimit=900n;function\
- smoothEscape(iteration,magnitude){return iteration+1-Math.log2(Math.log2(magnitude)/2)}function fixedParameter({x,y,level},precision){const shift=precision-\nle\
-vel;return[(x<<shift)/viewUnit,(y<<shift)/viewUnit]}function createDeepSampler(view,scale,width,height,iterations,julia){const guardBits=64n;const precision=vie\
-w.\nlevel+guardBits;const one=1n<<precision;const bulbRadius=1n<<2n*precision-4n;const[parameterX,parameterY]=julia?fixedParameter(julia,precision):[0n,0n];const\
- absolute=value=>value<\n0n?-value:value;const parameterBound=absolute(parameterX)+absolute(parameterY);const radius=julia&&parameterBound>3n*one?parameterBound+\
-one:4n*one;const escapeRadius=radius*\nradius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(Math.round(\
-scale*2**Number(guardBits)/height));const quarterStep=step>>\n2n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;const pixe\
-lOffset=(index,quarter)=>BigInt(index)*step+(quarter?BigInt(quarter)*\nquarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+one;i\
-f(bulbX*bulbX+cy22<=bulbRadius)return true;const offset=cx2-(one>>2n);\nconst q=offset*offset+cy22;return q*(q+offset*one)<=cy22<<2n*precision-2n}function exactE\
-scape(px,py){if(!julia&&isKnownInterior(px,py))return null;const cx2=julia?\nparameterX:px;const cy2=julia?parameterY:py;let x2=julia?px:0n;let y2=julia?py:0n;fo\
-r(let i=0;i<iterations;i++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+\nyy;if(magnitude>escapeRadius){return smoothEscape(i,Number(magnitude>>2n*precision\
--32n)/2**32)}y2=(x2*y2>>precision-1n)+cy2;x2=(xx-yy>>precision)+cx2}return null}\nif(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,centerY)){ret\
-urn(column,row,dx=0,dy=0)=>exactEscape(left+pixelOffset(column,dx),top-pixelOffset(\nrow,dy))}const reach=step*BigInt(Math.max(width,height));const nearLandmark=\
-!julia&&centerX>=-reach&&centerX<=reach&&centerY>=one-reach&&centerY<=one+reach;const refX=nearLandmark?\n0n:centerX;const refY=nearLandmark?one:centerY;const fl\
-oatScale=2**Number(precision);const orbitX=new Float64Array(iterations);const orbitY=new Float64Array(iterations);\nconst orbitMagnitude=new Float64Array(iterati\
-ons);let orbitLength=0;let x=julia?refX:0n;let y=julia?refY:0n;const cx=julia?parameterX:refX;const cy=julia?parameterY:\nrefY;const bailout=Number(escapeRadius>\
->2n*precision-32n)/2**32;for(let i=0;i<iterations;i++){const rx=Number(x)/floatScale;const ry=Number(y)/floatScale;orbitX[i]=\nrx;orbitY[i]=ry;orbitMagnitude[i]=\
-rx*rx+ry*ry;orbitLength++;const xx=x*x;const yy=y*y;if(xx+yy>escapeRadius)break;y=(x*y>>precision-1n)+cy;x=(xx-yy>>precision)+\ncx}const deltaLeft=Number(left-re\
-fX)/floatScale;const deltaTop=Number(top-refY)/floatScale;const deltaStep=Number(step)/floatScale;const deltaQuarter=Number(quarterStep)/\nfloatScale;return(colu\
-mn,row,sampleX=0,sampleY=0)=>{const offsetX=deltaLeft+column*deltaStep+sampleX*deltaQuarter;const offsetY=deltaTop-row*deltaStep-sampleY*deltaQuarter;\nconst dcX\
-=julia?0:offsetX;const dcY=julia?0:offsetY;let dx=julia?offsetX:0;let dy=julia?offsetY:0;for(let i=0;i<orbitLength;i++){const rx=orbitX[i];const ry=orbitY[i];\nc\
-onst px=rx+dx;const py=ry+dy;const magnitude=px*px+py*py;if(magnitude>bailout)return smoothEscape(i,magnitude);if(magnitude<1e-8*orbitMagnitude[i]){return exact\
-Escape(\nleft+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY))}const nextX=(2*rx+dx)*dx-(2*ry+dy)*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}return or\
-bitLength<\niterations?exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY)):null}}function makeMandelbrotColors(palette){const bands=4096;c\
-onst colors=new Uint32Array(\nbands+1);const bytes=new Uint8Array(colors.buffer);if(Array.isArray(palette)){const[hue,hueRange,saturation=.72]=palette;for(let in\
-dex=0;index<bands;index++){const wave=.5-\n.5*Math.cos(2*Math.PI*index/bands);const angle=hue+hueRange*wave;const light=.19+.68*wave;const amplitude=saturation*M\
-ath.min(light,1-light);for(let channel=0;channel<\n3;channel++){bytes[4*index+channel]=Math.round(255*(light+amplitude*Math.cos((angle+120*channel)*Math.PI/180))\
-)}bytes[4*index+3]=255}bytes.set(saturation===0?[10,\n10,10,255]:[8,10,23,255],bands*4)}else{const stops=palette.stops;let upper=1;for(let index=0;index<bands;in\
-dex++){const position=index/bands;while(position>stops[upper][0])\nupper++;const[left,from]=stops[upper-1];const[right,to]=stops[upper];const span=(position-left\
-)/(right-left);const mix=span*span*(3-2*span);for(let channel=0;channel<\n3;channel++){const shift=16-8*channel;const start=from>>shift&255;const end=to>>shift&2\
-55;bytes[4*index+channel]=Math.round(start+(end-start)*mix)}bytes[4*index+\n3]=255}bytes.set([2,3,10,255],bands*4)}return colors}function shallowViewport(view,sc\
-ale,width,height){const level=Number(view.level);const zoomScale=2**-level;\nconst step=scale*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomSca\
-le-(width-1)*step/2;const top=Number(view.y)/Number(viewUnit)*zoomScale+(height-\n1)*step/2;return{left,top,step}}function createShallowSampler(view,scale,width,\
-height,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);\nreturn(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(\
-row+dy/4)*step;const cy2=cy*cy;const offset=cx-.25;const q=offset*offset+cy2;if(q*\n(q+offset)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x=0;let y=0;for(let\
- i=0;i<iterations;i++){const xx=x*x;const yy=y*y;if(xx+yy>16)return smoothEscape(i,\nxx+yy);y=2*x*y+cy;x=xx-yy+cx}return null}}function createJuliaSampler(view,s\
-cale,width,height,iterations,parameter){const{left,top,step}=shallowViewport(view,scale,\nwidth,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Num\
-ber(value)/2**64);const bailout=Math.max(4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{\nlet x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(l\
-et i=0;i<iterations;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscape(\ni,magnitude);y=2*x*y+cy;x=xx-yy+cx}return nul\
-l}}function createShipSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,\nheight);return(column,row,dx=0,dy=0)=>{\
-const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){const xx=x*x;\nconst yy=y*y;const magnitude=xx+yy;if(\
-magnitude>16)return smoothEscape(i,magnitude);y=cy-2*Math.abs(x*y);x=xx-yy+cx}return null}}function createComplexVariant(name,view,scale,width,height,iterations\
-,options){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const power=options?.power??2;return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4\
-)*step;const py=top-\n(row+dy/4)*step;let x=name==="phoenix"?px:0;let y=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i=0;i<iterations;i++){const xx=\
-x*x,yy=y*y;const magnitude=xx+\nyy;if(magnitude>16)return smoothEscape(i,magnitude);let re=xx-yy,im=2*x*y;for(let degree=2;degree<power;degree++)[re,im]=[re*x-im\
-*y,re*y+im*x];if(name==="phoeni\\\nx"){[x,y,previousX,previousY]=[re+.5667-.5*previousX,im-.5*previousY,x,y]}else{x=re+px;y=(name==="tricorn"?-im:im)+py}}return n\
-ull}}function createNewtonSampler(view,scale,width,height,iterations,degree){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.min\
-(iterations,120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},\n(_,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column\
-,row,dx=0,dy=0)=>{let x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<\nlimit;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude\
-===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root=(degree+\nMath.round(Math.atan2(y,x)/sector))%degree;const[rx,ry]=roots[r\
-oot];if((x-rx)**2+(y-ry)**2<1e-12)return root+.85/(1+i*.08)}let re=xx-yy,im=2*x*y;for(let exponent=2;exponent<\ndegree-1;exponent++)[re,im]=[re*x-im*y,re*y+im*x]\
-;const denominator=degree*(re*re+im*im);y=(degree-1)*y/degree-im/denominator;x=(degree-1)*x/degree+re/denominator}\nreturn null}}function createNovaSampler(view,\
-scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.min(iterations,\n400);const tolerance=1e-12;return(\
-column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=1;let y=0;for(let i=0;i<limit;i++){\nconst xx=x*x,yy=y*y;const r2=xx+\
-yy;if(r2===0||r2>1e12)return null;const inverseX=(xx-yy)/(r2*r2),inverseY=-2*x*y/(r2*r2);const nextX=x-(x/3-inverseX/3)+cx;const nextY=y-\n(y/3-inverseY/3)+cy;co\
-nst moved=(nextX-x)**2+(nextY-y)**2;x=nextX;y=nextY;if(moved<tolerance)return i+1-Math.log2(Math.max(1,Math.log(moved)/Math.log(tolerance)))}\nreturn null}}funct\
-ion createMagnetSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);return(column,row,dx=0,dy=0)=>{\nconst \
-cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){const magnitude=x*x+y*y;if(magnitude>1e4)return smoothEsca\
-pe(\ni,magnitude);if((x-1)**2+y*y<1e-10)return null;const numeratorX=x*x-y*y+cx-1,numeratorY=2*x*y+cy;const denominatorX=2*x+cx-2,denominatorY=2*y+cy;const norm=\
-denominatorX*\ndenominatorX+denominatorY*denominatorY;if(norm===0)return null;const qx=(numeratorX*denominatorX+numeratorY*denominatorY)/norm;const qy=(numerator\
-Y*denominatorX-\nnumeratorX*denominatorY)/norm;x=qx*qx-qy*qy;y=2*qx*qy}return null}}async function renderMandelbrotWasm(kernel2,{view,scale,palette,width,height,\
-preview},iterations,colors,isCurrent){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const frame=kernel2.mandelbrot_frame(width,height,iteration\
-s,preview?0:1,left,top,step,palette.frequency??\n.28,palette.offset??0,colors.length);try{new Uint32Array(kernel2.memory.buffer,kernel2.mandelbrot_colors(frame),\
-colors.length).set(colors);const rowsPerCall=Math.\nmax(1,Math.min(8,Math.floor(4096/width)));const pause=timeSlicer(isCurrent,8);for(let refine=0;refine<(previe\
-w?1:2);refine++){for(let row=0;row<height;row+=rowsPerCall){\nkernel2.mandelbrot_rows(frame,row,Math.min(row+rowsPerCall,height),refine);if(!await pause())return\
-}}return new Uint8Array(kernel2.memory.buffer,kernel2.mandelbrot_pixels(\nframe),width*height*4).slice().buffer}finally{kernel2.mandelbrot_free(frame)}}async fun\
-ction renderMandelbrot({name="mandelbrot",options,view,scale,palette,width,\nheight,preview,thumbnail},isCurrent,kernel2,onKernelError){if(name==="rauzy")return \
-renderRauzy(shallowViewport(view,scale,width,height),width,height,preview,palette,\nisCurrent,thumbnail);const quadratic=name==="mandelbrot"||name==="julia";cons\
-t deep=quadratic&&view.level>=deepMandelbrotLevel;const level=Number(view.level);const iterations=deep?\nMath.max(640,Math.ceil(135+3*level)):Math.round(135+12*M\
-ath.max(0,level+view.phase));const newtonDegree=options?.degree??3;const colors=makeMandelbrotColors(palette);\nif(name==="dla"){const compare=dlaComparing(optio\
-ns)&&Math.max(width,height)>=3;const panels=compare?dlaPanels(width,height):[{shape:options.shape,x:0,y:0,width,\nheight}];for(const panel of panels){const panel\
-Scale=compare?scale*panel.height/Math.min(panel.width,panel.height):scale;panel.viewport=shallowViewport(view,panelScale,\npanel.width,panel.height)}return rende\
-rDla(options,panels,width,height,colors,isCurrent)}if(["fern","flame","dejong","clifford","gumowskiMira"].includes(name)){\nreturn renderPointExhibit(name,option\
-s,shallowViewport(view,scale,width,height),width,height,preview,colors,isCurrent)}if(name==="butterfly")return renderButterfly(\nshallowViewport(view,scale,width\
-,height),width,height,preview,colors,isCurrent);if(name==="hyperbolic")return renderHyperbolic(shallowViewport(view,scale,width,\nheight),width,height,preview,op\
-tions.tiling,colors,isCurrent);if(name==="lyapunov")return renderLyapunov(shallowViewport(view,scale,width,height),width,height,preview,\ncolors,isCurrent);if(na\
-me==="logisticBifurcation")return renderLogisticBifurcation(shallowViewport(view,scale,width,height),width,height,preview,colors,isCurrent);\nif(name==="buddha")\
-return renderBuddhabrot(options,shallowViewport(view,scale,width,height),width,height,colors,isCurrent);if(name==="automaton")return renderAutomaton(\noptions.ru\
-le,shallowViewport(view,scale,width,height),width,height,colors);const julia=name==="julia"?options:void 0;if(name==="mandelbrot"&&!deep&&kernel2){try{\nreturn a\
-wait renderMandelbrotWasm(kernel2,{view,scale,palette,width,height,preview},iterations,colors,isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}\nconst \
-pixels=new Uint32Array(width*height);let sample;if(deep)sample=createDeepSampler(view,scale,width,height,iterations,julia);else if(julia)sample=createJuliaSampl\
-er(\nview,scale,width,height,iterations,julia);else if(name==="ship")sample=createShipSampler(view,scale,width,height,iterations);else if(name==="newton")sample=\
-createNewtonSampler(\nview,scale,width,height,iterations,newtonDegree);else if(name==="nova")sample=createNovaSampler(view,scale,width,height,iterations);else if\
-(name==="magnet")sample=\ncreateMagnetSampler(view,scale,width,height,iterations);else if(["multibrot","tricorn","phoenix"].includes(name))sample=createComplexVa\
-riant(name,view,scale,width,\nheight,iterations,options);else sample=createShallowSampler(view,scale,width,height,iterations);const bands=colors.length-1;const f\
-requency=palette.frequency??.28;\nconst offset=palette.offset??0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const de\
-tail=Math.max(0,Math.min(1,(level-\nNumber(deepMandelbrotLevel))/24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const esca\
-pe=Math.max(0,value);return Math.log1p(\nescape)+detail*escape};const colorIndex=value=>{if(value===-1)return bands;if(name==="newton"){const root=Math.floor(val\
-ue);return Math.floor(bands*(.02+(root+(value-\nroot)*.8)*.45/newtonDegree))}const phase=value*frequency+offset;return Math.min(bands-1,Math.floor((phase-Math.fl\
-oor(phase))*bands))};const pause=timeSlicer(isCurrent,\n8);for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;c\
-onst value=tone(sample(column,row));pixels[index]=colors[colorIndex(\nvalue)];if(tones)tones[index]=value;if(deep&&column%8===0&&!await pause())return}if(!await \
-pause())return}if(tones){const output=new Uint8Array(pixels.buffer);const ramp=new Uint8Array(\ncolors.buffer);const differs=(a,b)=>Math.abs(a-b)>.14;for(let row\
-=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;const value=tones[index];\nconst acrossX=column>0&&differs(value,tones[\
-index-1])||column+1<width&&differs(value,tones[index+1]);const acrossY=row>0&&differs(value,tones[index-width])||row+\n1<height&&differs(value,tones[index+width]\
-);if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal=(column+row)%2===0?1:-1;const dy=acrossY?diagonal:0;const a=4*\ncolorIndex(tone(sample(column,row,-dx,\
--dy)));const b=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<3;channel++){const address=index*4+channel;\noutput[address]=2*output[addre\
-ss]+ramp[a+channel]+ramp[b+channel]+2>>2}}if(deep&&column%8===0&&!await pause())return}if(!await pause())return}}return pixels.buffer}var mandelbrotWasmUrl="dat\
+ighX=Math.\nmin(panel.x+panel.width-1,Math.floor(px+halfSpan));if(lowX<=highX)pixels.fill(color,row*width+lowX,row*width+highX+1)}}}return pixels.buffer}var deep\
+MandelbrotLevel=36n;var perturbationLimit=900n;function smoothEscape(iteration,magnitude){return iteration+1-Math.log2(Math.log2(magnitude)/2)}function fixedPar\
+ameter({x,y,level},precision){const shift=precision-\nlevel;return[(x<<shift)/viewUnit,(y<<shift)/viewUnit]}function createDeepSampler(view,scale,width,height,it\
+erations,julia){const guardBits=64n;const precision=view.\nlevel+guardBits;const one=1n<<precision;const bulbRadius=1n<<2n*precision-4n;const[parameterX,paramete\
+rY]=julia?fixedParameter(julia,precision):[0n,0n];const absolute=value=>value<\n0n?-value:value;const parameterBound=absolute(parameterX)+absolute(parameterY);co\
+nst radius=julia&&parameterBound>3n*one?parameterBound+one:4n*one;const escapeRadius=radius*\nradius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(vi\
+ew.y<<guardBits)/viewUnit;const step=BigInt(Math.round(scale*2**Number(guardBits)/height));const quarterStep=step>>\n2n;const left=centerX-BigInt(width-1)*step/2\
+n;const top=centerY+BigInt(height-1)*step/2n;const pixelOffset=(index,quarter)=>BigInt(index)*step+(quarter?BigInt(quarter)*\nquarterStep:0n);function isKnownInt\
+erior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+one;if(bulbX*bulbX+cy22<=bulbRadius)return true;const offset=cx2-(one>>2n);\nconst q=offset*offset+cy22;return \
+q*(q+offset*one)<=cy22<<2n*precision-2n}function exactEscape(px,py){if(!julia&&isKnownInterior(px,py))return null;const cx2=julia?\nparameterX:px;const cy2=julia\
+?parameterY:py;let x2=julia?px:0n;let y2=julia?py:0n;for(let i=0;i<iterations;i++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+\nyy;if(magnitude>escapeRadiu\
+s){return smoothEscape(i,Number(magnitude>>2n*precision-32n)/2**32)}y2=(x2*y2>>precision-1n)+cy2;x2=(xx-yy>>precision)+cx2}return null}\nif(view.level>=perturbat\
+ionLimit||!julia&&isKnownInterior(centerX,centerY)){return(column,row,dx=0,dy=0)=>exactEscape(left+pixelOffset(column,dx),top-pixelOffset(\nrow,dy))}const reach=\
+step*BigInt(Math.max(width,height));const nearLandmark=!julia&&centerX>=-reach&&centerX<=reach&&centerY>=one-reach&&centerY<=one+reach;const refX=nearLandmark?\n\
+0n:centerX;const refY=nearLandmark?one:centerY;const floatScale=2**Number(precision);const orbitX=new Float64Array(iterations);const orbitY=new Float64Array(ite\
+rations);\nconst orbitMagnitude=new Float64Array(iterations);let orbitLength=0;let x=julia?refX:0n;let y=julia?refY:0n;const cx=julia?parameterX:refX;const cy=ju\
+lia?parameterY:\nrefY;const bailout=Number(escapeRadius>>2n*precision-32n)/2**32;for(let i=0;i<iterations;i++){const rx=Number(x)/floatScale;const ry=Number(y)/f\
+loatScale;orbitX[i]=\nrx;orbitY[i]=ry;orbitMagnitude[i]=rx*rx+ry*ry;orbitLength++;const xx=x*x;const yy=y*y;if(xx+yy>escapeRadius)break;y=(x*y>>precision-1n)+cy;\
+x=(xx-yy>>precision)+\ncx}const deltaLeft=Number(left-refX)/floatScale;const deltaTop=Number(top-refY)/floatScale;const deltaStep=Number(step)/floatScale;const d\
+eltaQuarter=Number(quarterStep)/\nfloatScale;return(column,row,sampleX=0,sampleY=0)=>{const offsetX=deltaLeft+column*deltaStep+sampleX*deltaQuarter;const offsetY\
+=deltaTop-row*deltaStep-sampleY*deltaQuarter;\nconst dcX=julia?0:offsetX;const dcY=julia?0:offsetY;let dx=julia?offsetX:0;let dy=julia?offsetY:0;for(let i=0;i<or\
+bitLength;i++){const rx=orbitX[i];const ry=orbitY[i];\nconst px=rx+dx;const py=ry+dy;const magnitude=px*px+py*py;if(magnitude>bailout)return smoothEscape(i,magni\
+tude);if(magnitude<1e-8*orbitMagnitude[i]){return exactEscape(\nleft+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY))}const nextX=(2*rx+dx)*dx-(2*ry+dy)\
+*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}return orbitLength<\niterations?exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY)):null}}fu\
+nction makeColorRamp(palette){const bands=4096;const colors=new Uint32Array(\nbands+1);const bytes=new Uint8Array(colors.buffer);if(Array.isArray(palette)){const\
+[hue,hueRange,saturation=.72]=palette;for(let index=0;index<bands;index++){const wave=.5-\n.5*Math.cos(2*Math.PI*index/bands);const angle=hue+hueRange*wave;const\
+ light=.19+.68*wave;const amplitude=saturation*Math.min(light,1-light);for(let channel=0;channel<\n3;channel++){bytes[4*index+channel]=Math.round(255*(light+ampl\
+itude*Math.cos((angle+120*channel)*Math.PI/180)))}bytes[4*index+3]=255}bytes.set(saturation===0?[10,\n10,10,255]:[8,10,23,255],bands*4)}else{const stops=palette.\
+stops;let upper=1;for(let index=0;index<bands;index++){const position=index/bands;while(position>stops[upper][0])\nupper++;const[left,from]=stops[upper-1];const[\
+right,to]=stops[upper];const span=(position-left)/(right-left);const mix=span*span*(3-2*span);for(let channel=0;channel<\n3;channel++){const shift=16-8*channel;c\
+onst start=from>>shift&255;const end=to>>shift&255;bytes[4*index+channel]=Math.round(start+(end-start)*mix)}bytes[4*index+\n3]=255}bytes.set([2,3,10,255],bands*4\
+)}return colors}function shallowViewport(view,scale,width,height){const level=Number(view.level);const zoomScale=2**-level;\nconst step=scale*zoomScale/height;co\
+nst left=Number(view.x)/Number(viewUnit)*zoomScale-(width-1)*step/2;const top=Number(view.y)/Number(viewUnit)*zoomScale+(height-\n1)*step/2;return{left,top,step}\
+}function createShallowSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);\nreturn(column,row,dx=0,dy=0)=>\
+{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;const cy2=cy*cy;const offset=cx-.25;const q=offset*offset+cy2;if(q*\n(q+offset)<=cy2*.25||(cx+1)**\
+2+cy2<=.0625)return null;let x=0;let y=0;for(let i=0;i<iterations;i++){const xx=x*x;const yy=y*y;if(xx+yy>16)return smoothEscape(i,\nxx+yy);y=2*x*y+cy;x=xx-yy+cx\
+}return null}}function createJuliaSampler(view,scale,width,height,iterations,parameter){const{left,top,step}=shallowViewport(view,scale,\nwidth,height);const[cx,\
+cy]=fixedParameter(parameter,64n).map(value=>Number(value)/2**64);const bailout=Math.max(4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{\nlet x=left+(c\
+olumn+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<iterations;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscap\
+e(\ni,magnitude);y=2*x*y+cy;x=xx-yy+cx}return null}}function createShipSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scal\
+e,width,\nheight);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){cons\
+t xx=x*x;\nconst yy=y*y;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(i,magnitude);y=cy-2*Math.abs(x*y);x=xx-yy+cx}return null}}function createComple\
+xVariant(name,view,scale,width,height,iterations,options){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const power=options?.power??2;return(co\
+lumn,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=top-\n(row+dy/4)*step;let x=name==="phoenix"?px:0;let y=name==="phoenix"?py:0;let previousX=0,pre\
+viousY=0;for(let i=0;i<iterations;i++){const xx=x*x,yy=y*y;const magnitude=xx+\nyy;if(magnitude>16)return smoothEscape(i,magnitude);let re=xx-yy,im=2*x*y;for(let\
+ degree=2;degree<power;degree++)[re,im]=[re*x-im*y,re*y+im*x];if(name==="phoeni\\\nx"){[x,y,previousX,previousY]=[re+.5667-.5*previousX,im-.5*previousY,x,y]}else{\
+x=re+px;y=(name==="tricorn"?-im:im)+py}}return null}}function createNewtonSampler(view,scale,width,height,iterations,degree){\nconst{left,top,step}=shallowViewpo\
+rt(view,scale,width,height);const limit=Math.min(iterations,120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},\n(_,index)=>[Math.cos(inde\
+x*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{let x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<\nlimit;i++){const xx=x*x\
+;const yy=y*y;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root=(degree+\nMath.round(Math\
+.atan2(y,x)/sector))%degree;const[rx,ry]=roots[root];if((x-rx)**2+(y-ry)**2<1e-12)return root+.85/(1+i*.08)}let re=xx-yy,im=2*x*y;for(let exponent=2;exponent<\nd\
+egree-1;exponent++)[re,im]=[re*x-im*y,re*y+im*x];const denominator=degree*(re*re+im*im);y=(degree-1)*y/degree-im/denominator;x=(degree-1)*x/degree+re/denominato\
+r}\nreturn null}}function createNovaSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.mi\
+n(iterations,\n400);const tolerance=1e-12;return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=1;let y=0;for(let i=\
+0;i<limit;i++){\nconst xx=x*x,yy=y*y;const r2=xx+yy;if(r2===0||r2>1e12)return null;const inverseX=(xx-yy)/(r2*r2),inverseY=-2*x*y/(r2*r2);const nextX=x-(x/3-inve\
+rseX/3)+cx;const nextY=y-\n(y/3-inverseY/3)+cy;const moved=(nextX-x)**2+(nextY-y)**2;x=nextX;y=nextY;if(moved<tolerance)return i+1-Math.log2(Math.max(1,Math.log(\
+moved)/Math.log(tolerance)))}\nreturn null}}function createMagnetSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,widt\
+h,height);return(column,row,dx=0,dy=0)=>{\nconst cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){const magn\
+itude=x*x+y*y;if(magnitude>1e4)return smoothEscape(\ni,magnitude);if((x-1)**2+y*y<1e-10)return null;const numeratorX=x*x-y*y+cx-1,numeratorY=2*x*y+cy;const denom\
+inatorX=2*x+cx-2,denominatorY=2*y+cy;const norm=denominatorX*\ndenominatorX+denominatorY*denominatorY;if(norm===0)return null;const qx=(numeratorX*denominatorX+n\
+umeratorY*denominatorY)/norm;const qy=(numeratorY*denominatorX-\nnumeratorX*denominatorY)/norm;x=qx*qx-qy*qy;y=2*qx*qy}return null}}async function renderMandelbr\
+otWasm(kernel2,{view,scale,palette,width,height,preview},iterations,colors,isCurrent){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const frame\
+=kernel2.mandelbrot_frame(width,height,iterations,preview?0:1,left,top,step,palette.frequency??\n.28,palette.offset??0,colors.length);try{new Uint32Array(kernel2\
+.memory.buffer,kernel2.mandelbrot_colors(frame),colors.length).set(colors);const rowsPerCall=Math.\nmax(1,Math.min(8,Math.floor(4096/width)));const pause=timeSli\
+cer(isCurrent,8);for(let refine=0;refine<(preview?1:2);refine++){for(let row=0;row<height;row+=rowsPerCall){\nkernel2.mandelbrot_rows(frame,row,Math.min(row+rows\
+PerCall,height),refine);if(!await pause())return}}return new Uint8Array(kernel2.memory.buffer,kernel2.mandelbrot_pixels(\nframe),width*height*4).slice().buffer}f\
+inally{kernel2.mandelbrot_free(frame)}}var variantSampler=(view,scale,width,height,iterations,{name,options})=>createComplexVariant(\nname,view,scale,width,heigh\
+t,iterations,options);var samplers={mandelbrot:createShallowSampler,julia:(view,scale,width,height,iterations,{options})=>options?createJuliaSampler(\nview,scale\
+,width,height,iterations,options):createShallowSampler(view,scale,width,height,iterations),ship:createShipSampler,newton:(view,scale,width,height,iterations,{\no\
+ptions})=>createNewtonSampler(view,scale,width,height,iterations,options?.degree??3),nova:createNovaSampler,magnet:createMagnetSampler,multibrot:variantSampler,\
+\ntricorn:variantSampler,phoenix:variantSampler};async function renderEscapeTime({name="mandelbrot",options,view,scale,palette,width,height,preview},isCurrent,ke\
+rnel2,onKernelError){\nconst quadratic=name==="mandelbrot"||name==="julia";const deep=quadratic&&view.level>=deepMandelbrotLevel;const level=Number(view.level);c\
+onst iterations=deep?Math.\nmax(640,Math.ceil(135+3*level)):Math.round(135+12*Math.max(0,level+view.phase));const newtonDegree=options?.degree??3;const colors=ma\
+keColorRamp(palette);if(name===\n"mandelbrot"&&!deep&&kernel2){try{return await renderMandelbrotWasm(kernel2,{view,scale,palette,width,height,preview},iterations\
+,colors,isCurrent)}catch{onKernelError?.();\nif(!isCurrent())return}}const pixels=new Uint32Array(width*height);const sample=deep?createDeepSampler(view,scale,wi\
+dth,height,iterations,name==="julia"?options:\nvoid 0):(samplers[name]??createShallowSampler)(view,scale,width,height,iterations,{name,options});const bands=colo\
+rs.length-1;const frequency=palette.frequency??\n.28;const offset=palette.offset??0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.le\
+ngth):null;const detail=Math.max(0,Math.min(1,(level-\nNumber(deepMandelbrotLevel))/24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")retu\
+rn value;const escape=Math.max(0,value);return Math.log1p(\nescape)+detail*escape};const colorIndex=value=>{if(value===-1)return bands;if(name==="newton"){const \
+root=Math.floor(value);return Math.floor(bands*(.02+(root+(value-\nroot)*.8)*.45/newtonDegree))}const phase=value*frequency+offset;return Math.min(bands-1,Math.f\
+loor((phase-Math.floor(phase))*bands))};const pause=timeSlicer(isCurrent,\n8);for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index\
+=row*width+column;const value=tone(sample(column,row));pixels[index]=colors[colorIndex(\nvalue)];if(tones)tones[index]=value;if(deep&&column%8===0&&!await pause(\
+))return}if(!await pause())return}if(tones){const output=new Uint8Array(pixels.buffer);const ramp=new Uint8Array(\ncolors.buffer);const differs=(a,b)=>Math.abs(a\
+-b)>.14;for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;const value=tones[index];\nconst acrossX=column>0&&d\
+iffers(value,tones[index-1])||column+1<width&&differs(value,tones[index+1]);const acrossY=row>0&&differs(value,tones[index-width])||row+\n1<height&&differs(value\
+,tones[index+width]);if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal=(column+row)%2===0?1:-1;const dy=acrossY?diagonal:0;const a=4*\ncolorIndex(tone(sam\
+ple(column,row,-dx,-dy)));const b=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<3;channel++){const address=index*4+channel;\noutput[addr\
+ess]=2*output[address]+ramp[a+channel]+ramp[b+channel]+2>>2}}if(deep&&column%8===0&&!await pause())return}if(!await pause())return}}return pixels.buffer}functio\
+n dlaComparing(options){return Boolean(options?.compare)&&options.model!==dlaModels.cca}function dlaPanels(width,height){const columns=width>=height;const lengt\
+h=columns?\nwidth:height;const extent=Math.floor(length/3);const offset=Math.floor((length-extent*3)/2);return[0,1,2].map(shape=>({shape,x:columns?offset+shape*e\
+xtent:0,y:columns?\n0:offset+shape*extent,width:columns?extent:width,height:columns?height:extent}))}function harperBands(p,q){if(q===1)return[[-4,4]];const extr\
+emum=(phase,twist)=>{const diagonal=Array.from({length:q},(_,index)=>2*Math.cos(2*Math.PI*p*index/q+\nphase));const countBelow=energy=>{let count=0;let pivot=dia\
+gonal[0]-energy;let last=diagonal[q-1]-energy;let link=q===2?1+twist:twist;for(let i=0;i<q-1;i++){if(Math.\nabs(pivot)<1e-12)pivot=-1e-12;if(pivot<0)count++;last\
+-=link*link/pivot;if(i===q-2)break;link=(i===q-3?1:0)-link/pivot;pivot=diagonal[i+1]-energy-1/pivot}return count+\nNumber(last<0)};return diagonal.map((_,index)=\
+>{let low=-4.01;let high=4.01;for(let i=0;i<23;i++){const middle=(low+high)/2;if(countBelow(middle)>index)high=middle;else\nlow=middle}return(low+high)/2})};cons\
+t a=extremum(0,1);const b=extremum(Math.PI/q,-1);return a.map((value,i)=>[Math.min(value,b[i]),Math.max(value,b[i])])}var butterflyCache=new Map;\nasync function\
+ renderButterfly(viewport,width,height,preview,colors,isCurrent){const{left,top,step}=viewport;const denominatorLimit=preview?27:64;const pixels=new Uint32Array\
+(\nwidth*height).fill(colors.at(-1));const right=left+(width-1)*step;const toRow=energy=>Math.round((top-energy)/step);const toColumn=flux=>Math.round((7*(flux-.\
+5)-\nleft)/step);const grid=colors[Math.floor(colors.length*.08)];for(const energy of[-4,-2,0,2,4]){const row=toRow(energy);if(row>=0&&row<height){const from=Mat\
+h.min(\nwidth,Math.max(0,toColumn(0)));const to=Math.min(width,Math.max(0,toColumn(1)+1));pixels.fill(grid,row*width+from,row*width+to)}}const coprime=(a,b)=>{wh\
+ile(b)[\na,b]=[b,a%b];return a===1};const pause=timeSlicer(isCurrent,8);for(let q=denominatorLimit;q>=1;q--){const first=Math.max(0,Math.ceil(q*(.5+(left-step)/7\
+)));const last=Math.\nmin(q,Math.floor(q*(.5+(right+step)/7)));for(let p=first;p<=last;p++){if(!coprime(p,q))continue;const col=toColumn(p/q);if(col<0||col>=widt\
+h)continue;const key=`${Math.\nmin(p,q-p)}/${q}`;if(!butterflyCache.has(key))butterflyCache.set(key,harperBands(Math.min(p,q-p),q));for(const[low,high]of butterf\
+lyCache.get(key)){const color=colors[Math.\nmin(colors.length-2,Math.floor(colors.length*(.21+.24*(low+high+8)/16)))];for(let row=Math.max(0,toRow(high));row<=Ma\
+th.min(height-1,toRow(low));row++)pixels[row*\nwidth+col]=color}if(!await pause())return}}return pixels.buffer}function alternatingLyapunov(a,b,preview){let x=.4\
+2;const warmupPairs=preview?8:48;for(let pair=0;pair<warmupPairs;pair++){x=a*x*(1-x);x=b*x*(1-x)}let sum=0;const batches=preview?\n4:24;for(let batch=0;batch<bat\
+ches;batch++){let product=1;for(let pair=0;pair<4;pair++){product*=a*(1-2*x);x=a*x*(1-x);product*=b*(1-2*x);x=b*x*(1-x)}if(product===\n0)return-Infinity;sum+=Mat\
+h.log(Math.abs(product))}return sum/(8*batches)}async function renderLyapunov({left,top,step},width,height,preview,colors,isCurrent){const pixels=new Uint32Arra\
+y(\nwidth*height);const bands=colors.length-1;const pause=timeSlicer(isCurrent,8);for(let row=0;row<height;row++){const b=top-row*step;for(let column=0;column<wi\
+dth;column++){\nconst a=left+column*step;let color=bands;if(a>=0&&a<=4&&b>=0&&b<=4){const exponent=alternatingLyapunov(a,b,preview);const tone=exponent<0?.32+.24\
+*Math.min(1,Math.\nsqrt(-exponent)):.04+.14*(1-Math.min(1,exponent/Math.LN2));color=Math.floor(bands*tone)}pixels[row*width+column]=colors[color]}if(!await pause\
+())return}return pixels.\nbuffer}function logisticOrbit(r,burnIn,samples,visit){let x=.42;for(let i=0;i<burnIn;i++)x=r*x*(1-x);for(let i=0;i<samples;i++){x=r*x*(\
+1-x);visit(x)}}async function renderLogisticBifurcation({\nleft,top,step},width,height,preview,colors,isCurrent){const background=colors.at(-1);const point=color\
+s[Math.floor(colors.length*.3)];const densePoint=colors[Math.\nfloor(colors.length*.49)];const pixels=new Uint32Array(width*height);pixels.fill(background);const\
+ burnIn=preview?384:2048;const samples=preview?80:448;const pause=timeSlicer(\nisCurrent,4);for(let column=0;column<width;column++){const center=left+column*step\
+;const plot=x=>{const row=Math.round((top-x)/step);if(row<0||row>=height)return;\nconst index=row*width+column;pixels[index]=pixels[index]===background?point:den\
+sePoint};const parameters=preview?[center]:[center-step/4,center+step/4];for(const r of parameters){\nif(r>=0&&r<=4)logisticOrbit(r,burnIn,samples,plot)}if(colum\
+n%32===31&&!await pause())return}return isCurrent()?pixels.buffer:void 0}var tribonacci=1.839286755214161;var real=(1-tribonacci)/2;var imaginary=Math.sqrt(1/tr\
+ibonacci-real**2);var steps2=[[1,0],[real-1,imaginary],[tribonacci*real,-tribonacci*\nimaginary]];function tribonacciPrefix(length){let word=new Uint8Array(lengt\
+h);let next=new Uint8Array(length);for(let size=1;size<length;){let written=0;for(let i=0;i<\nsize&&written<length;i++){const letter=word[i];next[written++]=0;if\
+(letter<2&&written<length)next[written++]=letter+1}[word,next]=[next,word];size=written}return word}\nfunction projectTribonacci(length){const word=tribonacciPre\
+fix(length);const coordinates2=new Float32Array(2*word.length);let x=0,y=0;for(const[index,letter]of word.\nentries()){coordinates2[2*index]=x;coordinates2[2*ind\
+ex+1]=y;const[dx,dy]=steps2[letter];x+=dx;y+=dy}return{word,coordinates:coordinates2}}var thumbnailPoints=32e3;\nvar previewPoints=128e3;var detailPoints=48e4;va\
+r coarseCloud;var detailCloud;function regionColors(palette){const colors=new Uint32Array(8);const bytes=new Uint8Array(\ncolors.buffer);const rgb=palette.map(he\
+x=>[1,3,5].map(offset=>Number.parseInt(hex.slice(offset,offset+2),16)));bytes.set([...rgb[0],255]);for(let mask=1;mask<colors.\nlength;mask++){const regions=rgb.\
+slice(1,4).filter((_,index)=>mask&1<<index);for(let channel=0;channel<3;channel++){bytes[4*mask+channel]=Math.round(regions.reduce(\n(sum,color)=>sum+color[chann\
+el],0)/regions.length)}bytes[4*mask+3]=255}return colors}async function renderRauzy({left,top,step},width,height,preview,palette,isCurrent,thumbnail=false){\ncon\
+st count=thumbnail?thumbnailPoints:preview?previewPoints:detailPoints;if(preview&&!detailCloud&&(coarseCloud?.word.length??0)<count)coarseCloud=projectTribonacc\
+i(\ncount);if(!preview)detailCloud??=projectTribonacci(detailPoints);const{word,coordinates:coordinates2}=detailCloud??coarseCloud;const padding=thumbnail?0:Math\
+.min(\n24,Math.ceil((preview?.005:.0027)/step));const reach=Math.max(1,padding);const centering=thumbnail?0:.5;const stride=Math.ceil(width/4)*4;const horizontal\
+=new Uint8Array(\nstride*(height+reach+padding));const pause=timeSlicer(isCurrent,8);for(let index=0;index<count;index++){const column=Math.floor((coordinates2[2\
+*index]-left)/step+\ncentering);const row=Math.floor((top-coordinates2[2*index+1])/step+centering);if(column>=-reach&&column<width+padding&&row>=-reach&&row<heig\
+ht+padding){const region=1<<\nword[index];const offset=(row+reach)*stride;const first=offset+Math.max(0,column-padding);const last=offset+Math.min(width-1,column\
++reach);for(let pixel=first;pixel<=\nlast;pixel++)horizontal[pixel]|=region}if((index&8191)===0&&!await pause())return}const colors=regionColors(palette);const p\
+ixels=new Uint32Array(width*height);\nconst words=new Uint32Array(horizontal.buffer);const rowMasks=new Uint8Array(stride);const rowWords=new Uint32Array(rowMask\
+s.buffer);const wordStride=rowWords.length;\nfor(let y=0;y<height;y++){const start=y*wordStride;rowWords.set(words.subarray(start,start+wordStride));for(let dy=1\
+;dy<=reach+padding;dy++){const source=start+\ndy*wordStride;for(let x=0;x<wordStride;x++)rowWords[x]|=words[source+x]}const offset=y*width;for(let x=0;x<width;x+\
++)pixels[offset+x]=colors[rowMasks[x]];if((y&\n31)===0&&!await pause())return}return pixels.buffer}function renderDlaPanels({options,view,scale,width,height,pale\
+tte},viewport,isCurrent){const compare=dlaComparing(options)&&Math.max(width,height)>=3;const panels=compare?\ndlaPanels(width,height):[{shape:options.shape,x:0,\
+y:0,width,height}];for(const panel of panels){const panelScale=compare?scale*panel.height/Math.min(panel.width,\npanel.height):scale;panel.viewport=shallowViewpo\
+rt(view,panelScale,panel.width,panel.height)}return renderDla(options,panels,width,height,makeColorRamp(palette),\nisCurrent)}var renderPoints=({name,options,wid\
+th,height,preview,palette},viewport,isCurrent)=>renderPointExhibit(name,options,viewport,width,height,preview,makeColorRamp(\npalette),isCurrent);var renderers={\
+rauzy:({width,height,preview,palette,thumbnail},viewport,isCurrent)=>renderRauzy(viewport,width,height,preview,palette,isCurrent,\nthumbnail),dla:renderDlaPanels\
+,fern:renderPoints,flame:renderPoints,dejong:renderPoints,clifford:renderPoints,gumowskiMira:renderPoints,butterfly:({width,height,\npreview,palette},viewport,is\
+Current)=>renderButterfly(viewport,width,height,preview,makeColorRamp(palette),isCurrent),hyperbolic:({options,width,height,preview,\npalette},viewport,isCurrent\
+)=>renderHyperbolic(viewport,width,height,preview,options.tiling,makeColorRamp(palette),isCurrent),lyapunov:({width,height,preview,palette},viewport,isCurrent)=\
+>renderLyapunov(\nviewport,width,height,preview,makeColorRamp(palette),isCurrent),logisticBifurcation:({width,height,preview,palette},viewport,isCurrent)=>render\
+LogisticBifurcation(\nviewport,width,height,preview,makeColorRamp(palette),isCurrent),buddha:({options,width,height,palette},viewport,isCurrent)=>renderBuddhabro\
+t(options,viewport,width,\nheight,makeColorRamp(palette),isCurrent),automaton:({options,width,height,palette},viewport)=>renderAutomaton(options.rule,viewport,wi\
+dth,height,makeColorRamp(palette))};\nasync function renderRaster(job,isCurrent,kernel2,onKernelError){const render=renderers[job.name];if(!render)return renderE\
+scapeTime(job,isCurrent,kernel2,onKernelError);\nreturn render(job,shallowViewport(job.view,job.scale,job.width,job.height),isCurrent)}var mandelbrotWasmUrl="dat\
 a:application/wasm;base64,AGFzbQEAAAABRwtgA39/fwF/YAJ/fwF/YAJ/fwBgAX8Bf2AKf39/f3x8fHx8fwF/YAAAYAF/AGAEf39/fwBgA39/fwBgBH9/f38Bf2ABfAF8\\\nAzQzAwQDAgUCBgYCAwcIAggB\
 BgkBCQUFBwUCAgIGBgYBAgIIBwYCAAEAAgIBAgICAgIKCgoKBAUBcAESEgUDAQARBgkBfwFBgIDAAAsHaQYGbWVtb3J5AgARbWFuZGVsYnJvdF9jb2xvcnMAABBtYW5kZWxicm90\\\nX2ZyYW1lAAEPbWFuZGVsYn\
 JvdF9mcmVlAAYRbWFuZGVsYnJvdF9waXhlbHMACQ9tYW5kZWxicm90X3Jvd3MACgkXAQBBAQsREQ4iJCUmKSorLBwdHh8XGCMK5aQBMwcAIAAoAjgL8wMBCH8CQAJAAkACQCAJQf//\\\n//8DSw0AIAlBAnQiCkH9\
@@ -6284,16 +6291,15 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 b})=>{current=job;if(!job)return;try{if((!job.name||job.name==="mandelbrot")&&job.view.level<deepMandelbrotLevel&&\ntypeof WebAssembly!=="undefined"){ready??=fet\
 ch(mandelbrotWasmUrl).then(response=>{if(!response.ok)throw new Error("WebAssembly unavailable");return response.arrayBuffer()}).\nthen(bytes=>WebAssembly.instan\
 tiate(bytes)).then(({instance})=>{kernel=instance.exports}).catch(()=>{});if(!kernel&&!job.preview){await Promise.race([ready,new Promise(\nresolve=>setTimeout(r\
-esolve,24))]);if(current!==job)return}}const isCurrent=()=>current===job;const result=await renderMandelbrot(job,isCurrent,kernel,()=>{kernel=\nvoid 0});const me\
-asures=result&&await measureRasterJob(job,isCurrent);if(result&&current===job)self.postMessage({id:job.id,result,measures},[result])}catch{if(current===\njob)sel\
-f.postMessage({id:job.id})}};})();'],{type:"text/javascript"}));try{return new Worker(url)}finally{URL.revokeObjectURL(url)}}function createMandelbrotRenderer(present,onError){let worker;let pending;let active;let nextId=0;function finish(id2,result,measures){if(active?.id!==id2)return;
-const job=active;active=void 0;try{if(!result)throw new Error("Mandelbrot rendering failed");present(job,new ImageData(new Uint8ClampedArray(result),job.width,job.
-height),measures);if(pending)send(pending)}catch(error){pending=void 0;onError(error)}}function send(job){active=job;pending=void 0;if(worker){worker.postMessage(
-job)}else{const isCurrent=()=>active===job;renderMandelbrot(job,isCurrent).then(async result=>{const measures=result&&await measureRasterJob(job,isCurrent);finish(
-job.id,result,measures)},()=>finish(job.id))}}try{worker=createRasterWorker();worker.onmessage=({data})=>finish(data.id,data.result,data.measures);worker.onerror=
-event=>{event.preventDefault();worker.terminate();worker=void 0;const latest=pending??active;if(latest)send(latest)}}catch{}return{draw(job){job.id=++nextId;if(active?.
-preview||active?.name==="dla"&&job.name==="dla")pending=job;else send(job)},cancel(){active=pending=void 0;worker?.postMessage(null)},dispose(){active=pending=void 0;
-worker?.terminate()}}}var exhibitPaths=new Map;var hilbertRules={A:"+BF-AFA-FB+",B:"-AF+BFB+FA-"};var curveRules={gosper:{start:"A",angle:Math.PI/3,rules:{A:"A-B--B+A++AA+B-",B:"+A-B\
+esolve,24))]);if(current!==job)return}}const isCurrent=()=>current===job;const result=await renderRaster(job,isCurrent,kernel,()=>{kernel=void 0});\nconst measur\
+es=result&&await measureRasterJob(job,isCurrent);if(result&&current===job)self.postMessage({id:job.id,result,measures},[result])}catch{if(current===\njob)self.po\
+stMessage({id:job.id})}};})();'],{type:"text/javascript"}));try{return new Worker(url)}finally{URL.revokeObjectURL(url)}}function createRasterRenderer(present,onError){let worker;let pending;let active;let nextId=0;function finish(id2,result,measures){if(active?.id!==id2)return;const job=active;
+active=void 0;try{if(!result)throw new Error("Raster rendering failed");present(job,new ImageData(new Uint8ClampedArray(result),job.width,job.height),measures);
+if(pending)send(pending)}catch(error){pending=void 0;onError(error)}}function send(job){active=job;pending=void 0;if(worker){worker.postMessage(job)}else{const isCurrent=()=>active===
+job;renderRaster(job,isCurrent).then(async result=>{const measures=result&&await measureRasterJob(job,isCurrent);finish(job.id,result,measures)},()=>finish(job.
+id))}}try{worker=createRasterWorker();worker.onmessage=({data})=>finish(data.id,data.result,data.measures);worker.onerror=event=>{event.preventDefault();worker.
+terminate();worker=void 0;const latest=pending??active;if(latest)send(latest)}}catch{}return{draw(job){job.id=++nextId;if(active?.preview||active?.name==="dla"&&
+job.name==="dla")pending=job;else send(job)},cancel(){active=pending=void 0;worker?.postMessage(null)},dispose(){active=pending=void 0;worker?.terminate()}}}var exhibitPaths=new Map;var hilbertRules={A:"+BF-AFA-FB+",B:"-AF+BFB+FA-"};var curveRules={gosper:{start:"A",angle:Math.PI/3,rules:{A:"A-B--B+A++AA+B-",B:"+A-B\
 B--B-A++A+B"},draw:"AB"},hilbert:{start:"A",angle:Math.PI/2,rules:hilbertRules,draw:"F"},moore:{start:"AFA+F+AFA",angle:Math.PI/2,rules:{A:"-BF+AFA+FB-",B:"+AF-\
 BFB-FA+"},draw:"F",offset:1,close:true},peano:{start:"A",angle:Math.PI/2,rules:{A:"AFBFA+F+BFAFB-F-AFBFA",B:"BFAFB-F-AFBFA+F+BFAFB"},draw:"F"},levy:{start:"F",angle:Math.
 PI/4,rules:{F:"+F--F+"},draw:"F"},kochline:{start:"F",angle:Math.PI/3,rules:{F:"F+F--F+F"},draw:"F"},terdragon:{start:"F",angle:2*Math.PI/3,rules:{F:"F+F-F"},draw:"\
@@ -6622,9 +6628,9 @@ options.mode,frame.project,frame.visible,frame.appearance),pinwheel:frame=>drawP
 frame.context,frame.project,frame.unit,frame.appearance,frame.visible),maskit:frame=>drawMaskit(frame.context,frame.project,frame.unit,frame.appearance,frame.visible,
 frame.preview),kleinian:frame=>drawKleinian(frame.context,frame.project,frame.unit,frame.appearance,frame.visible,frame.preview,frame.options),apollonian:frame=>drawApollonian(
 frame.context,frame.project,frame.unit,frame.appearance,frame.visible,frame.preview),carpet:drawCarpet,triangle:drawTriangle,koch:drawKoch};var drawPath=frame=>drawExhibitPath(
-frame.context,frame.name,frame.options,frame.project,frame.appearance,frame.visible);var plainBackdrop=new Set(["takagi","ammannBeenker"]);function createClassicRenderer(canvas2,onError,onMandelbrotFrame,onDlaMeasure){
+frame.context,frame.name,frame.options,frame.project,frame.appearance,frame.visible);var plainBackdrop=new Set(["takagi","ammannBeenker"]);function createClassicRenderer(canvas2,onError,onRasterFrame,onDlaMeasure){
 const context=canvas2.getContext("2d",{alpha:false});if(!context)throw new Error("Canvas 2D unavailable");let aspect;let nativeWidth=canvas2.width,nativeHeight=canvas2.
-height;let mandelbrot;let buffer;let bufferContext;let dlaComparisonSurface;let dlaComparisonContext;const solids=new Map;let drawLorenz;function drawButterflyAxes(){
+height;let raster;let buffer;let bufferContext;let dlaComparisonSurface;let dlaComparisonContext;const solids=new Map;let drawLorenz;function drawButterflyAxes(){
 const{width,height}=canvas2;const fontSize=Math.round(Math.max(13,height/43));context.font=`${fontSize}px system-ui, sans-serif`;context.fillStyle="#f0f2fc";context.
 fillText("↑ エネルギー",fontSize,height-3*fontSize);context.fillText("磁束 →",fontSize,height-fontSize)}function drawDlaLabels(context2,width,height){
 const fontSize=Math.round(Math.max(12,Math.min(width,height)/26));const labels=diagrams.dla.options.shape.choices;context2.save();context2.font=`600 ${fontSize}\
@@ -6639,22 +6645,22 @@ if(job.name==="dla"&&dlaComparing(job.options)){if(!dlaComparisonSurface){dlaCom
 getContext("2d",{alpha:false,willReadFrequently:true});if(!dlaComparisonContext)throw new Error("Canvas 2D unavailable")}const{width,height}=canvas2;if(dlaComparisonSurface.
 width!==width)dlaComparisonSurface.width=width;if(dlaComparisonSurface.height!==height)dlaComparisonSurface.height=height;dlaComparisonContext.putImageData(image,
 0,0);drawDlaLabels(dlaComparisonContext,width,height);source=dlaComparisonSurface;context.drawImage(source,0,0)}else{context.putImageData(image,0,0)}drawRasterAxes(
-job);onMandelbrotFrame?.(source);return}if(buffer.width!==job.width||buffer.height!==job.height){buffer.width=job.width;buffer.height=job.height}bufferContext.putImageData(
-image,0,0);context.imageSmoothingQuality="high";context.drawImage(buffer,0,0,canvas2.width,canvas2.height);drawRasterAxes(job);onMandelbrotFrame?.()}return{get hasNativePixels(){
+job);onRasterFrame?.(source);return}if(buffer.width!==job.width||buffer.height!==job.height){buffer.width=job.width;buffer.height=job.height}bufferContext.putImageData(
+image,0,0);context.imageSmoothingQuality="high";context.drawImage(buffer,0,0,canvas2.width,canvas2.height);drawRasterAxes(job);onRasterFrame?.()}return{get hasNativePixels(){
 return canvas2.width===nativeWidth&&canvas2.height===nativeHeight},resize(width,height){aspect=width/height;const ratio=Math.min(window.devicePixelRatio||1,2,Math.
 sqrt(16e5/(width*height)));const pixelWidth=Math.max(1,Math.round(width*ratio));const pixelHeight=Math.max(1,Math.round(height*ratio));nativeWidth=pixelWidth;nativeHeight=
-pixelHeight;if(canvas2.width===pixelWidth&&canvas2.height===pixelHeight)return;mandelbrot?.cancel();canvas2.width=pixelWidth;canvas2.height=pixelHeight},cancel(){
-mandelbrot?.cancel()},dispose(){mandelbrot?.dispose();for(const solid of solids.values())solid.dispose();solids.clear()},draw(name,view,paletteIndex,preview=false,dragging=false,options=initialExhibitOptions(
+pixelHeight;if(canvas2.width===pixelWidth&&canvas2.height===pixelHeight)return;raster?.cancel();canvas2.width=pixelWidth;canvas2.height=pixelHeight},cancel(){raster?.
+cancel()},dispose(){raster?.dispose();for(const solid of solids.values())solid.dispose();solids.clear()},draw(name,view,paletteIndex,preview=false,dragging=false,options=initialExhibitOptions(
 name)){const{geometry,escape}=palettes[paletteIndex];const[background,low,mid,high,edge="#050710"]=geometry;const scale2=worldSpan(name,aspect)*2**-view.phase;if(diagrams[name].
 solid){const zoom2=2**(Number(view.level)+view.phase);if(name==="lorenz"){const ratio=preview?Math.min(1,Math.sqrt(32e4/(nativeWidth*nativeHeight))):1;const width2=Math.
 max(1,Math.round(nativeWidth*ratio));const height2=Math.max(1,Math.round(nativeHeight*ratio));if(canvas2.width!==width2||canvas2.height!==height2){canvas2.width=
 width2;canvas2.height=height2}drawLorenz??=createLorenzRenderer(context);drawLorenz(zoom2,options,geometry,preview);return}if(!solids.has(name))solids.set(name,
 createSolidRenderer(name));const image=solids.get(name).draw(canvas2.width,canvas2.height,zoom2,options,palettes[paletteIndex].geometry,preview);context.drawImage(
-image,0,0,canvas2.width,canvas2.height);return}if(diagrams[name].raster){if(!mandelbrot){buffer=document.createElement("canvas");bufferContext=buffer.getContext(
-"2d",{alpha:false});if(!bufferContext)throw new Error("Canvas 2D unavailable");mandelbrot=createMandelbrotRenderer(present,onError)}const logistic=name==="logis\
-ticBifurcation";const sourceWidth=logistic?nativeWidth:canvas2.width;const sourceHeight=logistic?nativeHeight:canvas2.height;const pixelBudget=diagrams[name].pixelBudget?.[preview?
+image,0,0,canvas2.width,canvas2.height);return}if(diagrams[name].raster){if(!raster){buffer=document.createElement("canvas");bufferContext=buffer.getContext("2d",
+{alpha:false});if(!bufferContext)throw new Error("Canvas 2D unavailable");raster=createRasterRenderer(present,onError)}const logistic=name==="logisticBifurcatio\
+n";const sourceWidth=logistic?nativeWidth:canvas2.width;const sourceHeight=logistic?nativeHeight:canvas2.height;const pixelBudget=diagrams[name].pixelBudget?.[preview?
 0:1]??Math.min(mandelbrotPixelBudget(view.level,preview,dragging),name==="mandelbrot"?Infinity:preview?28e3:28e4);const ratio=Math.min(1,Math.sqrt(pixelBudget/(sourceWidth*
-sourceHeight)));const width2=Math.max(1,Math.round(sourceWidth*ratio));const height2=Math.max(1,Math.round(sourceHeight*ratio));mandelbrot.draw({name,options:options&&
+sourceHeight)));const width2=Math.max(1,Math.round(sourceWidth*ratio));const height2=Math.max(1,Math.round(sourceHeight*ratio));raster.draw({name,options:options&&
 {...options},view,scale:scale2,palette:diagrams[name].rasterPalette==="geometry"?geometry:escape,width:width2,height:height2,preview});return}const{width,height}=canvas2;
 const factor=height/scale2;const yScale=diagrams[name].yScale;const project=(x2,y2)=>[width/2+x2*factor,height/2-y2*factor*yScale];const zoom=2**Number(view.level);
 const centerX=fromViewFixed(view.x),centerY=fromViewFixed(view.y);const frame={context,name,view,options,preview,width,height,factor,yScale,unit:factor*zoom,appearance:[
@@ -6845,7 +6851,7 @@ yaw+screenX*3.8;diagramOptions.yaw=((nextYaw-yaw.min)%turn+turn)%turn+yaw.min;di
 3.8));previewMotion();requestDraw()}}}var thumbnailWidth=128;var thumbnailHeight=72;function drawThumbnail(thumbnail,name){const width=thumbnailWidth;const height=thumbnailHeight;const view=initialClassicView(
 name);if(diagrams[name].pattern!==void 0){const renderer=createCanvasRenderer(thumbnail);renderer.resize(width,height);renderer.draw(width/height,0,patternOffsets(
 initialPatternView()),0,patternIndex(name,initialExhibitOptions(name)))}else if(diagrams[name].raster){thumbnail.width=width;thumbnail.height=height;thumbnail.classList.
-add("drawing");const renderer=createMandelbrotRenderer((_2,image)=>{thumbnail.getContext("2d").putImageData(image,0,0);thumbnail.classList.remove("drawing");renderer.
+add("drawing");const renderer=createRasterRenderer((_2,image)=>{thumbnail.getContext("2d").putImageData(image,0,0);thumbnail.classList.remove("drawing");renderer.
 dispose()},error=>{thumbnail.classList.remove("drawing");renderer.dispose();console.warn("Fractal thumbnail could not be drawn.",error)});const options=initialExhibitOptions(
 name);if(name==="dla")options.particles=450;renderer.draw({name,options,preview:name!=="mandelbrot",thumbnail:true,view,width,height,scale:worldSpan(name,width/
 height),palette:palettes[0][diagrams[name].rasterPalette??"escape"]})}else if(diagrams[name].solid){const renderer=createClassicRenderer(thumbnail,console.warn);

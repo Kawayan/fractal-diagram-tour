@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { toViewFixed } from '../src/view/classic-view.js';
-import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
+import { renderRaster } from '../src/rendering/raster/render-raster.js';
 import { palettes } from '../src/rendering/palettes.js';
 
 test('the Rust kernel and JavaScript fallback render the same refined view', async () => {
@@ -25,8 +25,8 @@ test('the Rust kernel and JavaScript fallback render the same refined view', asy
   };
   const job = { view, scale: 3.45 * 2 ** -view.phase, palette: palettes[7].escape, width: 81, height: 59, preview: false };
   const isCurrent = () => true;
-  const wasm = new Uint8Array(await renderMandelbrot(job, isCurrent, kernel));
-  const javascript = new Uint8Array(await renderMandelbrot(job, isCurrent));
+  const wasm = new Uint8Array(await renderRaster(job, isCurrent, kernel));
+  const javascript = new Uint8Array(await renderRaster(job, isCurrent));
   assert(calls > 0, 'rendering used the native kernel');
   assert.equal(wasm.length, job.width * job.height * 4);
   assert.equal(javascript.length, wasm.length);

@@ -4,7 +4,7 @@ import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog
 import { applyMobius, attractingFixedPoint, grandmaGenerators, kleinianGroup, kleinianPresets, traceLimitSet } from '../src/diagrams/kleinian.js';
 import { edgeCircle, foldHyperbolic, hyperbolicTilings } from '../src/diagrams/hyperbolic.js';
 import { insideMaskitSlice, maskitCusp, maskitTrace, maskitTraces, traceMaskitBoundary } from '../src/diagrams/maskit.js';
-import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
+import { renderRaster } from '../src/rendering/raster/render-raster.js';
 import { palettes } from '../src/rendering/palettes.js';
 import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
 
@@ -122,7 +122,7 @@ test('hyperbolic tilings fold every disk point into the central triangle', () =>
 test('Nova and Magnet fractals draw both settled and unsettled regions', async () => {
   for (const [name, x] of [['nova', 0], ['magnet', 1.35]]) {
     const view = { x: BigInt(Math.round(x * 3 * 2 ** 48)), y: 0n, level: 0n, phase: 0 };
-    const buffer = await renderMandelbrot({ name, options: {}, view, scale: 4, palette: palettes[0].escape,
+    const buffer = await renderRaster({ name, options: {}, view, scale: 4, palette: palettes[0].escape,
       width: 48, height: 36, preview: true }, () => true);
     const colors = new Set(new Uint32Array(buffer));
     assert(colors.size > 20, `${name} uses ${colors.size} colors`);

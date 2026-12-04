@@ -57,11 +57,11 @@ assert(!options.playback || (options.preview && options.record), 'Use --playback
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
-  'classic-renderer.js': [['onMandelbrotFrame?.', 'globalThis.benchImage?.(job);']],
+  'classic-renderer.js': [[['onRasterFrame?.', 'onMandelbrotFrame?.'], 'globalThis.benchImage?.(job);']],
 };
 if (options.exhibits) {
   hooks['explorer.js'].push(['    const zoomLevel = isPattern()', '    if (!isRaster()) globalThis.exhibitPaint?.(diagram, false);']);
-  hooks['classic-renderer.js'].push(['onMandelbrotFrame?.', 'globalThis.exhibitPaint?.(job.name, job.preview, job);']);
+  hooks['classic-renderer.js'].push([['onRasterFrame?.', 'onMandelbrotFrame?.'], 'globalThis.exhibitPaint?.(job.name, job.preview, job);']);
 }
 if (options.settle || options.preview || profileRaster || profileLogistic) {
   hooks['explorer.js'].push(['    previewTimer = setTimeout(() => {',
@@ -70,7 +70,8 @@ if (options.settle || options.preview || profileRaster || profileLogistic) {
     'ls-tree', '-r', options.ref, '--', 'raster-worker.js', 'src/rendering/raster/raster-worker.js',
   ], { cwd: root }).length);
   const workerHooks = [
-    [moduleWorker ? '    const result = await renderMandelbrot(' : '      const result = await renderMandelbrot(',
+    [moduleWorker ? ['    const result = await renderRaster(', '    const result = await renderMandelbrot(']
+      : '      const result = await renderMandelbrot(',
       '    const benchmarkStart = performance.now();'],
     ['self.postMessage({ id: job.id, result, measures }, [result]);',
       'self.postMessage({ id: job.id, result, measures, benchmarkMs: performance.now() - benchmarkStart }, [result]);', true],
@@ -92,8 +93,10 @@ if (options.settle || options.preview || profileRaster || profileLogistic) {
 }
 const files = new Map();
 function instrument(text, entries) {
-  for (const [needle, injection, replace] of entries) {
-    assert(text.includes(needle), `Benchmark hook missing: ${needle}`);
+  for (const [needles, injection, replace] of entries) {
+    // A hook may name the same place in the current and in older sources.
+    const needle = [needles].flat().find((candidate) => text.includes(candidate));
+    assert(needle !== undefined, `Benchmark hook missing: ${needles}`);
     text = text.replaceAll(needle, replace ? injection : `${injection}\n${needle}`);
   }
   return text;

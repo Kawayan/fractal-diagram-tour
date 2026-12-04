@@ -14,7 +14,7 @@ import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inve
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
 import { toViewFixed } from '../src/view/classic-view.js';
 import { dlaPanels } from '../src/view/dla-layout.js';
-import { renderMandelbrot } from '../src/rendering/raster/mandelbrot.js';
+import { renderRaster } from '../src/rendering/raster/render-raster.js';
 import { palettes } from '../src/rendering/palettes.js';
 import { growDla, measureDla } from '../src/diagrams/dla.js';
 import { automatonRows } from '../src/diagrams/point-exhibits.js';
@@ -330,7 +330,7 @@ test('Tribonacci prefixes use the fixed substitution and project onto its contra
 test('Rauzy preview and detail draw all three regions and retain the palette', async () => {
   const view = { x: toViewFixed(0.3), y: 0n, level: 0n, phase: 0 };
   const palette = ['#000000', '#ff0000', '#00ff00', '#0000ff'];
-  const render = async (preview) => new Uint8Array(await renderMandelbrot({
+  const render = async (preview) => new Uint8Array(await renderRaster({
     name: 'rauzy', view, palette, scale: 2.65, width: 72, height: 60, preview,
   }, () => true));
   const coarse = await render(true);
@@ -351,7 +351,7 @@ test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async
   const width = 1580;
   const height = 1012;
   for (const preview of [true, false]) {
-    const pixels = new Uint32Array(await renderMandelbrot({
+    const pixels = new Uint32Array(await renderRaster({
       name: 'rauzy', view, palette, scale: 2.65, width, height, preview,
     }, () => true));
     assert.equal(pixels.length, width * height);
@@ -388,7 +388,7 @@ test('AB logistic map measures the derivative at each step in order', () => {
 test('Newton colors 3–5 roots separately and leaves zero unclassified', async () => {
   const sample = async (x, y, degree) => {
     const view = { x: toViewFixed(x), y: toViewFixed(y), level: 0n, phase: 0 };
-    const pixels = await renderMandelbrot({ name: 'newton', options: { degree }, view, scale: 1, palette: palettes[0].escape,
+    const pixels = await renderRaster({ name: 'newton', options: { degree }, view, scale: 1, palette: palettes[0].escape,
       width: 1, height: 1, preview: true }, () => true);
     return new Uint32Array(pixels)[0];
   };
@@ -416,7 +416,7 @@ test('Harper bands match zero and half magnetic flux', () => {
 test('the fixed Julia parameter keeps both sides of the unit circle distinct at 2^40', async () => {
   const level = 40n;
   const view = { x: toViewFixed(1) << level, y: 0n, level, phase: 0 };
-  const image = await renderMandelbrot({ name: 'julia', options: { x: 0n, y: 0n, level: 0n }, view,
+  const image = await renderRaster({ name: 'julia', options: { x: 0n, y: 0n, level: 0n }, view,
     scale: 2, palette: palettes[0].escape, width: 9, height: 1, preview: true }, () => true);
   const pixels = new Uint32Array(image);
   assert.equal(pixels[0], pixels[3]);
@@ -495,7 +495,7 @@ test('DLA comparison renders each seed at the same scale and marks only newly ad
     name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 },
     scale, palette: palettes[7].escape, options,
   };
-  const render = async (changes) => new Uint32Array(await renderMandelbrot({ ...job, ...changes }, () => true));
+  const render = async (changes) => new Uint32Array(await renderRaster({ ...job, ...changes }, () => true));
   for (const [width, height] of [[99, 51], [51, 99]]) {
     const comparison = await render({ width, height });
     for (const panel of dlaPanels(width, height)) {
@@ -531,11 +531,11 @@ test('DLA color modes paint the same particles with different palette positions'
     name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 80, height: 80,
     scale: 0.06, palette: palettes[7].escape,
   };
-  const background = new Uint32Array(await renderMandelbrot({ ...job,
+  const background = new Uint32Array(await renderRaster({ ...job,
     options: { seed: 9, particles: 1, shape: 0, compare: 0, showRecent: 0 } }, () => true))[0];
   const frames = [];
   for (const color of [0, 1, 2]) {
-    frames.push(new Uint32Array(await renderMandelbrot({ ...job,
+    frames.push(new Uint32Array(await renderRaster({ ...job,
       options: { seed: 9, particles: 400, shape: 0, compare: 0, showRecent: 0, stick: 100, color } }, () => true)));
   }
   const filled = (frame) => frame.map((value) => Number(value !== background));
@@ -636,8 +636,8 @@ test('cluster-cluster aggregation merges connected clusters and rewinds reproduc
   assert(final.dimension > 1.35 && final.dimension < 1.75, String(final.dimension));
   const job = { name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 60, height: 40, scale: 3.25, palette: palettes[7].escape };
   const options = { seed: 5, particles: 1200, shape: 0, compare: 0, showRecent: 0, color: 0, model: 2 };
-  const single = new Uint32Array(await renderMandelbrot({ ...job, options }, () => true));
-  assert.deepEqual(new Uint32Array(await renderMandelbrot({ ...job, options: { ...options, compare: 1 } }, () => true)), single);
+  const single = new Uint32Array(await renderRaster({ ...job, options }, () => true));
+  assert.deepEqual(new Uint32Array(await renderRaster({ ...job, options: { ...options, compare: 1 } }, () => true)), single);
   assert(new Set(single).size > 3);
 });
 

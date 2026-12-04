@@ -2,7 +2,7 @@ import { diagrams, initialClassicView, initialExhibitOptions, patternIndex, worl
 import { createCanvasRenderer } from '../rendering/canvas-renderer.js';
 import { createClassicRenderer } from '../rendering/classic-renderer.js';
 import { palettes } from '../rendering/palettes.js';
-import { createMandelbrotRenderer } from '../rendering/raster/raster-renderer.js';
+import { createRasterRenderer } from '../rendering/raster/raster-renderer.js';
 import { initialPatternView, patternOffsets } from '../view/pattern-view.js';
 
 const thumbnailWidth = 128;
@@ -21,7 +21,7 @@ function drawThumbnail(thumbnail, name) {
     thumbnail.height = height;
     // Raster thumbnails arrive from the worker later; mark them until then.
     thumbnail.classList.add('drawing');
-    const renderer = createMandelbrotRenderer((_, image) => {
+    const renderer = createRasterRenderer((_, image) => {
       thumbnail.getContext('2d').putImageData(image, 0, 0);
       thumbnail.classList.remove('drawing');
       renderer.dispose();
