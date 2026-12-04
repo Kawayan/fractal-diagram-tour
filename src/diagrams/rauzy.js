@@ -1,3 +1,5 @@
+import { timeSlicer } from './yield-task.js';
+
 const tribonacci = 1.839286755214161;
 const real = (1 - tribonacci) / 2;
 const imaginary = Math.sqrt(1 / tribonacci - real ** 2);
@@ -67,7 +69,7 @@ export async function renderRauzy({ left, top, step }, width, height, preview, p
   const centering = thumbnail ? 0 : 0.5;
   const stride = Math.ceil(width / 4) * 4;
   const horizontal = new Uint8Array(stride * (height + reach + padding));
-  let sliceStart = performance.now();
+  const pause = timeSlicer(isCurrent, 8);
   for (let index = 0; index < count; index++) {
     const column = Math.floor((coordinates[2 * index] - left) / step + centering);
     const row = Math.floor((top - coordinates[2 * index + 1]) / step + centering);
@@ -78,11 +80,7 @@ export async function renderRauzy({ left, top, step }, width, height, preview, p
       const last = offset + Math.min(width - 1, column + reach);
       for (let pixel = first; pixel <= last; pixel++) horizontal[pixel] |= region;
     }
-    if ((index & 8191) === 0 && performance.now() - sliceStart >= 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!isCurrent()) return;
-      sliceStart = performance.now();
-    }
+    if ((index & 8191) === 0 && !(await pause())) return;
   }
   const colors = regionColors(palette);
   const pixels = new Uint32Array(width * height);
@@ -101,11 +99,7 @@ export async function renderRauzy({ left, top, step }, width, height, preview, p
     }
     const offset = y * width;
     for (let x = 0; x < width; x++) pixels[offset + x] = colors[rowMasks[x]];
-    if ((y & 31) === 0 && performance.now() - sliceStart >= 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!isCurrent()) return;
-      sliceStart = performance.now();
-    }
+    if ((y & 31) === 0 && !(await pause())) return;
   }
   return pixels.buffer;
 }
