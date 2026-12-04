@@ -415,7 +415,7 @@ async function start() {
     if (!frame && !unavailable) frame = requestAnimationFrame(draw);
   }
 
-  function drawRasterInput() {
+  function drawInput() {
     cancelAnimationFrame(frame);
     draw(performance.now());
   }
@@ -538,7 +538,7 @@ async function start() {
       classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
       if (dragPreview && isRaster()) {
         // Start the worker while handling the drag. Its queue already coalesces busy frames.
-        drawRasterInput();
+        drawInput();
       } else {
         requestDraw();
       }
@@ -693,8 +693,8 @@ async function start() {
     const unitSize = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
-    // Start computing the full-resolution frame in the wheel handler.
-    if (diagram === 'rauzy' || (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawRasterInput();
+    // Start the work here so the new view can reach the next presentation frame.
+    if (diagram === 'ammannBeenker' || diagram === 'rauzy' || (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
   }, { passive: false });
 
   function clearPointers() {
@@ -740,6 +740,8 @@ async function start() {
       const delta = Math.max(-4, Math.min(4, Math.log2(after.distance / before.distance)));
       zoomAt(delta, ...screenPoint(after.x, after.y));
     }
+    // The cached tiling is cheap to draw. Submit once with the combined pan and pinch.
+    if (diagram === 'ammannBeenker') drawInput();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     stage.addEventListener(type, (event) => {
@@ -790,6 +792,8 @@ async function start() {
     if (name !== 'julia') mandelbrotReturn = undefined;
     diagram = name;
     classicCanvas.hidden = isPattern();
+    // Let the compositor update the moving tiles independently of the surrounding UI.
+    classicCanvas.style.willChange = name === 'ammannBeenker' ? 'transform' : '';
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;

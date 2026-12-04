@@ -116,7 +116,7 @@
   <main class="shell">
     <header>
       <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.11</span></div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.12</span></div>
         <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
       </div>
       <div class="zoom-readout">
@@ -6763,8 +6763,8 @@ automatic||Boolean(tour&&!tour.paused)||Boolean(previewTimer),dragPreview,exhibi
 level:classicView.level;const zoomPhase=isPattern()?phase:classicView.phase;const multiplier=2**zoomPhase;zoomReadout.textContent=zoomLevel>-10n&&zoomLevel<10n?
 `${(multiplier*2**Number(zoomLevel)).toLocaleString("ja-JP",{maximumSignificantDigits:4})}×`:`${zoomPhase===0?"":`${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
 if(automatic||zoomAnimation||tour&&!tour.paused||exhibitControls.pathPlaying)requestDraw()}function requestDraw(){if(!frame&&!unavailable)frame=requestAnimationFrame(
-draw)}function drawRasterInput(){cancelAnimationFrame(frame);draw(performance.now())}function resize(force=false){if(unavailable)return;const nextWidth=Math.max(
-1,stage.clientWidth);const nextHeight=Math.max(1,stage.clientHeight);if(!force&&width===nextWidth&&height===nextHeight)return;if(width!==nextWidth||height!==nextHeight){
+draw)}function drawInput(){cancelAnimationFrame(frame);draw(performance.now())}function resize(force=false){if(unavailable)return;const nextWidth=Math.max(1,stage.
+clientWidth);const nextHeight=Math.max(1,stage.clientHeight);if(!force&&width===nextWidth&&height===nextHeight)return;if(width!==nextWidth||height!==nextHeight){
 clearPointers();rasterFrameReady=false}width=nextWidth;height=nextHeight;try{if(isPattern())renderer.resize(width,height);else classicRenderer.resize(width,height)}catch(error){
 showFailure(error);return}requestDraw()}function stopPreview(){clearTimeout(previewTimer);previewTimer=0;dragPreview=false}function previewMotion(dragging=false){
 if(!isRaster()&&!isSolid()&&!["apollonian","pythagoras","kleinian"].includes(diagram)||automatic)return;stopPreview();dragPreview=dragging;previewTimer=setTimeout(
@@ -6784,7 +6784,7 @@ null,landmark),prepareJuliaPicking(){takeControl();clearPointers()},openJulia,op
 function moveBy(screenX,screenY,dragging=false){if(isSolid()){exhibitControls.rotateSolid(screenX,screenY);return}if(!isPattern()){previewMotion(dragging);let scale3=worldSpan(
 diagram,width/height)*2**-classicView.phase;if(diagram==="dla"&&dlaComparing(exhibitControls.options)){const[panel]=dlaPanels(width,height);scale3*=height/Math.
 max(1,Math.min(panel.width,panel.height))}classicView.x+=toViewFixed(screenX*scale3);classicView.y+=toViewFixed(screenY*scale3/diagrams[diagram].yScale);if(dragPreview&&
-isRaster()){drawRasterInput()}else{requestDraw()}return}const scale2=2**-phase;x2+=asFixed(screenX*scale2);y2+=asFixed(screenY*scale2);requestDraw()}function zoomAt(delta,screenX,screenY){
+isRaster()){drawInput()}else{requestDraw()}return}const scale2=2**-phase;x2+=asFixed(screenX*scale2);y2+=asFixed(screenY*scale2);requestDraw()}function zoomAt(delta,screenX,screenY){
 if(!isPattern()){const view=classicView;let next=view.level<0n?Math.max(Number(classicMinLevel-view.level),view.phase+delta):view.phase+delta;const maxLevel=diagrams[diagram].
 maxLevel;if(maxLevel!==void 0)next=Math.min(Number(maxLevel-view.level),next);if(automatic&&delta>0&&next<=view.phase)setAuto(false);const whole2=Math.floor(next);
 const step=BigInt(whole2);const nextLevel=view.level+step;const nextPhase=next-whole2;if(autoFocus){const[focusX,focusY]=diagrams[diagram].focus;view.x=(focusX<<
@@ -6807,33 +6807,34 @@ matches?plan.duration:0,paused:false};updateTourControls();requestDraw()}functio
 anchorX,anchorY]=[0,0]){takeControl();zoomAt(delta,anchorX,anchorY)}function animateZoom(delta){const remaining=zoomAnimation?zoomAnimation.delta-zoomAnimation.
 applied:0;takeControl();if(reducedMotion?.matches)zoomAt(delta+remaining,0,0);else{zoomAnimation={delta:delta+remaining,applied:0};requestDraw()}}stage.addEventListener(
 "wheel",event=>{if(event.target!==canvas)return;event.preventDefault();if(unavailable)return;const unitSize=event.deltaMode===1?16:event.deltaMode===2?height:1;
-const delta=Math.max(-1.4,Math.min(1.4,-event.deltaY*unitSize/380));manualZoom(delta,screenPoint(event.clientX,event.clientY));if(diagram==="rauzy"||diagram==="\
-dla"&&dlaComparing(exhibitControls.options))drawRasterInput()},{passive:false});function clearPointers(){for(const id2 of pointers.keys()){if(canvas.hasPointerCapture(
-id2))canvas.releasePointerCapture(id2)}pointers.clear();canvas.classList.remove("dragging")}function gesture(){const[first,second]=pointers.values();if(!second)
-return{x:first.clientX,y:first.clientY,distance:0};return{x:(first.clientX+second.clientX)/2,y:(first.clientY+second.clientY)/2,distance:Math.max(1,Math.hypot(first.
-clientX-second.clientX,first.clientY-second.clientY))}}stage.addEventListener("pointerdown",event=>{if(event.target!==canvas||event.button!==0||pointers.size>=2||
-unavailable)return;if(exhibitControls.pickingJulia)return;takeControl();pointers.set(event.pointerId,event);canvas.setPointerCapture(event.pointerId);canvas.classList.
-add("dragging")});stage.addEventListener("click",event=>{if(exhibitControls.pickingJulia&&event.target===canvas&&!unavailable){exhibitControls.pickJulia(screenPoint(
-event.clientX,event.clientY))}});stage.addEventListener("pointermove",event=>{if(!pointers.has(event.pointerId))return;const before=gesture();pointers.set(event.
-pointerId,event);const after=gesture();const vertical=(after.y-before.y)/height;const invertVertical=isSolid()&&event.pointerType==="mouse"&&!after.distance;moveBy(
-(before.x-after.x)/height,invertVertical?-vertical:vertical,!after.distance);if(after.distance){const delta=Math.max(-4,Math.min(4,Math.log2(after.distance/before.
-distance)));zoomAt(delta,...screenPoint(after.x,after.y))}});for(const type of["pointerup","pointercancel","lostpointercapture"]){stage.addEventListener(type,event=>{
-pointers.delete(event.pointerId);if(!pointers.size)canvas.classList.remove("dragging")})}stage.addEventListener("keydown",event=>{if(event.target!==canvas||unavailable)
-return;if(exhibitControls.pickingJulia&&(event.key==="Enter"||event.key==="Escape")){event.preventDefault();if(event.key==="Enter")exhibitControls.pickJulia([0,
-0]);else exhibitControls.cancelJuliaPicking();return}const direction={ArrowLeft:[-.09,0],ArrowRight:[.09,0],ArrowUp:[0,.09],ArrowDown:[0,-.09]}[event.key];if(Array.
-isArray(direction)){takeControl();moveBy(...direction)}else if(event.key==="+"||event.key==="=")manualZoom(.5);else if(event.key==="-")manualZoom(-.5);else if(event.
-key==="0")resetCamera();else return;event.preventDefault()});document.querySelector('[data-action="in"]').onclick=()=>animateZoom(.5);document.querySelector('[d\
-ata-action="out"]').onclick=()=>animateZoom(-.5);document.querySelector('[data-action="reset"]').onclick=resetCamera;autoButton.onclick=()=>setAuto(!automatic);
-autoSpeedInput.oninput=()=>{const speed=autoSpeedInput.value;autoSpeedReadout.textContent=`${speed}×`;autoSpeedInput.setAttribute("aria-valuetext",`標準速度の${speed}\
-倍`)};for(const[index,button]of highlightButtons.entries())button.onclick=()=>startTour(index);tourButton.onclick=()=>{if(!tour)return;tour.paused=!tour.paused;
-tour.start=void 0;if(tour.paused&&!isPattern())classicRenderer.cancel();updateTourControls();requestDraw()};async function selectDiagram(name,shared){setControlsEnabled(
-false);if(name!=="julia")mandelbrotReturn=void 0;diagram=name;classicCanvas.hidden=isPattern();const{label,english,detail}=diagrams[diagram];document.querySelector(
-"#diagram-name").textContent=label;document.querySelector("#diagram-english").textContent=english;document.querySelector("#diagram-detail").textContent=detail;for(const button of diagramButtons)
-button.setAttribute("aria-pressed",String(button.dataset.diagram===diagram));reset();rasterFrameReady=false;if(shared){setPalette(shared.palette);if(isPattern())
-({x:x2,y:y2,level,phase}=shared.camera);else classicView=shared.camera}exhibitControls.select(name,shared?.options,Boolean(mandelbrotReturn));updateTourControls();
-await prepareView();if(["fern","flame","butterfly","dejong","clifford","lyapunov","rauzy"].includes(diagram))previewMotion();if(!unavailable&&!reducedMotion?.matches){
-const surface=isPattern()?canvas:classicCanvas;surface.animate([{opacity:.65},{opacity:1}],{duration:180,easing:"ease-in-out"})}}const diagramList=diagramPicker.
-querySelector(".diagram-list");const diagramFilter=document.querySelector("#diagram-filter");diagramFilter.onchange=()=>{const group=diagramFilter.value;for(const button of diagramButtons)
+const delta=Math.max(-1.4,Math.min(1.4,-event.deltaY*unitSize/380));manualZoom(delta,screenPoint(event.clientX,event.clientY));if(diagram==="ammannBeenker"||diagram===
+"rauzy"||diagram==="dla"&&dlaComparing(exhibitControls.options))drawInput()},{passive:false});function clearPointers(){for(const id2 of pointers.keys()){if(canvas.
+hasPointerCapture(id2))canvas.releasePointerCapture(id2)}pointers.clear();canvas.classList.remove("dragging")}function gesture(){const[first,second]=pointers.values();
+if(!second)return{x:first.clientX,y:first.clientY,distance:0};return{x:(first.clientX+second.clientX)/2,y:(first.clientY+second.clientY)/2,distance:Math.max(1,Math.
+hypot(first.clientX-second.clientX,first.clientY-second.clientY))}}stage.addEventListener("pointerdown",event=>{if(event.target!==canvas||event.button!==0||pointers.
+size>=2||unavailable)return;if(exhibitControls.pickingJulia)return;takeControl();pointers.set(event.pointerId,event);canvas.setPointerCapture(event.pointerId);canvas.
+classList.add("dragging")});stage.addEventListener("click",event=>{if(exhibitControls.pickingJulia&&event.target===canvas&&!unavailable){exhibitControls.pickJulia(
+screenPoint(event.clientX,event.clientY))}});stage.addEventListener("pointermove",event=>{if(!pointers.has(event.pointerId))return;const before=gesture();pointers.
+set(event.pointerId,event);const after=gesture();const vertical=(after.y-before.y)/height;const invertVertical=isSolid()&&event.pointerType==="mouse"&&!after.distance;
+moveBy((before.x-after.x)/height,invertVertical?-vertical:vertical,!after.distance);if(after.distance){const delta=Math.max(-4,Math.min(4,Math.log2(after.distance/
+before.distance)));zoomAt(delta,...screenPoint(after.x,after.y))}if(diagram==="ammannBeenker")drawInput()});for(const type of["pointerup","pointercancel","lostp\
+ointercapture"]){stage.addEventListener(type,event=>{pointers.delete(event.pointerId);if(!pointers.size)canvas.classList.remove("dragging")})}stage.addEventListener(
+"keydown",event=>{if(event.target!==canvas||unavailable)return;if(exhibitControls.pickingJulia&&(event.key==="Enter"||event.key==="Escape")){event.preventDefault();
+if(event.key==="Enter")exhibitControls.pickJulia([0,0]);else exhibitControls.cancelJuliaPicking();return}const direction={ArrowLeft:[-.09,0],ArrowRight:[.09,0],
+ArrowUp:[0,.09],ArrowDown:[0,-.09]}[event.key];if(Array.isArray(direction)){takeControl();moveBy(...direction)}else if(event.key==="+"||event.key==="=")manualZoom(
+.5);else if(event.key==="-")manualZoom(-.5);else if(event.key==="0")resetCamera();else return;event.preventDefault()});document.querySelector('[data-action="in"\
+]').onclick=()=>animateZoom(.5);document.querySelector('[data-action="out"]').onclick=()=>animateZoom(-.5);document.querySelector('[data-action="reset"]').onclick=
+resetCamera;autoButton.onclick=()=>setAuto(!automatic);autoSpeedInput.oninput=()=>{const speed=autoSpeedInput.value;autoSpeedReadout.textContent=`${speed}×`;autoSpeedInput.
+setAttribute("aria-valuetext",`標準速度の${speed}倍`)};for(const[index,button]of highlightButtons.entries())button.onclick=()=>startTour(index);tourButton.
+onclick=()=>{if(!tour)return;tour.paused=!tour.paused;tour.start=void 0;if(tour.paused&&!isPattern())classicRenderer.cancel();updateTourControls();requestDraw()};
+async function selectDiagram(name,shared){setControlsEnabled(false);if(name!=="julia")mandelbrotReturn=void 0;diagram=name;classicCanvas.hidden=isPattern();classicCanvas.
+style.willChange=name==="ammannBeenker"?"transform":"";const{label,english,detail}=diagrams[diagram];document.querySelector("#diagram-name").textContent=label;document.
+querySelector("#diagram-english").textContent=english;document.querySelector("#diagram-detail").textContent=detail;for(const button of diagramButtons)button.setAttribute(
+"aria-pressed",String(button.dataset.diagram===diagram));reset();rasterFrameReady=false;if(shared){setPalette(shared.palette);if(isPattern())({x:x2,y:y2,level,phase}=
+shared.camera);else classicView=shared.camera}exhibitControls.select(name,shared?.options,Boolean(mandelbrotReturn));updateTourControls();await prepareView();if([
+"fern","flame","butterfly","dejong","clifford","lyapunov","rauzy"].includes(diagram))previewMotion();if(!unavailable&&!reducedMotion?.matches){const surface=isPattern()?
+canvas:classicCanvas;surface.animate([{opacity:.65},{opacity:1}],{duration:180,easing:"ease-in-out"})}}const diagramList=diagramPicker.querySelector(".diagram-l\
+ist");const diagramFilter=document.querySelector("#diagram-filter");diagramFilter.onchange=()=>{const group=diagramFilter.value;for(const button of diagramButtons)
 button.hidden=group!=="all"&&diagrams[button.dataset.diagram].group!==group;diagramList.scrollTop=0};let thumbnailsDrawn=false;const diagramButtons=Object.entries(
 diagrams).map(([name,{label}])=>{const button=document.createElement("button");const thumbnail=document.createElement("canvas");const title=document.createElement(
 "span");title.textContent=label;thumbnail.setAttribute("aria-hidden","true");button.type="button";button.dataset.diagram=name;button.disabled=true;button.setAttribute(

@@ -66,7 +66,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     return ${condition};
   })()`);
   const displayStage = () => evaluate('document.querySelector("#stage").scrollIntoView({ block: "center" })');
-  const dragMouseBy = async (dx, dy, captureFrame = false) => {
+  const dragMouseBy = async (dx, dy, captureFrame = false, immediateDiagram) => {
     await displayStage();
     await waitFor(`(() => {
       const canvas = document.querySelector('#view');
@@ -83,10 +83,15 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await waitFor(`document.querySelector('#view').classList.contains('dragging')`);
       // Match the input benchmark and dispatch the move with the captured pointer ID.
       return await evaluate(`new Promise((resolve) => {
+        const diagram = ${JSON.stringify(immediateDiagram)};
+        const before = window.exhibitFrames[diagram]?.count;
         document.querySelector('#view').dispatchEvent(new PointerEvent('pointermove', {
           bubbles: true, pointerId: window.exhibitPointerId, pointerType: 'mouse', buttons: 1,
           clientX: ${moved.x}, clientY: ${moved.y},
         }));
+        if (diagram && window.exhibitFrames[diagram]?.count !== before + 1) {
+          throw Error('Expected one draw while handling the drag');
+        }
         requestAnimationFrame(() => resolve(${captureFrame ? `document.querySelector('#classic-view').toDataURL()` : 'null'}));
       })`);
     } finally {
@@ -242,13 +247,26 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
           assert.equal(new URLSearchParams((await share()).slice(1)).get('mode'), mode);
         }
         const before = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
-        const during = await dragMouseBy(24, 16, true);
+        const during = await dragMouseBy(24, 16, true, diagram === 'ammannBeenker' ? diagram : undefined);
         await sleep(120);
         const after = await evaluate(`document.querySelector('#classic-view').toDataURL()`);
         assert(before !== during, `${diagram} did not pan while dragging (mode ${mode})`);
         assert(during === after, `${diagram} changed its pattern after the drag (mode ${mode})`);
       }
       if (highlight && diagram === 'penrose') await afterPaint(diagram, () => change('#penrose-mode', '0'));
+    }
+    if (diagram === 'ammannBeenker') {
+      assert(await evaluate(`(() => {
+        const surface = document.querySelector('#view');
+        const { left, top, width, height } = surface.getBoundingClientRect();
+        const canvas = document.querySelector('#classic-view');
+        const size = [canvas.width, canvas.height];
+        const before = window.exhibitFrames.ammannBeenker.count;
+        surface.dispatchEvent(new WheelEvent('wheel', {
+          deltaY: -74, clientX: left + width / 2, clientY: top + height / 2, bubbles: true, cancelable: true,
+        }));
+        return window.exhibitFrames.ammannBeenker.count === before + 1 && canvas.width === size[0] && canvas.height === size[1];
+      })()`), 'Ammann–Beenker should handle wheel input with one draw at the existing resolution');
     }
     if (diagram === 'dragon') await afterPaint(diagram, () => change('#path-generation', '10'));
     if (diagram === 'gosper') {
