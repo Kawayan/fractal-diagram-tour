@@ -7,6 +7,7 @@ import { projectTribonacci, tribonacciPrefix } from '../src/diagrams/rauzy.js';
 import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
 import { ammannBeenkerSeed, subdivideAmmannBeenker } from '../src/diagrams/ammann-beenker.js';
 import { takagiAt, takagiVertices } from '../src/diagrams/takagi.js';
+import { lorenzDerivative, lorenzDuration, lorenzStep, lorenzTrajectory } from '../src/diagrams/lorenz.js';
 import { createGumowskiMiraOrbit, gumowskiMiraBurnIn, gumowskiMiraParameters, gumowskiMiraStep } from '../src/diagrams/gumowski-mira.js';
 import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
 import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
@@ -240,6 +241,35 @@ test('Gumowski–Mira presets give distinct, reproducible, bounded bands', () =>
   assert.equal(new Set(fingerprints).size, gumowskiMiraParameters.length);
 });
 
+test('Lorenz integration agrees over short times when the step is halved', () => {
+  assert.deepEqual(lorenzDerivative([1, 1, 1]), [0, 26, 1 - 8 / 3]);
+  const iterate = (initial, dt) => {
+    let point = initial;
+    for (let i = 0; i < Math.round(1 / dt); i++) point = lorenzStep(point, dt);
+    return point;
+  };
+  const coarse = iterate([1, 1, 1], 0.01);
+  const fine = iterate([1, 1, 1], 0.005);
+  assert(Math.hypot(...coarse.map((value, i) => value - fine[i])) < 0.001);
+  const reflected = iterate([-1, -1, 1], 0.01);
+  assert.deepEqual(reflected, [-coarse[0], -coarse[1], coarse[2]]);
+  assert.deepEqual(iterate([1, 1, 1], 0.01), coarse);
+});
+
+test('the Lorenz display trajectory stays bounded and visits both wings', () => {
+  const vertices = lorenzTrajectory();
+  let left = 0, right = 0;
+  assert.equal(vertices.length, 3 * (lorenzDuration / 0.01 + 1));
+  for (let i = 0; i < vertices.length; i += 3) {
+    const x = vertices[i], y = vertices[i + 1], z = vertices[i + 2];
+    // With the renderer's scale, the orbit remains in front of the closest camera.
+    assert(Math.hypot(x, y, z - 26) < 36);
+    if (x > 10) right++;
+    if (x < -10) left++;
+  }
+  assert(left > 300 && right > 300);
+});
+
 test('inverting a circle twice in the same mirror restores it', () => {
   const mirror = { x: 1, y: -1, radius: 2 };
   const original = { x: 4, y: -1, radius: 1 };
@@ -318,7 +348,7 @@ test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async
 });
 
 test('every diagram has a readable default shared view, including new option choices', () => {
-  assert.equal(Object.keys(diagrams).length, 60);
+  assert.equal(Object.keys(diagrams).length, 61);
   const camera = { x: 0n, y: 0n, level: 0n, phase: 0 };
   for (const name of Object.keys(diagrams)) {
     const options = initialExhibitOptions(name);

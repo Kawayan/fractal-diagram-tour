@@ -399,15 +399,17 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette,
-        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer), dragPreview, exhibitControls.renderOptions);
+        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer) || (diagram === 'lorenz' && exhibitControls.pathPlaying),
+        dragPreview, exhibitControls.renderOptions);
       if (!isRaster()) recording.capture(classicCanvas);
     }
     const zoomLevel = isPattern() ? level : classicView.level;
     const zoomPhase = isPattern() ? phase : classicView.phase;
     const multiplier = 2 ** zoomPhase;
-    zoomReadout.textContent = zoomLevel > -10n && zoomLevel < 10n
+    const zoomText = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
       : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
+    if (zoomReadout.textContent !== zoomText) zoomReadout.textContent = zoomText;
     if (automatic || zoomAnimation || (tour && !tour.paused) || exhibitControls.pathPlaying) requestDraw();
   }
 
@@ -456,7 +458,7 @@ async function start() {
       previewTimer = 0;
       dragPreview = false;
       requestDraw();
-    }, 64);
+    }, diagram === 'lorenz' ? 120 : 64);
   }
 
   function screenPoint(clientX, clientY) {
@@ -951,6 +953,7 @@ async function start() {
       return;
     }
     if (isPattern()) drawPattern();
+    if (diagram === 'lorenz') classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
     const surface = isPattern() ? canvas : classicCanvas;
     surface.toBlob((blob) => {
       if (!blob) {
@@ -1001,7 +1004,9 @@ async function start() {
     setControlsEnabled(false);
     if (isSolid()) {
       for (const button of diagramButtons) button.disabled = false;
-      messageText.textContent = `${diagrams[diagram].label}を描画できませんでした。WebGL 2を利用できる環境で再試行するか、別の図形を選べます。`;
+      messageText.textContent = diagram === 'lorenz'
+        ? `${diagrams[diagram].label}を描画できませんでした。再試行するか、別の図形を選べます。`
+        : `${diagrams[diagram].label}を描画できませんでした。WebGL 2を利用できる環境で再試行するか、別の図形を選べます。`;
     } else messageText.textContent = 'フラクタルを描画できませんでした。';
     message.hidden = false;
     retryButton.hidden = false;

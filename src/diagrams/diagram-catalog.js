@@ -360,6 +360,13 @@ export const diagrams = {
     highlights: [['結晶の全体', 0, 0, 0], ['面の重なり', 0, 0, 1.2]],
     options: solidOptions, depthLabel: '反復数の設定', depthValue: (depth) => 1 + depth,
   },
+  lorenz: {
+    group: 'solid', solid: true, directCanvasInput: true, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
+    detail: 'ローレンツ方程式に従って動く点の軌道です。二つの翼の間を移る様子を再生し、回転して奥行きを見られます。',
+    span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [['左右の翼', 0, 0, 0], ['横から見た奥行き', 0, 0, 0.4]],
+    options: { yaw: { ...solidOptions.yaw, initial: 0.12 }, pitch: { ...solidOptions.pitch, initial: 0.08 }, progress: curveProgress },
+  },
 };
 
 export function initialExhibitOptions(name) {
