@@ -1,12 +1,5 @@
 import { viewUnit } from '../../view/classic-view.js';
-import { renderDla } from '../../diagrams/dla.js';
-import { renderAutomaton, renderBuddhabrot, renderPointExhibit } from '../../diagrams/point-exhibits.js';
-import { dlaComparing, dlaPanels } from '../../view/dla-layout.js';
-import { renderButterfly } from '../../diagrams/hofstadter.js';
-import { renderLyapunov } from '../../diagrams/lyapunov.js';
-import { renderLogisticBifurcation } from '../../diagrams/logistic-bifurcation.js';
-import { renderRauzy } from '../../diagrams/rauzy.js';
-import { renderHyperbolic } from '../../diagrams/hyperbolic.js';
+import { timeSlicer } from '../../diagrams/yield-task.js';
 
 export const deepMandelbrotLevel = 36n;
 const perturbationLimit = 900n;
@@ -146,7 +139,8 @@ function createDeepSampler(view, scale, width, height, iterations, julia) {
   };
 }
 
-function makeMandelbrotColors(palette) {
+// Builds the color ramp of a palette as RGBA words. The last entry is the interior color.
+export function makeColorRamp(palette) {
   const bands = 4096;
   const colors = new Uint32Array(bands + 1);
   // ImageData expects RGBA bytes, irrespective of the platform's byte order.
@@ -376,15 +370,11 @@ async function renderMandelbrotWasm(kernel, { view, scale, palette, width, heigh
   try {
     new Uint32Array(kernel.memory.buffer, kernel.mandelbrot_colors(frame), colors.length).set(colors);
     const rowsPerCall = Math.max(1, Math.min(8, Math.floor(4096 / width)));
-    let sliceStart = performance.now();
+    const pause = timeSlicer(isCurrent, 8);
     for (let refine = 0; refine < (preview ? 1 : 2); refine++) {
       for (let row = 0; row < height; row += rowsPerCall) {
         kernel.mandelbrot_rows(frame, row, Math.min(row + rowsPerCall, height), refine);
-        if (performance.now() - sliceStart >= 8) {
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          if (!isCurrent()) return;
-          sliceStart = performance.now();
-        }
+        if (!(await pause())) return;
       }
     }
     return new Uint8Array(kernel.memory.buffer, kernel.mandelbrot_pixels(frame), width * height * 4).slice().buffer;
@@ -393,33 +383,32 @@ async function renderMandelbrotWasm(kernel, { view, scale, palette, width, heigh
   }
 }
 
-export async function renderMandelbrot({ name = 'mandelbrot', options, view, scale, palette, width, height, preview, thumbnail }, isCurrent, kernel, onKernelError) {
-  if (name === 'rauzy') return renderRauzy(shallowViewport(view, scale, width, height), width, height, preview, palette, isCurrent, thumbnail);
+const variantSampler = (view, scale, width, height, iterations, { name, options }) =>
+  createComplexVariant(name, view, scale, width, height, iterations, options);
+// The samplers at ordinary zoom levels, by exhibit name.
+const samplers = {
+  mandelbrot: createShallowSampler,
+  julia: (view, scale, width, height, iterations, { options }) => options
+    ? createJuliaSampler(view, scale, width, height, iterations, options)
+    : createShallowSampler(view, scale, width, height, iterations),
+  ship: createShipSampler,
+  newton: (view, scale, width, height, iterations, { options }) =>
+    createNewtonSampler(view, scale, width, height, iterations, options?.degree ?? 3),
+  nova: createNovaSampler,
+  magnet: createMagnetSampler,
+  multibrot: variantSampler,
+  tricorn: variantSampler,
+  phoenix: variantSampler,
+};
+
+// Renders an exhibit that colors each point by how fast its orbit escapes or converges.
+export async function renderEscapeTime({ name = 'mandelbrot', options, view, scale, palette, width, height, preview }, isCurrent, kernel, onKernelError) {
   const quadratic = name === 'mandelbrot' || name === 'julia';
   const deep = quadratic && view.level >= deepMandelbrotLevel;
   const level = Number(view.level);
   const iterations = deep ? Math.max(640, Math.ceil(135 + 3 * level)) : Math.round(135 + 12 * Math.max(0, level + view.phase));
   const newtonDegree = options?.degree ?? 3;
-  const colors = makeMandelbrotColors(palette);
-  if (name === 'dla') {
-    const compare = dlaComparing(options) && Math.max(width, height) >= 3;
-    const panels = compare ? dlaPanels(width, height) : [{ shape: options.shape, x: 0, y: 0, width, height }];
-    for (const panel of panels) {
-      const panelScale = compare ? scale * panel.height / Math.min(panel.width, panel.height) : scale;
-      panel.viewport = shallowViewport(view, panelScale, panel.width, panel.height);
-    }
-    return renderDla(options, panels, width, height, colors, isCurrent);
-  }
-  if (['fern', 'flame', 'dejong', 'clifford', 'gumowskiMira'].includes(name)) {
-    return renderPointExhibit(name, options, shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
-  }
-  if (name === 'butterfly') return renderButterfly(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
-  if (name === 'hyperbolic') return renderHyperbolic(shallowViewport(view, scale, width, height), width, height, preview, options.tiling, colors, isCurrent);
-  if (name === 'lyapunov') return renderLyapunov(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
-  if (name === 'logisticBifurcation') return renderLogisticBifurcation(shallowViewport(view, scale, width, height), width, height, preview, colors, isCurrent);
-  if (name === 'buddha') return renderBuddhabrot(options, shallowViewport(view, scale, width, height), width, height, colors, isCurrent);
-  if (name === 'automaton') return renderAutomaton(options.rule, shallowViewport(view, scale, width, height), width, height, colors);
-  const julia = name === 'julia' ? options : undefined;
+  const colors = makeColorRamp(palette);
   if (name === 'mandelbrot' && !deep && kernel) {
     try {
       return await renderMandelbrotWasm(kernel, { view, scale, palette, width, height, preview }, iterations, colors, isCurrent);
@@ -429,15 +418,9 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     }
   }
   const pixels = new Uint32Array(width * height);
-  let sample;
-  if (deep) sample = createDeepSampler(view, scale, width, height, iterations, julia);
-  else if (julia) sample = createJuliaSampler(view, scale, width, height, iterations, julia);
-  else if (name === 'ship') sample = createShipSampler(view, scale, width, height, iterations);
-  else if (name === 'newton') sample = createNewtonSampler(view, scale, width, height, iterations, newtonDegree);
-  else if (name === 'nova') sample = createNovaSampler(view, scale, width, height, iterations);
-  else if (name === 'magnet') sample = createMagnetSampler(view, scale, width, height, iterations);
-  else if (['multibrot', 'tricorn', 'phoenix'].includes(name)) sample = createComplexVariant(name, view, scale, width, height, iterations, options);
-  else sample = createShallowSampler(view, scale, width, height, iterations);
+  const sample = deep
+    ? createDeepSampler(view, scale, width, height, iterations, name === 'julia' ? options : undefined)
+    : (samplers[name] ?? createShallowSampler)(view, scale, width, height, iterations, { name, options });
   const bands = colors.length - 1;
   const frequency = palette.frequency ?? 0.28;
   const offset = palette.offset ?? 0;
@@ -460,7 +443,7 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
     const phase = value * frequency + offset;
     return Math.min(bands - 1, Math.floor((phase - Math.floor(phase)) * bands));
   };
-  let sliceStart = performance.now();
+  const pause = timeSlicer(isCurrent, 8);
 
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
@@ -468,17 +451,9 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
       const value = tone(sample(column, row));
       pixels[index] = colors[colorIndex(value)];
       if (tones) tones[index] = value;
-      if (deep && column % 8 === 0 && performance.now() - sliceStart >= 8) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        if (!isCurrent()) return;
-        sliceStart = performance.now();
-      }
+      if (deep && column % 8 === 0 && !(await pause())) return;
     }
-    if (performance.now() - sliceStart >= 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!isCurrent()) return;
-      sliceStart = performance.now();
-    }
+    if (!(await pause())) return;
   }
 
   if (tones) {
@@ -505,17 +480,9 @@ export async function renderMandelbrot({ name = 'mandelbrot', options, view, sca
             output[address] = (2 * output[address] + ramp[a + channel] + ramp[b + channel] + 2) >> 2;
           }
         }
-        if (deep && column % 8 === 0 && performance.now() - sliceStart >= 8) {
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          if (!isCurrent()) return;
-          sliceStart = performance.now();
-        }
+        if (deep && column % 8 === 0 && !(await pause())) return;
       }
-      if (performance.now() - sliceStart >= 8) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        if (!isCurrent()) return;
-        sliceStart = performance.now();
-      }
+      if (!(await pause())) return;
     }
   }
   return pixels.buffer;

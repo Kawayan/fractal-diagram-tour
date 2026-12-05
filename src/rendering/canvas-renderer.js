@@ -42,7 +42,7 @@ function seigaiha(x, y) {
   return [0, 0];
 }
 
-// Keep the tile formulas in sync with the shader in explorer.js. A motif gets a point of
+// Keep the tile formulas in sync with the shader in pattern-webgl-renderer.js. A motif gets a point of
 // the quarter tile [0, 1/2]², mirrored into a whole tile, unless it is marked full; then it
 // gets a point of the whole tile [0, 1)².
 const motifs = [

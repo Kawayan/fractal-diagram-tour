@@ -1,4 +1,5 @@
 import { createGumowskiMiraOrbit, gumowskiMiraBurnIn } from './gumowski-mira.js';
+import { timeSlicer } from './yield-task.js';
 
 export function exhibitRandom(seed) {
   let state = seed >>> 0;
@@ -15,7 +16,7 @@ export async function renderBuddhabrot(options, { left, top, step }, width, heig
   const orbitX = new Float64Array(220);
   const orbitY = new Float64Array(220);
   const density = new Uint32Array(width * height);
-  let slice = performance.now();
+  const pause = timeSlicer(isCurrent, 8);
   for (let sample = 0; sample < options.samples; sample++) {
     const cx = -2.15 + 3.1 * random(), cy = 2.8 * (random() - 0.5);
     let x = 0, y = 0, n = 0;
@@ -33,11 +34,7 @@ export async function renderBuddhabrot(options, { left, top, step }, width, heig
         if (column >= 0 && column < width && row >= 0 && row < height) density[row * width + column]++;
       }
     }
-    if ((sample & 255) === 0 && performance.now() - slice > 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!isCurrent()) return;
-      slice = performance.now();
-    }
+    if ((sample & 255) === 0 && !(await pause())) return;
   }
   const pixels = new Uint32Array(density.length);
   for (let i = 0; i < pixels.length; i++) {
@@ -132,7 +129,7 @@ export async function renderPointExhibit(name, options, viewport, width, height,
   const gumowskiMira = name === 'gumowskiMira';
   const orbit = gumowskiMira ? createGumowskiMiraOrbit(options.mu) : createDensityOrbit(name, options?.preset);
   const samples = preview ? 130000 : 2200000;
-  let slice = performance.now();
+  const pause = timeSlicer(isCurrent, 8);
   for (let i = -(gumowskiMira ? gumowskiMiraBurnIn : 24); i < samples; i++) {
     const [x, y, tint] = orbit();
     const column = Math.round((x - left) / step);
@@ -142,11 +139,7 @@ export async function renderPointExhibit(name, options, viewport, width, height,
       density[index]++;
       tints[index] += tint;
     }
-    if ((i & 4095) === 0 && performance.now() - slice > 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!isCurrent()) return;
-      slice = performance.now();
-    }
+    if ((i & 4095) === 0 && !(await pause())) return;
   }
   const ramp = new Uint8Array(colors.buffer);
   const rgba = new Uint8Array(pixels.buffer);

@@ -1,5 +1,6 @@
 import { measureRasterJob } from '../../diagrams/dla.js';
-import { deepMandelbrotLevel, renderMandelbrot } from './mandelbrot.js';
+import { deepMandelbrotLevel } from './mandelbrot.js';
+import { renderRaster } from './render-raster.js';
 import { mandelbrotWasmUrl } from './raster-worker-assets.js';
 
 let current;
@@ -22,7 +23,7 @@ self.onmessage = async ({ data: job }) => {
       }
     }
     const isCurrent = () => current === job;
-    const result = await renderMandelbrot(job, isCurrent, kernel, () => {
+    const result = await renderRaster(job, isCurrent, kernel, () => {
       kernel = undefined;
     });
     const measures = result && await measureRasterJob(job, isCurrent);

@@ -1,17 +1,20 @@
 import { createCanvasRenderer } from './rendering/canvas-renderer.js';
+import { createWebGLRenderer } from './rendering/pattern-webgl-renderer.js';
 import { createClassicRenderer } from './rendering/classic-renderer.js';
-import { classicMinLevel, diagrams, initialExhibitOptions, worldSpan } from './diagrams/diagram-catalog.js';
+import { classicMinLevel, diagrams, initialClassicView, patternIndex, worldSpan } from './diagrams/diagram-catalog.js';
 import { fromViewFixed, toViewFixed, viewUnit } from './view/classic-view.js';
-import { palettes, patternHighlight } from './rendering/palettes.js';
-import { createMandelbrotRenderer } from './rendering/raster/raster-renderer.js';
-import { decodeSharedView, encodeSharedView } from './view/shared-view.js';
+import { initialPatternView, patternOffsets, patternUnit, toPatternFixed } from './view/pattern-view.js';
+import { decodeSharedView } from './view/shared-view.js';
 import { dlaComparing, dlaPanels } from './view/dla-layout.js';
+import { palettes } from './rendering/palettes.js';
 import { setupRecording } from './ui/recording.js';
 import { setupExhibitControls } from './ui/exhibit-controls.js';
+import { setupDiagramPicker } from './ui/diagram-picker.js';
+import { setupFullscreen } from './ui/fullscreen.js';
+import { setupSharing } from './ui/sharing.js';
 import { planTour, smoothMotion } from './view/camera-motion.js';
 import { kleinianScale, kleinianSliceChoice } from './diagrams/kleinian.js';
 import { insideMaskitSlice, maskitCenter } from './diagrams/maskit.js';
-import { turingPattern, turingTile } from './diagrams/turing.js';
 
 const stage = document.querySelector('#stage');
 let canvas = document.querySelector('#view');
@@ -37,272 +40,11 @@ const exhibitPanel = document.querySelector('#exhibit-controls');
 const buttons = [...document.querySelectorAll('button[disabled]')]
   .filter((button) => button !== recordButton && !exhibitPanel.contains(button));
 
-// A pattern exhibit with a kind option draws the tile that many places after its own.
-const patternIndex = (name, options) => diagrams[name].pattern + (options?.kind ?? 0);
-
-const fragmentShader = /* glsl */ `
-  varying vec2 vUv;
-  uniform vec2 uAspect;
-  uniform float uPhase;
-  uniform vec2 uOffsets[11];
-  uniform vec3 uColors[4];
-  uniform vec3 uHighlight;
-  uniform int uPattern;
-  uniform sampler2D uTuring;
-
-  // Match these tiles to the Canvas 2D sampler.
-  vec2 seigaiha(vec2 point) {
-    vec2 tile = fract(point);
-    for (int i = 0; i < 3; i++) {
-      float line = ceil((tile.y - 0.5) / 0.25) + float(i);
-      if (line > floor(tile.y / 0.25)) break;
-      float shift = abs(mod(line, 2.0)) * 0.5;
-      vec2 center = vec2(floor(tile.x - shift + 0.5) + shift, line * 0.25);
-      float reach = length(tile - center);
-      if (reach >= 0.5) continue;
-      float band = 8.0 * reach;
-      float arc = exp(-12.0 * abs(band - floor(band + 0.5)));
-      float edge = exp(-60.0 * (0.5 - reach));
-      return vec2(0.62 * arc + 0.3 * edge + 0.2 * (1.0 - 2.0 * reach), 0.25 * abs(mod(line, 2.0)) + 1.2 * reach);
-    }
-    return vec2(0.0);
-  }
-
-  vec2 motif(vec2 point) {
-    if (uPattern == 5) return seigaiha(point);
-    vec2 tile = abs(fract(point + 0.5) - 0.5);
-    if (uPattern >= 6) return texture2D(uTuring, tile * 2.0).rg;
-    vec2 fold = vec2(tile.x + tile.y, abs(tile.x - tile.y));
-    float radius = length(tile);
-    if (uPattern == 1) {
-      float angle = atan(tile.y, max(tile.x, 0.00001));
-      float star = 0.235 + 0.105 * cos(8.0 * angle);
-      float petals = exp(-37.0 * abs(radius - star));
-      float rim = exp(-54.0 * abs(radius - 0.39));
-      float core = exp(-180.0 * radius * radius);
-      return vec2(0.68 * petals + 0.22 * rim + 0.38 * core, smoothstep(0.07, 0.45, radius));
-    }
-    if (uPattern == 2) {
-      float square = max(tile.x, tile.y);
-      float inner = min(tile.x, tile.y);
-      float corridors = exp(-60.0 * min(abs(square - 0.16), abs(square - 0.36)));
-      float diagonal = exp(-48.0 * fold.y) * smoothstep(0.16, 0.41, square);
-      float cross = exp(-52.0 * inner) * (1.0 - smoothstep(0.14, 0.31, square));
-      return vec2(0.72 * corridors + 0.39 * diagonal + 0.34 * cross, smoothstep(0.03, 0.49, square));
-    }
-    if (uPattern == 4) {
-      float lattice = min(radius, min(length(vec2(1.0 - tile.x, tile.y)), length(vec2(tile.x, 1.0 - tile.y))));
-      float centered = min(length(0.5 - tile), min(length(vec2(0.5 - tile.x, 0.5 + tile.y)), length(vec2(0.5 + tile.x, 0.5 - tile.y))));
-      float outline = exp(-70.0 * min(abs(lattice - 0.5), abs(centered - 0.5)));
-      float lens = (1.0 - smoothstep(0.47, 0.5, lattice)) * (1.0 - smoothstep(0.47, 0.5, centered));
-      float petal = lens * min(1.0, 40.0 * (0.5 - lattice) * (0.5 - centered));
-      float middle = min(radius, length(0.5 - tile));
-      float core = exp(-300.0 * middle * middle);
-      float ring = exp(-60.0 * abs(middle - 0.17));
-      return vec2(0.78 * outline + 0.5 * petal + 0.32 * core + 0.12 * ring, mix(smoothstep(0.05, 0.45, middle), 0.95, lens));
-    }
-    if (uPattern == 3) {
-      float other = length(vec2(0.5) - tile);
-      float wave = 0.5 + 0.25 * (cos(32.0 * radius) + cos(32.0 * other));
-      float interference = 0.5 + 0.5 * cos(20.0 * (radius - other));
-      return vec2(0.10 + 0.80 * wave * wave, interference);
-    }
-    float petal = abs(fold.x - 0.36) + 0.65 * fold.y;
-    float petalLight = exp(-25.0 * abs(petal - 0.138));
-    float ring = exp(-38.0 * abs(radius - 0.285));
-    float veins = 0.5 + 0.5 * cos(30.0 * (fold.x - 0.5 * fold.y));
-    return vec2(0.66 * petalLight + 0.23 * ring + 0.11 * veins, smoothstep(0.31, 0.78, fold.x));
-  }
-
-  vec3 paint(float hue, float light) {
-    vec3 color = mix(mix(uColors[1], uColors[2], smoothstep(0.12, 0.55, hue)), uColors[3], smoothstep(0.53, 0.9, hue));
-    return mix(uColors[0], color, smoothstep(0.04, 0.69, light));
-  }
-
-  void main() {
-    vec2 screen = (vUv - 0.5) * uAspect;
-    vec2 view = screen * exp2(-uPhase);
-    vec2 field = vec2(0.0);
-    float total = 0.0;
-    for (int i = 0; i < 11; i++) {
-      float octave = float(i - 5);
-      float distanceFromView = abs(octave - uPhase);
-      float weight = 1.0 - smoothstep(0.0, 4.0, distanceFromView);
-      if (weight > 0.0) {
-        vec2 layer = motif(uOffsets[i] + view * exp2(octave));
-        field += vec2(pow(layer.x, 1.35), layer.y) * weight;
-        total += weight;
-      }
-    }
-    field /= total;
-    float hue = 0.5 + 0.5 * sin(20.0 * field.y + 8.0 * field.x);
-    vec3 color = paint(hue, 1.45 * field.x + 0.05);
-    float highlights = smoothstep(0.22, 0.53, field.x);
-    color = mix(color, uHighlight, 0.55 * highlights);
-    color *= 1.02 - 0.32 * smoothstep(0.16, 0.70, length(vUv - 0.5));
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
-
-async function createWebGLRenderer(canvas) {
-  const three = await import('../vendor/three.module.min.js');
-  const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
-  if (!context) throw new Error('WebGL 2 unavailable');
-  const renderer = new three.WebGLRenderer({ canvas, context });
-  const scene = new three.Scene();
-  const camera = new three.Camera();
-  const uniforms = {
-    uAspect: { value: new three.Vector2(1, 1) },
-    uPhase: { value: 0 },
-    uOffsets: { value: Array.from({ length: 11 }, () => new three.Vector2()) },
-    uColors: { value: palettes[0].pattern.map((color) => new three.Vector3(...color)) },
-    uHighlight: { value: new three.Vector3(...patternHighlight) },
-    uPattern: { value: 0 },
-    uTuring: { value: null },
-  };
-  // Reaction–diffusion tiles go to the shader as textures: light in red, hue in green.
-  const turingTextures = new Map();
-  function turingTexture(kind) {
-    let texture = turingTextures.get(kind);
-    if (!texture) {
-      const { size, light, hue } = turingTile(kind);
-      const data = new Uint8Array(4 * size * size);
-      for (let index = 0; index < light.length; index++) {
-        data[4 * index] = Math.round(255 * light[index]);
-        data[4 * index + 1] = Math.round(255 * hue[index]);
-        data[4 * index + 3] = 255;
-      }
-      texture = new three.DataTexture(data, size, size, three.RGBAFormat);
-      texture.magFilter = texture.minFilter = three.LinearFilter;
-      texture.needsUpdate = true;
-      turingTextures.set(kind, texture);
-    }
-    return texture;
-  }
-  uniforms.uTuring.value = new three.DataTexture(new Uint8Array(4), 1, 1, three.RGBAFormat);
-  uniforms.uTuring.value.needsUpdate = true;
-  const material = new three.ShaderMaterial({
-    uniforms,
-    vertexShader: `varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader,
-    depthTest: false,
-    depthWrite: false,
-  });
-  const plane = new three.Mesh(new three.PlaneGeometry(2, 2), material);
-  plane.frustumCulled = false;
-  scene.add(plane);
-
-  let shaderError;
-  renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
-    shaderError = new Error([gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)].join('\n'));
-  };
-  try {
-    renderer.setSize(1, 1, false);
-    renderer.render(scene, camera);
-    if (shaderError) throw shaderError;
-    if (context.isContextLost()) throw new Error('WebGL context lost during startup');
-  } catch (error) {
-    plane.geometry.dispose();
-    material.dispose();
-    renderer.dispose();
-    throw error;
-  }
-
-  let appliedPalette = 0;
-  return {
-    resize(width, height) {
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.8, Math.sqrt(1400000 / (width * height)));
-      renderer.setPixelRatio(ratio);
-      renderer.setSize(width, height, false);
-    },
-    draw(aspect, phase, offsets, palette, pattern) {
-      uniforms.uAspect.value.set(aspect, 1);
-      uniforms.uPhase.value = phase;
-      if (palette !== appliedPalette) {
-        const { pattern: colors, highlight = patternHighlight } = palettes[palette];
-        uniforms.uColors.value.forEach((color, index) => color.fromArray(colors[index]));
-        uniforms.uHighlight.value.fromArray(highlight);
-        appliedPalette = palette;
-      }
-      uniforms.uPattern.value = pattern;
-      if (pattern >= turingPattern) uniforms.uTuring.value = turingTexture(pattern - turingPattern);
-      for (let i = 0; i < offsets.length; i++) uniforms.uOffsets.value[i].set(offsets[i].x, offsets[i].y);
-      renderer.render(scene, camera);
-      if (shaderError) throw shaderError;
-    },
-    dispose() {
-      plane.geometry.dispose();
-      material.dispose();
-      for (const texture of turingTextures.values()) texture.dispose();
-      renderer.dispose();
-    },
-  };
-}
-
-function setupFullscreen() {
-  const root = document.documentElement;
-  const expanded = () => root.classList.contains('explorer-fullscreen');
-  const native = () => document.fullscreenElement === stage;
-  let pending = false;
-  let previousScrollY = 0;
-
-  function updateButton() {
-    fullscreenButton.textContent = native() || expanded() ? '全画面を終了' : '全画面';
-  }
-
-  function setExpanded(value) {
-    if (value) previousScrollY = window.scrollY;
-    root.classList.toggle('explorer-fullscreen', value);
-    if (!value) window.scrollTo(0, previousScrollY);
-    updateButton();
-    fullscreenButton.focus({ preventScroll: true });
-  }
-
-  fullscreenButton.onclick = async () => {
-    if (pending) return;
-    pending = true;
-    try {
-      if (native()) {
-        await document.exitFullscreen();
-      } else if (expanded()) {
-        setExpanded(false);
-      } else if (stage.requestFullscreen) {
-        try {
-          await stage.requestFullscreen();
-        } catch {
-          setExpanded(true);
-        }
-      } else {
-        setExpanded(true);
-      }
-    } finally {
-      pending = false;
-    }
-  };
-
-  document.addEventListener('fullscreenchange', updateButton);
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !expanded()) return;
-    event.preventDefault();
-    setExpanded(false);
-  });
-}
-
 async function start() {
   let renderer;
   let useWebGL = true;
 
-  // Store the center in fixed point relative to the current power of two.
-  // The GPU receives only offsets modulo each layer's tile width.
-  const unit = 2n ** 44n;
-  const asFixed = (value) => BigInt(Math.round(value * Number(unit)));
-  const initialX = asFixed(0.17);
-  const initialY = asFixed(-0.11);
-  let x = initialX;
-  let y = initialY;
-  let level = 0n;
-  let phase = 0;
+  let patternView = initialPatternView();
   let width = 1;
   let height = 1;
   let frame = 0;
@@ -314,6 +56,7 @@ async function start() {
   const isPattern = () => diagrams[diagram].pattern !== undefined;
   const isRaster = () => Boolean(diagrams[diagram].raster);
   const isSolid = () => Boolean(diagrams[diagram].solid);
+  const comparingDla = () => diagram === 'dla' && dlaComparing(exhibitControls.options);
   let classicRenderer;
   let classicView;
   let rasterFrameReady = false;
@@ -325,7 +68,7 @@ async function start() {
   let tour;
   let zoomAnimation;
   const pointers = new Map();
-  const offsets = Array.from({ length: 11 }, () => ({ x: 0, y: 0 }));
+  const offsets = patternOffsets(patternView);
   const recording = setupRecording(
     recordButton, document.querySelector('#recording-download'), document.querySelector('#recording-status'),
     () => ({ width, height }),
@@ -335,26 +78,17 @@ async function start() {
       else if (rasterFrameReady) recording.capture(rasterRecordingSource ?? classicCanvas);
       requestDraw();
     },
-    () => diagram === 'dla' && dlaComparing(exhibitControls.options),
+    comparingDla,
   );
 
-  const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
-  function updateOffsets(centerX, centerY) {
-    for (let index = 0; index < offsets.length; index++) {
-      const period = unit << BigInt(5 - index);
-      offsets[index].x = offset(centerX, period);
-      offsets[index].y = offset(centerY, period);
-    }
-  }
-
-  function initialClassicView(name) {
-    const { centerX = 0n, centerY = 0n } = diagrams[name];
-    return { x: centerX, y: centerY, level: 0n, phase: 0 };
+  const currentView = () => isPattern() ? patternView : classicView;
+  function setView(view) {
+    if (isPattern()) patternView = view;
+    else classicView = view;
   }
 
   function drawPattern() {
-    updateOffsets(x, y);
-    renderer.draw(width / height, phase, offsets, palette, patternIndex(diagram, exhibitControls.options));
+    renderer.draw(width / height, patternView.phase, patternOffsets(patternView, offsets), palette, patternIndex(diagram, exhibitControls.options));
     recording.capture(canvas, requestDraw);
   }
 
@@ -373,9 +107,7 @@ async function start() {
     if (tour && !tour.paused) {
       tour.start ??= now - tour.elapsed;
       tour.elapsed = Math.max(tour.elapsed, Math.min(tour.plan.duration, now - tour.start));
-      const view = tour.plan.viewAt(tour.elapsed);
-      if (isPattern()) ({ x, y, level, phase } = view);
-      else classicView = view;
+      setView(tour.plan.viewAt(tour.elapsed));
       if (tour.elapsed >= tour.plan.duration) {
         // This frame draws the arrival view at full resolution.
         tour = undefined;
@@ -404,8 +136,8 @@ async function start() {
         dragPreview, exhibitControls.renderOptions);
       if (!isRaster()) recording.capture(classicCanvas);
     }
-    const zoomLevel = isPattern() ? level : classicView.level;
-    const zoomPhase = isPattern() ? phase : classicView.phase;
+    const zoomLevel = isPattern() ? patternView.level : classicView.level;
+    const zoomPhase = currentView().phase;
     const multiplier = 2 ** zoomPhase;
     const zoomText = zoomLevel > -10n && zoomLevel < 10n
       ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
@@ -451,7 +183,7 @@ async function start() {
   }
 
   function previewMotion(dragging = false) {
-    if ((!isRaster() && !isSolid() && !['apollonian', 'pythagoras', 'kleinian'].includes(diagram)) || automatic) return;
+    if ((!isRaster() && !isSolid() && !diagrams[diagram].coarsePreview) || automatic) return;
     stopPreview();
     dragPreview = dragging;
     // Allow time for the next gesture event before requesting the full image.
@@ -459,12 +191,12 @@ async function start() {
       previewTimer = 0;
       dragPreview = false;
       requestDraw();
-    }, diagram === 'lorenz' ? 120 : 64);
+    }, diagrams[diagram].previewDelay ?? 64);
   }
 
   function screenPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    if (diagram === 'dla' && dlaComparing(exhibitControls.options)) {
+    if (comparingDla()) {
       const localX = clientX - rect.left;
       const localY = clientY - rect.top;
       const panels = dlaPanels(width, height);
@@ -533,7 +265,7 @@ async function start() {
     if (!isPattern()) {
       previewMotion(dragging);
       let scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
-      if (diagram === 'dla' && dlaComparing(exhibitControls.options)) {
+      if (comparingDla()) {
         const [panel] = dlaPanels(width, height);
         scale *= height / Math.max(1, Math.min(panel.width, panel.height));
       }
@@ -547,9 +279,9 @@ async function start() {
       }
       return;
     }
-    const scale = 2 ** -phase;
-    x += asFixed(screenX * scale);
-    y += asFixed(screenY * scale);
+    const scale = 2 ** -patternView.phase;
+    patternView.x += toPatternFixed(screenX * scale);
+    patternView.y += toPatternFixed(screenY * scale);
     requestDraw();
   }
 
@@ -581,15 +313,14 @@ async function start() {
       requestDraw();
       return;
     }
-    const shift = 2 ** -phase - 2 ** -(phase + delta);
-    x += asFixed(screenX * shift);
-    y += asFixed(screenY * shift);
-    phase += delta;
-    const whole = Math.floor(phase);
-    x <<= BigInt(whole);
-    y <<= BigInt(whole);
-    level += BigInt(whole);
-    phase -= whole;
+    const view = patternView;
+    const next = view.phase + delta;
+    const shift = 2 ** -view.phase - 2 ** -next;
+    const whole = Math.floor(next);
+    view.x = (view.x + toPatternFixed(screenX * shift)) << BigInt(whole);
+    view.y = (view.y + toPatternFixed(screenY * shift)) << BigInt(whole);
+    view.level += BigInt(whole);
+    view.phase = next - whole;
     requestDraw();
   }
 
@@ -616,10 +347,7 @@ async function start() {
     zoomAnimation = undefined;
     stopPreview();
     classicRenderer?.cancel();
-    x = initialX;
-    y = initialY;
-    level = 0n;
-    phase = 0;
+    patternView = initialPatternView();
     classicView = initialClassicView(diagram);
     stopTour();
     setAuto(false);
@@ -659,11 +387,10 @@ async function start() {
     const pattern = isPattern();
     const span = pattern ? 1 : worldSpan(diagram, aspect);
     const [, targetX, targetY, zoom] = landmark;
-    const fixed = pattern ? asFixed : toViewFixed;
+    const fixed = pattern ? toPatternFixed : toViewFixed;
     const yAtLandmark = typeof targetY === 'function' ? targetY(exhibitControls.options) : targetY;
     const target = { x: fixed(targetX), y: fixed(yAtLandmark), zoom };
-    const view = pattern ? { x, y, level, phase } : classicView;
-    const plan = planTour(view, target, span * Math.min(1, aspect), pattern ? unit : viewUnit);
+    const plan = planTour(currentView(), target, span * Math.min(1, aspect), pattern ? patternUnit : viewUnit);
     tour = { plan, index, elapsed: reducedMotion?.matches ? plan.duration : 0, paused: false };
     updateTourControls();
     requestDraw();
@@ -698,8 +425,7 @@ async function start() {
     const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
     manualZoom(delta, screenPoint(event.clientX, event.clientY));
     // Start the work here so the new view can reach the next presentation frame.
-    if (diagrams[diagram].directCanvasInput || diagram === 'rauzy' || diagram === 'gumowskiMira' || diagram === 'logisticBifurcation' ||
-      (diagram === 'dla' && dlaComparing(exhibitControls.options))) drawInput();
+    if (diagrams[diagram].drawOnInput || comparingDla()) drawInput();
   }, { passive: false });
 
   function clearPointers() {
@@ -746,7 +472,7 @@ async function start() {
       zoomAt(delta, ...screenPoint(after.x, after.y));
     }
     // These Canvas drawings are cheap to submit once with the combined pan and pinch.
-    if (diagrams[diagram].directCanvasInput) drawInput();
+    if (diagrams[diagram].drawOnInput === 'always') drawInput();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     stage.addEventListener(type, (event) => {
@@ -798,7 +524,7 @@ async function start() {
     diagram = name;
     classicCanvas.hidden = isPattern();
     // Let the compositor update these drawings independently of the surrounding UI.
-    classicCanvas.style.willChange = diagrams[name].directCanvasInput || name === 'gumowskiMira' || name === 'logisticBifurcation' ? 'transform' : '';
+    classicCanvas.style.willChange = diagrams[name].ownLayer ? 'transform' : '';
     const { label, english, detail } = diagrams[diagram];
     document.querySelector('#diagram-name').textContent = label;
     document.querySelector('#diagram-english').textContent = english;
@@ -808,102 +534,21 @@ async function start() {
     rasterFrameReady = false;
     if (shared) {
       setPalette(shared.palette);
-      if (isPattern()) ({ x, y, level, phase } = shared.camera);
-      else classicView = shared.camera;
+      setView(shared.camera);
     }
     exhibitControls.select(name, shared?.options, Boolean(mandelbrotReturn));
     updateTourControls();
     await prepareView();
-    if (['fern', 'flame', 'butterfly', 'dejong', 'clifford', 'gumowskiMira', 'lyapunov', 'rauzy'].includes(diagram)) previewMotion();
+    if (diagrams[diagram].previewOnSelect) previewMotion();
     if (!unavailable && !reducedMotion?.matches) {
       const surface = isPattern() ? canvas : classicCanvas;
       surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
     }
   }
 
-  const diagramList = diagramPicker.querySelector('.diagram-list');
-  const diagramFilter = document.querySelector('#diagram-filter');
-  diagramFilter.onchange = () => {
-    const group = diagramFilter.value;
-    for (const button of diagramButtons) button.hidden = group !== 'all' && diagrams[button.dataset.diagram].group !== group;
-    diagramList.scrollTop = 0;
-  };
-  let thumbnailsDrawn = false;
-  const diagramButtons = Object.entries(diagrams).map(([name, { label }]) => {
-    const button = document.createElement('button');
-    const thumbnail = document.createElement('canvas');
-    const title = document.createElement('span');
-    title.textContent = label;
-    thumbnail.setAttribute('aria-hidden', 'true');
-    button.type = 'button';
-    button.dataset.diagram = name;
-    button.disabled = true;
-    button.setAttribute('aria-pressed', String(name === diagram));
-    button.append(thumbnail, title);
-    button.onclick = () => {
-      diagramPicker.open = false;
-      diagramPicker.querySelector('summary').focus();
-      if (name !== diagram) selectDiagram(name);
-    };
-    diagramList.append(button);
-    return button;
+  const diagramButtons = setupDiagramPicker(diagramPicker, document.querySelector('#diagram-filter'), diagram, (name) => {
+    if (name !== diagram) selectDiagram(name);
   });
-
-  function drawThumbnails() {
-    if (thumbnailsDrawn || !diagramPicker.open) return;
-    thumbnailsDrawn = true;
-    diagramPicker.removeEventListener('toggle', drawThumbnails);
-    const width = 128;
-    const height = 72;
-    for (const button of diagramButtons) {
-      const thumbnail = button.querySelector('canvas');
-      const name = button.dataset.diagram;
-      const view = initialClassicView(name);
-      const pattern = diagrams[name].pattern;
-      if (pattern !== undefined) {
-        const thumbnailRenderer = createCanvasRenderer(thumbnail);
-        thumbnailRenderer.resize(width, height);
-        updateOffsets(initialX, initialY);
-        thumbnailRenderer.draw(width / height, 0, offsets, 0, patternIndex(name, initialExhibitOptions(name)));
-      } else if (diagrams[name].raster) {
-        thumbnail.width = width;
-        thumbnail.height = height;
-        // Raster thumbnails arrive from the worker later; mark them until then.
-        thumbnail.classList.add('drawing');
-        const thumbnailRenderer = createMandelbrotRenderer((_, image) => {
-          thumbnail.getContext('2d').putImageData(image, 0, 0);
-          thumbnail.classList.remove('drawing');
-          thumbnailRenderer.dispose();
-        }, (error) => {
-          thumbnail.classList.remove('drawing');
-          thumbnailRenderer.dispose();
-          console.warn('Fractal thumbnail could not be drawn.', error);
-        });
-        const options = initialExhibitOptions(name);
-        if (name === 'dla') options.particles = 450;
-        thumbnailRenderer.draw({ name, options, preview: name !== 'mandelbrot', thumbnail: true,
-          view, width, height, scale: worldSpan(name, width / height),
-          palette: name === 'rauzy' ? palettes[0].geometry : palettes[0].escape });
-      } else if (diagrams[name].solid) {
-        const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
-        try {
-          thumbnailRenderer.resize(width, height);
-          thumbnailRenderer.draw(name, view, 0, true);
-        } catch {
-          // Keep the labeled tile available so selection can explain the WebGL requirement.
-        } finally {
-          thumbnailRenderer.dispose();
-        }
-      } else {
-        const thumbnailRenderer = createClassicRenderer(thumbnail, console.warn);
-        thumbnailRenderer.resize(width, height);
-        thumbnailRenderer.draw(name, view, 0);
-      }
-    }
-  }
-
-  diagramPicker.addEventListener('toggle', drawThumbnails);
-  requestAnimationFrame(drawThumbnails);
 
   const paletteButtons = buttons.filter((button) => button.dataset.palette !== undefined);
   function setPalette(next) {
@@ -918,58 +563,15 @@ async function start() {
     selected.onclick = () => setPalette(Number(selected.dataset.palette));
   }
 
-  const shareButton = document.querySelector('[data-action="share"]');
-  const shareLink = document.querySelector('#share-link');
-  const shareInput = shareLink.querySelector('input');
-  const shareStatus = document.querySelector('#share-status');
-  shareButton.onclick = () => {
-    const url = location.protocol === 'file:'
-      ? new URL('https://kawayan.github.io/fractal-diagram-tour/')
-      : new URL(location.href);
-    url.hash = encodeSharedView(diagram, palette, isPattern() ? { x, y, level, phase } : classicView, exhibitControls.options);
-    if (!decodeSharedView(url.hash, diagrams, palettes.length)) {
-      shareStatus.textContent = 'この倍率の構図は共有リンクにできません。';
-      return;
-    }
-    shareInput.value = url.href;
-    shareLink.hidden = false;
-    shareButton.setAttribute('aria-expanded', 'true');
-    shareStatus.textContent = '';
-    shareInput.focus();
-    shareInput.select();
-  };
-  document.querySelector('[data-action="copy"]').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(shareInput.value);
-      shareStatus.textContent = 'リンクをコピーしました。';
-    } catch {
-      shareInput.focus();
-      shareInput.select();
-      shareStatus.textContent = '選択したURLを手動でコピーできます。';
-    }
-  };
-  document.querySelector('[data-action="png"]').onclick = () => {
-    if (isRaster() && (!rasterFrameReady || (diagram === 'logisticBifurcation' && !classicRenderer.hasNativePixels))) {
-      shareStatus.textContent = '描画が表示されたらPNGを保存できます。';
-      return;
-    }
-    if (isPattern()) drawPattern();
-    if (diagram === 'lorenz') classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
-    const surface = isPattern() ? canvas : classicCanvas;
-    surface.toBlob((blob) => {
-      if (!blob) {
-        shareStatus.textContent = 'PNGを作成できませんでした。';
-        return;
-      }
-      const download = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      download.href = url;
-      download.download = 'fractal.png';
-      download.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      shareStatus.textContent = 'PNGのダウンロードを開始しました。';
-    }, 'image/png');
-  };
+  setupSharing({
+    sharedView: () => [diagram, palette, currentView(), exhibitControls.options],
+    pngSurface() {
+      if (isRaster() && (!rasterFrameReady || (diagram === 'logisticBifurcation' && !classicRenderer.hasNativePixels))) return;
+      if (isPattern()) drawPattern();
+      if (diagram === 'lorenz') classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
+      return isPattern() ? canvas : classicCanvas;
+    },
+  });
 
   function setControlsEnabled(enabled) {
     for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
@@ -1081,7 +683,7 @@ async function start() {
   await (restoreSharedView() ?? selectDiagram(diagram));
 }
 
-setupFullscreen();
+setupFullscreen(stage, fullscreenButton);
 panelToggle.onclick = () => {
   const collapsed = document.querySelector('#workspace').classList.toggle('panel-collapsed');
   panelToggle.setAttribute('aria-expanded', String(!collapsed));

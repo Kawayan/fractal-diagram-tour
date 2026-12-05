@@ -1,3 +1,5 @@
+import { timeSlicer } from './yield-task.js';
+
 // One AB period uses the horizontal parameter A, then the vertical parameter B.
 export function alternatingLyapunov(a, b, preview) {
   let x = 0.42;
@@ -27,7 +29,7 @@ export function alternatingLyapunov(a, b, preview) {
 export async function renderLyapunov({ left, top, step }, width, height, preview, colors, isCurrent) {
   const pixels = new Uint32Array(width * height);
   const bands = colors.length - 1;
-  let sliceStart = performance.now();
+  const pause = timeSlicer(isCurrent, 8);
   for (let row = 0; row < height; row++) {
     const b = top - row * step;
     for (let column = 0; column < width; column++) {
@@ -42,11 +44,7 @@ export async function renderLyapunov({ left, top, step }, width, height, preview
       }
       pixels[row * width + column] = colors[color];
     }
-    if (performance.now() - sliceStart >= 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!isCurrent()) return;
-      sliceStart = performance.now();
-    }
+    if (!(await pause())) return;
   }
   return pixels.buffer;
 }

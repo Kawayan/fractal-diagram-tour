@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClassicRenderer } from '../src/rendering/classic-renderer.js';
 import { diagrams } from '../src/diagrams/diagram-catalog.js';
-import { createMandelbrotRenderer } from '../src/rendering/raster/raster-renderer.js';
+import { createRasterRenderer } from '../src/rendering/raster/raster-renderer.js';
 import { toViewFixed } from '../src/view/classic-view.js';
 import { palettes } from '../src/rendering/palettes.js';
 
@@ -68,7 +68,7 @@ test('Mandelbrot draws distinct colors at 2^1100', async () => {
   };
   try {
     const pixels = await new Promise((resolve, reject) => {
-      const renderer = createMandelbrotRenderer((_, image) => {
+      const renderer = createRasterRenderer((_, image) => {
         renderer.dispose();
         resolve(new Uint32Array(image.data.buffer));
       }, (error) => {
@@ -92,7 +92,7 @@ test('finished Mandelbrot frames blend boundary pixels and support both gradient
     }
   };
   const render = (palette, preview) => new Promise((resolve, reject) => {
-    const renderer = createMandelbrotRenderer((_, image) => {
+    const renderer = createRasterRenderer((_, image) => {
       renderer.dispose();
       resolve(new Uint32Array(image.data.buffer));
     }, reject);

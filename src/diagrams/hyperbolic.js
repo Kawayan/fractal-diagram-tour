@@ -1,3 +1,5 @@
+import { timeSlicer } from './yield-task.js';
+
 // Regular tilings {p, q} of the Poincaré disk: p-gons meeting q at each vertex. Each
 // p-gon splits into 2p right triangles with angles π/p at its center and π/q at a vertex.
 // A point is folded into the triangle at the disk center by rotating it into one wedge,
@@ -83,7 +85,7 @@ export async function renderHyperbolic({ left, top, step }, width, height, previ
     return 4 * index;
   }
 
-  let sliceStart = performance.now();
+  const pause = timeSlicer(isCurrent, 8);
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       shade[0] = shade[1] = shade[2] = 0;
@@ -99,11 +101,7 @@ export async function renderHyperbolic({ left, top, step }, width, height, previ
       for (let channel = 0; channel < 3; channel++) output[index + channel] = Math.round(shade[channel] / (grid * grid));
       output[index + 3] = 255;
     }
-    if (performance.now() - sliceStart >= 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!isCurrent()) return;
-      sliceStart = performance.now();
-    }
+    if (!(await pause())) return;
   }
   return pixels.buffer;
 }

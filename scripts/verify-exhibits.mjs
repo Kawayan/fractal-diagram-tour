@@ -270,7 +270,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       }
       if (highlight && diagram === 'penrose') await afterPaint(diagram, () => change('#penrose-mode', '0'));
     }
-    if (diagramCatalog[diagram].directCanvasInput) {
+    if (diagramCatalog[diagram].drawOnInput === 'always') {
       assert(await evaluate(`(() => {
         const surface = document.querySelector('#view');
         const { left, top, width, height } = surface.getBoundingClientRect();
@@ -563,7 +563,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
         'The final worker image must use the native pixel dimensions');
     }
     const hash = await share();
-    const staticFrame = diagramCatalog[diagram].directCanvasInput
+    const staticFrame = diagramCatalog[diagram].drawOnInput === 'always'
       ? await evaluate(`document.querySelector('#classic-view').toDataURL()`)
       : undefined;
     if (diagram === 'takagi') await afterPaint(diagram, () => change('#takagi-terms', '1'));

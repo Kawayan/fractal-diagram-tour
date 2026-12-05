@@ -1,3 +1,5 @@
+import { timeSlicer } from './yield-task.js';
+
 export function harperBands(p, q) {
   if (q === 1) return [[-4, 4]];
   const extremum = (phase, twist) => {
@@ -57,7 +59,7 @@ export async function renderButterfly(viewport, width, height, preview, colors, 
     while (b) [a, b] = [b, a % b];
     return a === 1;
   };
-  let slice = performance.now();
+  const pause = timeSlicer(isCurrent, 8);
   // Plot large denominators first so the wider coarse bands stay visible.
   for (let q = denominatorLimit; q >= 1; q--) {
     const first = Math.max(0, Math.ceil(q * (0.5 + (left - step) / 7)));
@@ -72,11 +74,7 @@ export async function renderButterfly(viewport, width, height, preview, colors, 
         const color = colors[Math.min(colors.length - 2, Math.floor(colors.length * (0.21 + 0.24 * (low + high + 8) / 16)))];
         for (let row = Math.max(0, toRow(high)); row <= Math.min(height - 1, toRow(low)); row++) pixels[row * width + col] = color;
       }
-      if (performance.now() - slice > 8) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        if (!isCurrent()) return;
-        slice = performance.now();
-      }
+      if (!(await pause())) return;
     }
   }
   return pixels.buffer;
