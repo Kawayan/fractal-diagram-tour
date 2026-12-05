@@ -42,6 +42,63 @@ function seigaiha(x, y) {
   return [0, 0];
 }
 
+// Asanoha and kikkō are drawn on a triangular lattice with unit spacing. Seven columns and
+// four rows of its 1 × √3 cells fill a tile, with the rows stretched by 1% to close it. The
+// mirror lines of the lattice fall on the tile edges, so a quarter tile mirrors seamlessly.
+const root3 = Math.sqrt(3);
+const hexPoint = (u, v) => [7 * u, 4 * root3 * v];
+
+// The offset from the nearest lattice point: a vertex of asanoha, a hexagon center of kikkō.
+function latticeOffset(x, y) {
+  const row = Math.floor(y / (root3 / 2));
+  let best = [Infinity, Infinity];
+  for (const j of [row, row + 1]) {
+    const centerX = Math.round(x - j / 2) + j / 2;
+    const offset = [x - centerX, y - j * root3 / 2];
+    if (Math.hypot(...offset) < Math.hypot(...best)) best = offset;
+  }
+  return best;
+}
+
+// One family of asanoha lines: the horizontal grid lines and the vertical spokes from each
+// vertex to the centers of the triangles above and below it.
+function asanohaLines(x, y) {
+  const rowHeight = root3 / 2;
+  const grid = Math.abs(y - rowHeight * Math.round(y / rowHeight));
+  const column = Math.round(2 * x);
+  const across = Math.abs(x - column / 2);
+  const along = y - Math.abs(column % 2) * rowHeight;
+  const fromVertex = Math.abs(along - root3 * Math.round(along / root3));
+  return Math.min(grid, Math.hypot(across, Math.max(0, fromVertex - 1 / root3)));
+}
+
+// Asanoha: each triangle of the grid is split by lines from its center to its corners,
+// and the six kites around each vertex form a hemp leaf.
+export function asanoha(u, v) {
+  let [x, y] = hexPoint(u, v);
+  let lines = Infinity;
+  for (let turn = 0; turn < 3; turn++) {
+    lines = Math.min(lines, asanohaLines(x, y));
+    [x, y] = [-0.5 * x - 0.5 * root3 * y, 0.5 * root3 * x - 0.5 * y];
+  }
+  const [offsetX, offsetY] = latticeOffset(...hexPoint(u, v));
+  const reach = Math.hypot(offsetX, offsetY) * root3;
+  const leaf = 0.5 + 0.5 * Math.cos(6 * Math.atan2(offsetY, offsetX));
+  const core = Math.exp(-40 * reach * reach);
+  return [0.8 * Math.exp(-22 * lines) + 0.12 * leaf * (1 - reach) + 0.3 * core, 0.7 * reach + 0.2 * leaf];
+}
+
+// Kikkō: hexagons around the lattice points, each outlined twice like a tortoise shell.
+export function kikko(u, v) {
+  const [x, y] = latticeOffset(...hexPoint(u, v));
+  const reach = Math.max(Math.abs(x), Math.abs(0.5 * x + 0.5 * root3 * y), Math.abs(0.5 * x - 0.5 * root3 * y));
+  const outer = Math.exp(-28 * (0.5 - reach));
+  const inner = Math.exp(-40 * Math.abs(reach - 0.4));
+  const shell = 0.18 * (1 - smoothstep(0.1, 0.38, reach));
+  const core = Math.exp(-300 * reach * reach);
+  return [0.75 * outer + 0.62 * inner + shell + 0.3 * core, mix(smoothstep(0, 0.38, reach), 0.95, smoothstep(0.38, 0.42, reach))];
+}
+
 // Keep the tile formulas in sync with the shader in pattern-webgl-renderer.js. A motif gets a point of
 // the quarter tile [0, 1/2]², mirrored into a whole tile, unless it is marked full; then it
 // gets a point of the whole tile [0, 1)².
@@ -81,6 +138,8 @@ const motifs = [
   },
   shippo,
   { motif: seigaiha, full: true },
+  asanoha,
+  kikko,
   { motif: (u, v) => sampleTuring(turingTile(0), u, v) },
   { motif: (u, v) => sampleTuring(turingTile(1), u, v) },
 ];

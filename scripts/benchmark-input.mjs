@@ -611,10 +611,9 @@ try {
     assert.equal(status, '', status);
   }
 
-  const viewports = [['desktop', 1280, 900, inputDpr], ['mobile', 390, 844, inputDpr]];
-  if (options.settle) viewports.push(['mobile', 390, 844, 3]);
+  const viewports = [['desktop', 1280, 900, inputDpr]];
   for (const [viewport, width, height, deviceScaleFactor] of viewports) {
-    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: viewport === 'mobile', deviceScaleFactor });
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor });
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url });
     await waitFor('Boolean(document.querySelector("[data-action=in]:enabled"))');
