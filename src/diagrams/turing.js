@@ -7,7 +7,7 @@
 // mirrored copies meet without seams.
 
 // The screen pattern index of the first kind; the others follow it.
-export const turingPattern = 6;
+export const turingPattern = 8;
 
 export const turingKinds = [
   { label: '斑点', feed: 0.0367, kill: 0.0649, density: 0.015, gain: 0.86 },

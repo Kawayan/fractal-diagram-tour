@@ -29,10 +29,64 @@ const fragmentShader = /* glsl */ `
     return vec2(0.0);
   }
 
+  const float ROOT3 = 1.7320508;
+
+  // Seven columns and four rows of the lattice's 1 × √3 cells fill a tile.
+  vec2 hexPoint(vec2 tile) {
+    return vec2(7.0 * tile.x, 4.0 * ROOT3 * tile.y);
+  }
+
+  vec2 latticeOffset(vec2 point) {
+    float row = floor(point.y / (0.5 * ROOT3));
+    vec2 best = vec2(1000.0);
+    for (int k = 0; k < 2; k++) {
+      float j = row + float(k);
+      vec2 offset = point - vec2(floor(point.x - 0.5 * j + 0.5) + 0.5 * j, 0.5 * ROOT3 * j);
+      if (length(offset) < length(best)) best = offset;
+    }
+    return best;
+  }
+
+  float asanohaLines(vec2 point) {
+    float rowHeight = 0.5 * ROOT3;
+    float grid = abs(point.y - rowHeight * floor(point.y / rowHeight + 0.5));
+    float column = floor(2.0 * point.x + 0.5);
+    float across = abs(point.x - 0.5 * column);
+    float along = point.y - mod(column, 2.0) * rowHeight;
+    float fromVertex = abs(along - ROOT3 * floor(along / ROOT3 + 0.5));
+    return min(grid, length(vec2(across, max(0.0, fromVertex - 1.0 / ROOT3))));
+  }
+
+  vec2 asanoha(vec2 tile) {
+    vec2 point = hexPoint(tile);
+    float lines = 1000.0;
+    for (int i = 0; i < 3; i++) {
+      lines = min(lines, asanohaLines(point));
+      point = vec2(-0.5 * point.x - 0.5 * ROOT3 * point.y, 0.5 * ROOT3 * point.x - 0.5 * point.y);
+    }
+    vec2 offset = latticeOffset(hexPoint(tile));
+    float reach = length(offset) * ROOT3;
+    float leaf = 0.5 + 0.5 * cos(6.0 * atan(offset.y, offset.x));
+    float core = exp(-40.0 * reach * reach);
+    return vec2(0.8 * exp(-22.0 * lines) + 0.12 * leaf * (1.0 - reach) + 0.3 * core, 0.7 * reach + 0.2 * leaf);
+  }
+
+  vec2 kikko(vec2 tile) {
+    vec2 offset = latticeOffset(hexPoint(tile));
+    float reach = max(abs(offset.x), max(abs(0.5 * offset.x + 0.5 * ROOT3 * offset.y), abs(0.5 * offset.x - 0.5 * ROOT3 * offset.y)));
+    float outer = exp(-28.0 * (0.5 - reach));
+    float inner = exp(-40.0 * abs(reach - 0.4));
+    float shell = 0.18 * (1.0 - smoothstep(0.1, 0.38, reach));
+    float core = exp(-300.0 * reach * reach);
+    return vec2(0.75 * outer + 0.62 * inner + shell + 0.3 * core, mix(smoothstep(0.0, 0.38, reach), 0.95, smoothstep(0.38, 0.42, reach)));
+  }
+
   vec2 motif(vec2 point) {
     if (uPattern == 5) return seigaiha(point);
     vec2 tile = abs(fract(point + 0.5) - 0.5);
-    if (uPattern >= 6) return texture2D(uTuring, tile * 2.0).rg;
+    if (uPattern == 6) return asanoha(tile);
+    if (uPattern == 7) return kikko(tile);
+    if (uPattern >= ${turingPattern}) return texture2D(uTuring, tile * 2.0).rg;
     vec2 fold = vec2(tile.x + tile.y, abs(tile.x - tile.y));
     float radius = length(tile);
     if (uPattern == 1) {
