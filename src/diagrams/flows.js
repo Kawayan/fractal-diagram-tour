@@ -47,7 +47,7 @@ export const flows = {
   },
   thomas: {
     derivative: thomasDerivative, start: [1.1, 1.1, -0.01], step: 0.05, transient: 2000, duration: 1000,
-    center: [1.355, 1.355, 1.355], scale: 1 / 1.9, axes: [0, 2, 1],
+    center: [1.355, 1.355, 1.355], scale: 1 / 2.2, axes: [0, 2, 1],
   },
   aizawa: {
     derivative: aizawaDerivative, start: [0.1, 0, 0], step: 0.01, transient: 3000, duration: 200,
