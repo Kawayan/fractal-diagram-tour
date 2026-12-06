@@ -5,7 +5,7 @@ import { advanceCurvePlayback } from './curve-playback.js';
 import { setupDlaControls } from './dla-controls.js';
 import { setInputRange, setSelectChoices } from './form-inputs.js';
 import { kleinianSliceChoice } from '../diagrams/kleinian.js';
-import { lorenzDuration } from '../diagrams/lorenz.js';
+import { flows } from '../diagrams/flows.js';
 
 // Selects that set one option of one exhibit: [exhibit, option, selector].
 const choiceSelectors = [
@@ -45,8 +45,8 @@ export function setupExhibitControls(root, juliaHint, {
   const pathGenerationValue = root.querySelector('#path-generation-value');
   const pathPlay = pathOptions.querySelector('button');
   const pathPlayback = root.querySelector('#path-playback');
-  const lorenzProgress = root.querySelector('#lorenz-progress');
-  const lorenzProgressValue = root.querySelector('#lorenz-progress-value');
+  const trajectoryProgress = root.querySelector('#trajectory-progress');
+  const trajectoryProgressValue = root.querySelector('#trajectory-progress-value');
   const takagiOptions = root.querySelector('#takagi-options');
   const takagiTerms = root.querySelector('#takagi-terms');
   const takagiTermsValue = root.querySelector('#takagi-terms-value');
@@ -73,7 +73,6 @@ export function setupExhibitControls(root, juliaHint, {
   const fordFraction = diagrams.ford.fraction;
 
   setSelectChoices(pathPlayback, diagrams.dragon.options.playback.choices);
-  lorenzProgress.max = lorenzDuration * 10;
   setInputRange(fordNumerator, { min: 0, max: fordFraction.maxDenominator });
   setInputRange(fordDenominator, { min: 1, max: fordFraction.maxDenominator });
   setInputRange(takagiTerms, diagrams.takagi.options.terms);
@@ -138,7 +137,7 @@ export function setupExhibitControls(root, juliaHint, {
   function aimSponge(inside) {
     const { yaw, pitch } = diagrams[diagram].options;
     Object.assign(diagramOptions, { yaw: inside ? 0.4 : yaw.initial, pitch: inside ? -0.22 : pitch.initial });
-    if (diagram !== 'lorenz') diagramOptions.inside = Number(inside);
+    if (!diagrams[diagram].trajectory) diagramOptions.inside = Number(inside);
     updateSpongeControls();
   }
 
@@ -170,20 +169,23 @@ export function setupExhibitControls(root, juliaHint, {
   function setPathPlaying(value) {
     pathPlaying = value;
     pathTime = undefined;
-    if (diagram === 'lorenz') {
+    if (diagrams[diagram]?.trajectory) {
       pathPlay.textContent = value ? '一時停止' : diagramOptions.progress === 1 ? '最初から再生' : '軌道を再生';
     } else {
       pathPlay.textContent = value ? '一時停止' : diagramOptions?.progress < 1 ? '描画を再開' : '線を描き始める';
     }
   }
 
-  function updateLorenzProgress() {
-    const value = Math.round(diagramOptions.progress * lorenzDuration * 10);
-    lorenzProgress.value = value;
+  // The slider moves in steps of 0.1 time units of the flow.
+  function updateTrajectoryProgress() {
+    const ticks = flows[diagram].duration * 10;
+    trajectoryProgress.max = ticks;
+    const value = Math.round(diagramOptions.progress * ticks);
+    trajectoryProgress.value = value;
     const label = `t = ${(value / 10).toFixed(1)}`;
-    if (lorenzProgressValue.textContent !== label) {
-      lorenzProgressValue.textContent = label;
-      lorenzProgress.setAttribute('aria-valuetext', label);
+    if (trajectoryProgressValue.textContent !== label) {
+      trajectoryProgressValue.textContent = label;
+      trajectoryProgress.setAttribute('aria-valuetext', label);
     }
   }
 
@@ -191,10 +193,10 @@ export function setupExhibitControls(root, juliaHint, {
     const generation = diagrams[diagram].options?.generation;
     pathOptions.hidden = diagramOptions?.progress === undefined;
     pathGeneration.parentElement.hidden = pathGenerationValue.hidden = !generation;
-    const lorenz = diagram === 'lorenz';
-    pathPlayback.hidden = pathPlayback.previousElementSibling.hidden = lorenz;
-    lorenzProgress.parentElement.hidden = !lorenz;
-    if (lorenz) updateLorenzProgress();
+    const trajectory = Boolean(diagrams[diagram].trajectory);
+    pathPlayback.hidden = pathPlayback.previousElementSibling.hidden = trajectory;
+    trajectoryProgress.parentElement.hidden = !trajectory;
+    if (trajectory) updateTrajectoryProgress();
     if (generation) {
       setInputRange(pathGeneration, generation);
       pathGeneration.value = diagramOptions.generation;
@@ -281,10 +283,10 @@ export function setupExhibitControls(root, juliaHint, {
   pathPlayback.onchange = () => {
     diagramOptions.playback = Number(pathPlayback.value);
   };
-  lorenzProgress.oninput = () => {
-    diagramOptions.progress = lorenzProgress.valueAsNumber / (lorenzDuration * 10);
+  trajectoryProgress.oninput = () => {
+    diagramOptions.progress = trajectoryProgress.valueAsNumber / (flows[diagram].duration * 10);
     setPathPlaying(false);
-    updateLorenzProgress();
+    updateTrajectoryProgress();
     requestDraw();
   };
   treeAngle.oninput = () => {
@@ -394,11 +396,11 @@ export function setupExhibitControls(root, juliaHint, {
     advancePath(now) {
       if (pathPlaying) {
         const generation = diagramOptions.generation;
-        const lorenz = diagram === 'lorenz';
+        const trajectory = diagrams[diagram].trajectory;
         const continued = advanceCurvePlayback(diagramOptions, diagrams[diagram].options.generation,
-          now - (pathTime ?? now), lorenz ? 12000 : undefined);
+          now - (pathTime ?? now), trajectory ? 12000 : undefined);
         pathTime = now;
-        if (lorenz) updateLorenzProgress();
+        if (trajectory) updateTrajectoryProgress();
         if (diagramOptions.generation !== generation) {
           pathGeneration.value = diagramOptions.generation;
           pathGenerationValue.textContent = diagramOptions.generation;
@@ -415,7 +417,9 @@ export function setupExhibitControls(root, juliaHint, {
         aimSponge(index === 1);
       } else {
         aimSponge(false);
-        if (index === 1) Object.assign(diagramOptions, diagram === 'lorenz' ? { yaw: 1.47, pitch: 0.12 } : { yaw: -0.73, pitch: 0.12 });
+        const aim = diagrams[diagram].highlights[index]?.aim;
+        if (aim) Object.assign(diagramOptions, aim);
+        else if (index === 1) Object.assign(diagramOptions, { yaw: -0.73, pitch: 0.12 });
       }
     },
     rotateSolid(screenX, screenY) {

@@ -5,7 +5,7 @@ import { dlaComparing, dlaPanels } from '../view/dla-layout.js';
 import { palettes } from './palettes.js';
 import { drawApollonian, drawCantorDust, drawExhibitPath, drawFordCircles, drawPenrose, drawPlant, drawPythagorasTree } from '../diagrams/geometric-exhibits.js';
 import { createSolidRenderer } from '../diagrams/solids.js';
-import { createLorenzRenderer } from './lorenz-renderer.js';
+import { createTrajectoryRenderer } from './trajectory-renderer.js';
 import { drawPinwheel } from '../diagrams/pinwheel.js';
 import { drawAmmannBeenker } from '../diagrams/ammann-beenker.js';
 import { drawTakagi, takagiCenter } from '../diagrams/takagi.js';
@@ -211,7 +211,7 @@ export function createClassicRenderer(canvas, onError, onRasterFrame, onDlaMeasu
   let dlaComparisonSurface;
   let dlaComparisonContext;
   const solids = new Map();
-  let drawLorenz;
+  const trajectories = new Map();
 
   function drawButterflyAxes() {
     const { width, height } = canvas;
@@ -323,7 +323,7 @@ export function createClassicRenderer(canvas, onError, onRasterFrame, onDlaMeasu
       const scale = worldSpan(name, aspect) * 2 ** -view.phase;
       if (diagrams[name].solid) {
         const zoom = 2 ** (Number(view.level) + view.phase);
-        if (name === 'lorenz') {
+        if (diagrams[name].trajectory) {
           // Let CSS scale the interaction preview. The settled frame and PNG use native pixels.
           const ratio = preview ? Math.min(1, Math.sqrt(320000 / (nativeWidth * nativeHeight))) : 1;
           const width = Math.max(1, Math.round(nativeWidth * ratio));
@@ -332,8 +332,8 @@ export function createClassicRenderer(canvas, onError, onRasterFrame, onDlaMeasu
             canvas.width = width;
             canvas.height = height;
           }
-          drawLorenz ??= createLorenzRenderer(context);
-          drawLorenz(zoom, options, geometry, preview);
+          if (!trajectories.has(name)) trajectories.set(name, createTrajectoryRenderer(context, name));
+          trajectories.get(name)(zoom, options, geometry, preview);
           return;
         }
         if (!solids.has(name)) solids.set(name, createSolidRenderer(name));

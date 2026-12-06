@@ -43,10 +43,14 @@ const nativePixels = [Infinity, Infinity];
 //   label            the button text
 //   x, y             the center, in world units (y may depend on the exhibit options)
 //   zoom             the zoom level as a power of two
+//   aim              solids only: the yaw and pitch to turn to (by default the second
+//                    highlight turns to a fixed side view)
 // Besides its texts and view, an exhibit describes how the explorer draws it:
 //   pattern          index of a screen pattern; drawn by the pattern renderers
 //   raster           computed as pixels, in the worker
 //   solid            rotated by dragging instead of panned
+//   trajectory       solid only: a flow from flows.js drawn as one trajectory on Canvas 2D,
+//                    with a time slider and playback instead of WebGL
 //   pixelBudget      raster only: the most pixels to compute as [while moving, settled]
 //   rasterPalette    raster only: 'geometry' for region colors instead of the escape ramp
 //   coarsePreview    a vector drawing with a cheaper version to show while the view moves
@@ -415,10 +419,10 @@ export const diagrams = {
     options: solidOptions, depthLabel: '反復数の設定', depthValue: (depth) => 1 + depth,
   },
   lorenz: {
-    group: 'solid', solid: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
+    group: 'solid', solid: true, trajectory: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
     detail: 'ローレンツ方程式に従って動く点の軌道です。二つの翼の間を移る様子を再生し、回転して奥行きを見られます。',
     span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [{ label: '左右の翼', x: 0, y: 0, zoom: 0 }, { label: '横から見た奥行き', x: 0, y: 0, zoom: 0.4 }],
+    highlights: [{ label: '左右の翼', x: 0, y: 0, zoom: 0 }, { label: '横から見た奥行き', x: 0, y: 0, zoom: 0.4, aim: { yaw: 1.47, pitch: 0.12 } }],
     options: { yaw: { ...solidOptions.yaw, initial: 0.12 }, pitch: { ...solidOptions.pitch, initial: 0.08 }, progress: curveProgress },
   },
 };
