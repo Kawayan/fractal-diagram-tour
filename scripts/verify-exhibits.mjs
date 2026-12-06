@@ -171,6 +171,24 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     assert.notEqual(options.get('cx'), originalOptions.get('x'));
     await afterPaint('mandelbrot', () => click('[data-action=julia-back]'));
     assert.equal(await share(), original, 'Returning changes the Mandelbrot camera');
+    if (viewport === 'mobile') {
+      await displayStage();
+      const center = await evaluate(`(() => {
+        const { left, top, width, height } = document.querySelector('#view').getBoundingClientRect();
+        return { x: left + width / 2, y: top + height / 2 };
+      })()`);
+      const fingers = (distance) => [center.x - distance, center.x + distance].map((x, id) => ({ x, y: center.y, id }));
+      await afterPaint('mandelbrot', async () => {
+        await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(24) });
+        await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(54) });
+        await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      });
+      const zoom = (hash) => {
+        const params = new URLSearchParams(hash.slice(1));
+        return Number(params.get('level')) + Number(params.get('phase'));
+      };
+      assert(zoom(await share()) > zoom(original), 'Pinching did not change the magnification');
+    }
   }
 
   for (const diagram of diagrams) {

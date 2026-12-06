@@ -28,6 +28,7 @@ const { values: options } = parseArgs({
     runs: { type: 'string', default: '10' },
     record: { type: 'boolean', default: false },
     dpr: { type: 'string', default: '1' },
+    viewport: { type: 'string', default: 'desktop' },
     'js-only': { type: 'boolean', default: false },
   },
 });
@@ -54,6 +55,9 @@ assert(!options.exhibits || (!options.preview && !options.settle && !options.ref
 assert(options.highlight === undefined || (options.exhibits && ['initial', '1', '2'].includes(options.highlight)),
   'Use --highlight initial, 1 or 2 with --exhibits');
 assert(!options.playback || (options.preview && options.record), 'Use --playback with --preview --record');
+const viewportSizes = { desktop: [1280, 900], mobile: [390, 844] };
+const viewportNames = options.viewport === 'all' ? Object.keys(viewportSizes) : [options.viewport];
+assert(viewportNames.every((name) => viewportSizes[name]), 'Use --viewport desktop, mobile or all');
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
@@ -611,9 +615,9 @@ try {
     assert.equal(status, '', status);
   }
 
-  const viewports = [['desktop', 1280, 900, inputDpr]];
+  const viewports = viewportNames.map((name) => [name, ...viewportSizes[name], inputDpr]);
   for (const [viewport, width, height, deviceScaleFactor] of viewports) {
-    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor });
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: viewport === 'mobile', deviceScaleFactor });
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url });
     await waitFor('Boolean(document.querySelector("[data-action=in]:enabled"))');
@@ -731,6 +735,7 @@ try {
     await verifySolidFallback({ cdp, evaluate, waitFor, url, diagrams });
   }
   assert.deepEqual(exceptions, []);
+  assert.deepEqual(consoleErrors, []);
 } finally {
   socket?.close();
   await stopChrome(chrome);
