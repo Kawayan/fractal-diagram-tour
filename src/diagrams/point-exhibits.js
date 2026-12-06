@@ -1,4 +1,5 @@
 import { createGumowskiMiraOrbit, gumowskiMiraBurnIn } from './gumowski-mira.js';
+import { createPlanarOrbit, planarMaps } from './planar-maps.js';
 import { timeSlicer } from './yield-task.js';
 
 export function exhibitRandom(seed) {
@@ -126,11 +127,13 @@ export async function renderPointExhibit(name, options, viewport, width, height,
   const pixels = new Uint32Array(width * height).fill(colors.at(-1));
   const density = new Uint32Array(pixels.length);
   const tints = new Float32Array(pixels.length);
-  const gumowskiMira = name === 'gumowskiMira';
-  const orbit = gumowskiMira ? createGumowskiMiraOrbit(options.mu) : createDensityOrbit(name, options?.preset);
+  let orbit, burnIn = 24;
+  if (name === 'gumowskiMira') [orbit, burnIn] = [createGumowskiMiraOrbit(options.mu), gumowskiMiraBurnIn];
+  else if (planarMaps[name]) [orbit, burnIn] = [createPlanarOrbit(name), planarMaps[name].burnIn];
+  else orbit = createDensityOrbit(name, options?.preset);
   const samples = preview ? 130000 : 2200000;
   const pause = timeSlicer(isCurrent, 8);
-  for (let i = -(gumowskiMira ? gumowskiMiraBurnIn : 24); i < samples; i++) {
+  for (let i = -burnIn; i < samples; i++) {
     const [x, y, tint] = orbit();
     const column = Math.round((x - left) / step);
     const row = Math.round((top - y) / step);

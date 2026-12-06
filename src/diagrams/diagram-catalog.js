@@ -338,6 +338,24 @@ export const diagrams = {
     highlights: [{ label: '軌道の全体', x: 0, y: 0, zoom: 0 }, { label: '帯の折り返し', x: -0.55, y: -0.25, zoom: 1.6 }],
     options: { mu: { initial: gumowskiMiraParameters[0], choices: Object.fromEntries(gumowskiMiraParameters.map((mu) => [mu, mu.toFixed(2).replace('-', '−')])) } },
   },
+  henon: {
+    group: 'growth', raster: true, drawOnInput: 'wheel', ownLayer: true, previewOnSelect: true, pixelBudget: nativePixels, maxLevel: 6n, label: 'エノン写像', english: 'Hénon Map',
+    detail: '点 (x, y) を (1 − 1.4x² + y, 0.3x) に移す写像です。軌道は細い帯に集まり、帯を拡大すると、さらに細い帯の束が現れます。',
+    span: 1.9, narrowAspect: 1.5, yScale: 1, focus: [toViewFixed(0.6313544770895048), toViewFixed(0.18940634312685142)],
+    highlights: [{ label: 'アトラクターの全体', x: 0, y: 0, zoom: 0 }, { label: '固定点のまわりの帯', x: 0.6313544770895048, y: 0.18940634312685142, zoom: 4 }],
+  },
+  ikeda: {
+    group: 'growth', raster: true, drawOnInput: 'wheel', ownLayer: true, previewOnSelect: true, pixelBudget: nativePixels, maxLevel: 5n, label: 'Ikeda写像', english: 'Ikeda Map',
+    detail: '光共振器のモデルから生まれた写像です。点を回転・縮小して少しずらす操作を繰り返し、回転角が中心からの距離で変わるため、軌道が渦を巻きます。',
+    span: 3.5, narrowAspect: 0.7, yScale: 1, centerX: toViewFixed(0.68), centerY: toViewFixed(-0.67), focus: [toViewFixed(0.68), toViewFixed(-0.67)],
+    highlights: [{ label: '渦の全体', x: 0.68, y: -0.67, zoom: 0 }, { label: '渦の内側の帯', x: 0.45, y: -0.6, zoom: 1.6 }],
+  },
+  tinkerbell: {
+    group: 'growth', raster: true, drawOnInput: 'wheel', ownLayer: true, previewOnSelect: true, pixelBudget: nativePixels, maxLevel: 5n, label: 'Tinkerbell写像', english: 'Tinkerbell Map',
+    detail: '2次式で座標を更新する写像です。軌道が羽を広げたような形に集まり、縁の近くで帯が細かく折り返します。',
+    span: 2.5, narrowAspect: 0.85, yScale: 1, centerX: toViewFixed(-0.39), centerY: toViewFixed(-0.5), focus: [toViewFixed(-0.39), toViewFixed(-0.5)],
+    highlights: [{ label: '羽の全体', x: -0.39, y: -0.5, zoom: 0 }, { label: '羽の重なり', x: -0.2, y: -1.2, zoom: 1.8 }],
+  },
   plant: {
     group: 'growth', maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n],
     highlights: [{ label: '株の全体', x: 0, y: 0, zoom: 0 }, { label: '枝の分かれ目', x: 0, y: 0.1, zoom: 1.6 }],

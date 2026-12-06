@@ -33,6 +33,9 @@ const renderers = {
   dejong: renderPoints,
   clifford: renderPoints,
   gumowskiMira: renderPoints,
+  henon: renderPoints,
+  ikeda: renderPoints,
+  tinkerbell: renderPoints,
   butterfly: ({ width, height, preview, palette }, viewport, isCurrent) =>
     renderButterfly(viewport, width, height, preview, makeColorRamp(palette), isCurrent),
   hyperbolic: ({ options, width, height, preview, palette }, viewport, isCurrent) =>
