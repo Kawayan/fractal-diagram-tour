@@ -28,6 +28,8 @@ const { values: options } = parseArgs({
     runs: { type: 'string', default: '10' },
     record: { type: 'boolean', default: false },
     dpr: { type: 'string', default: '1' },
+    viewport: { type: 'string', default: 'desktop' },
+    load: { type: 'boolean', default: false },
     'js-only': { type: 'boolean', default: false },
   },
 });
@@ -49,11 +51,15 @@ assert(Number.isFinite(wheelDelta) && wheelDelta > 0, 'Expected a positive wheel
 assert(!(options.settle && options.record), 'Use --record with the input benchmark');
 assert(!(options.settle && options.preview), 'Choose either --settle or --preview');
 assert(!options.restart || options.preview, 'Use --restart with --preview');
-assert(!options.standalone || ((options.preview || options.exhibits) && !options.ref && !options['js-only']), 'Use --standalone with --preview or --exhibits on the working tree');
+assert(!options.standalone || ((options.preview || options.exhibits || options.load) && !options.ref && !options['js-only']), 'Use --standalone with --preview, --exhibits or --load on the working tree');
+assert(!options.load || (!options.preview && !options.settle && !options.exhibits && !options.record), 'Use --load on its own');
 assert(!options.exhibits || (!options.preview && !options.settle && !options.ref && diagrams.every((name) => exhibitNames.includes(name))), 'Use --exhibits with the working expansion figures');
 assert(options.highlight === undefined || (options.exhibits && ['initial', '1', '2'].includes(options.highlight)),
   'Use --highlight initial, 1 or 2 with --exhibits');
 assert(!options.playback || (options.preview && options.record), 'Use --playback with --preview --record');
+const viewportSizes = { desktop: [1280, 900], mobile: [390, 844] };
+const viewportNames = options.viewport === 'all' ? Object.keys(viewportSizes) : [options.viewport];
+assert(viewportNames.every((name) => viewportSizes[name]), 'Use --viewport desktop, mobile or all');
 
 const hooks = {
   'explorer.js': [['    const zoomLevel = isPattern()', '    globalThis.benchDraw?.();']],
@@ -464,6 +470,23 @@ async function verifyPlayback(pattern = false) {
   }
 }
 
+// Record when the page first paints and when the explorer accepts input.
+function installLoadObserver() {
+  const times = window.loadTimes = {};
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      if (entry.name === 'first-contentful-paint') times.paint = entry.startTime;
+    }
+  }).observe({ type: 'paint', buffered: true });
+  addEventListener('DOMContentLoaded', () => { times.domContentLoaded = performance.now(); });
+  const check = () => {
+    if (!document.querySelector('[data-action=in]:enabled')) return requestAnimationFrame(check);
+    times.ready = performance.now();
+    times.requests = performance.getEntriesByType('resource').length + 1;
+  };
+  requestAnimationFrame(check);
+}
+
 async function stopChrome(chrome) {
   if (!chrome?.pid || chrome.exitCode !== null || chrome.signalCode !== null) return;
   const stopped = once(chrome, 'exit');
@@ -526,7 +549,10 @@ let url = `http://127.0.0.1:${server.address().port}${pagesPath}`;
 let chrome;
 let socket;
 try {
-  if (options.standalone) {
+  if (options.standalone && options.load) {
+    // Measure the distributed file itself, without benchmark hooks.
+    url = new URL('fractal-explorer.html', root).href;
+  } else if (options.standalone) {
     const { buildStandalone } = await import('./build-standalone.mjs');
     const page = join(profile, 'fractal-explorer.html');
     await writeFile(page, await buildStandalone({ transformSource: instrumentSource }));
@@ -552,6 +578,11 @@ try {
   await cdp('Page.addScriptToEvaluateOnNewDocument', {
     source: `(${installInputRecorder.toString()})(${options.record}, ${options.preview}, ${wheelDelta}, ${profileRaster}, ${profileLogistic})`,
   });
+  if (options.load) {
+    await cdp('Network.enable');
+    await cdp('Network.setCacheDisabled', { cacheDisabled: true });
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${installLoadObserver.toString()})()` });
+  }
   const chromeInfo = await (await fetch(`${debugging}/json/version`)).json();
   console.log(chromeInfo.Browser);
 
@@ -611,12 +642,31 @@ try {
     assert.equal(status, '', status);
   }
 
-  const viewports = [['desktop', 1280, 900, inputDpr]];
+  const viewports = viewportNames.map((name) => [name, ...viewportSizes[name], inputDpr]);
   for (const [viewport, width, height, deviceScaleFactor] of viewports) {
-    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor });
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: viewport === 'mobile', deviceScaleFactor });
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url });
     await waitFor('Boolean(document.querySelector("[data-action=in]:enabled"))');
+    if (options.load) {
+      const samples = [];
+      for (let run = 0; run < runs; run++) {
+        await cdp('Page.navigate', { url: 'about:blank' });
+        await waitFor('location.href === "about:blank"');
+        await cdp('Page.navigate', { url });
+        await waitFor('window.loadTimes?.ready !== undefined && window.loadTimes?.paint !== undefined');
+        samples.push(await evaluate('window.loadTimes'));
+      }
+      const median = (key) => {
+        const ordered = samples.map((sample) => sample[key]).sort((a, b) => a - b);
+        return roundMs((ordered[Math.floor((ordered.length - 1) / 2)] + ordered[Math.floor(ordered.length / 2)]) / 2);
+      };
+      console.log(JSON.stringify({
+        viewport, dpr: deviceScaleFactor, standalone: options.standalone, runs,
+        median: Object.fromEntries(Object.keys(samples[0]).map((key) => [key, median(key)])),
+      }));
+      continue;
+    }
     if (options.exhibits) {
       await runExhibitSmoke({ cdp, evaluate, waitFor, drive, startRecording, stopRecording, verifyPlayback,
         diagrams, viewport, duration, recording: options.record, standalone: options.standalone, highlight: options.highlight });
@@ -727,6 +777,8 @@ try {
       }));
     }
   }
+  // The WebGL fallback check below reports the missing context as an error on purpose.
+  assert.deepEqual(consoleErrors, []);
   if (options.exhibits && diagrams.some(isSolidExhibit)) {
     await verifySolidFallback({ cdp, evaluate, waitFor, url, diagrams });
   }

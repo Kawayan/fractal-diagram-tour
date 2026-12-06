@@ -73,12 +73,14 @@
 - `src/rendering/` が描画を担当し、`src/rendering/raster/` にピクセル描画、要求の管理、Workerの入口があります。Three.jsは `vendor/` に同梱しています。
 - 通常版は `src/rendering/raster/raster-worker.js` をモジュールWorkerとして起動します。マンデルブロ集合の通常倍率ではWorkerが `native/mandelbrot.wasm` を読み込みます。Wasmが使えない場合はWorker内でJavaScriptに切り替え、Workerが使えない場合はメインスレッドで描画します。
 - `fractal-explorer.html` は画面とWorkerをそれぞれesbuildでバンドルし、Three.jsとWasmも埋め込んだ単体版です。再生成には初回に `npm ci` を実行し、変更後は `node scripts/build-standalone.mjs` を実行します。
-- Node.js 22以降で `node --test` を実行すると、深いズーム、共有リンク、ニュートン法の根、拡散律速凝集の再現性とフラクタル次元、ホフスタッターの蝶のエネルギー帯などを検証できます。
+- Node.js 22以降で `node --test` を実行すると、深いズーム、共有リンク（過去の版で作ったリンクを含む）、ニュートン法の根、拡散律速凝集の再現性とフラクタル次元、ホフスタッターの蝶のエネルギー帯などを検証できます。
 - Chromeをインストールした環境で `node scripts/benchmark-input.mjs` を実行すると、8図形の入力追従を計測できます。Chromeのパスは `--chrome` で指定できます。
 - `node scripts/benchmark-input.mjs --settle` で、マンデルブロ集合の操作終了後に精細画像が表示されるまでの時間と、その内訳を計測できます。
 - `node scripts/benchmark-input.mjs --record --diagram mandelbrot --dpr 2` で、録画中の入力追従を計測できます。`--js-only` を付けると計算をJavaScriptに切り替えて比較できます。
 - `node scripts/benchmark-input.mjs --preview --dpr 2` で、マンデルブロ集合をドラッグした位置がCanvasに描画されるまでを計測できます。`--record` を付けると録画しながら測定します。
-- `node scripts/benchmark-input.mjs --exhibits` で全64図形の操作と保存を確認できます。`--record` で動画の再生、`--standalone` でオフラインの単体HTML版も検証できます。個別の図形は `--diagram` で指定できます。`--highlight initial`、`--highlight 1`、`--highlight 2` で、ドラッグとズームをそれぞれ同じ開始位置から計測します。Worker描画では最後の入力から精細描画までの時間も記録します。
+- `node scripts/benchmark-input.mjs --exhibits` で全64図形の操作と保存を確認できます。`--record` で動画の再生、`--standalone` でオフラインの単体HTML版も検証できます。個別の図形は `--diagram` で指定できます。`--highlight initial`、`--highlight 1`、`--highlight 2` で、ドラッグとズームをそれぞれ同じ開始位置から計測します。Worker描画では最後の入力から精細描画までの時間も記録します。`--viewport mobile` でモバイル相当（390 × 844）の画面、`--viewport all` で両方の画面を確認します。
+- `node scripts/benchmark-input.mjs --load` で、初回の描画と操作できるようになるまでの時間を計測できます。`--standalone` を付けると配布用の `fractal-explorer.html` をそのまま開きます。基準値は [docs/performance-baseline.md](docs/performance-baseline.md) にあります。
+- `node scripts/capture-share-fixtures.mjs <タグ>` で、その版の共有リンクの例を `tests/fixtures/` に保存できます。`node --test` は、保存した過去の版のリンクが今も同じ構図と設定で開けることを確かめます。
 
 RustのバージョンとWebAssemblyターゲットは `rust-toolchain.toml` で指定しています。Rustupを利用できる環境で、次の手順でWebAssemblyと単体版を再生成します。
 
@@ -91,7 +93,7 @@ node --test
 
 [GitHub Actions](.github/workflows/ci.yml) はPRと `main` へのプッシュで同じ手順を実行し、再生成したWebAssemblyと単体HTMLがコミット内のファイルと一致することを確認します。
 
-Chromeのスモークテストでは、通常版とオフライン単体HTML版をデスクトップ相当の画面で開きます。ゴスパー曲線の繰り返し再生、ペンローズ・タイルのドラッグ、四面体とマンデルバルブの回転、四元数ジュリア集合の断面の切り替え、クライン群の極限集合の群の切り替え、マスキット・スライスから極限集合を開く操作、双曲タイリングのタイルの切り替え、ジュリア集合の選択・共有を確認します。
+Chromeのスモークテストでは、通常版とオフライン単体HTML版をデスクトップ相当の画面で開き、全図形の表示、見どころへの移動、操作、PNG保存、共有リンクの復元を確認します。コンソールにエラーが出た場合も失敗にします。あわせて、ゴスパー曲線の繰り返し再生、ペンローズ・タイルのドラッグ、四面体とマンデルバルブの回転、四元数ジュリア集合の断面の切り替え、クライン群の極限集合の群の切り替え、マスキット・スライスから極限集合を開く操作、双曲タイリングのタイルの切り替え、ジュリア集合の選択・共有を確認します。モバイル相当の画面では、代表的な6図形と、マンデルブロ集合のピンチ操作による拡大を確認します。
 
 入力追従の計測では、各図形でドラッグとズームを33 ms間隔で送り、予定した入力時刻から描画処理が戻るまでの95パーセンタイル（p95）を記録します。目安はデスクトップ相当で32 msです。`--ref <コミット>` を付けると、そのコミットを同じ条件で計測して比較できます。版ごとの計測結果は [CHANGELOG.md](CHANGELOG.md) にあります。
 
