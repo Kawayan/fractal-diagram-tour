@@ -297,6 +297,24 @@ export const diagrams = {
     group: 'complex', raster: true, maxLevel: 35n, label: 'フェニックス', english: 'Phoenix Fractal', detail: '二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。', span: 3.45, yScale: 1, focus: [0n, 0n],
     highlights: [{ label: '羽根の全体', x: 0, y: 0, zoom: 0 }, { label: '羽根の境界', x: 0.36, y: 0.35, zoom: 1.6 }],
   },
+  celtic: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'ケルト', english: 'Celtic Mandelbrot',
+    detail: '二乗した複素数の実部だけを絶対値に変えます。実軸の上ではマンデルブロ集合と同じ計算になり、上下の縁は組みひものように折れ曲がります。',
+    span: 3.6, narrowAspect: 0.75, yScale: 1, centerX: toViewFixed(-0.8), focus: [toViewFixed(-1.4706), toViewFixed(0.6403)],
+    highlights: [{ label: '組みひもの縁', x: -0.8, y: 0, zoom: 0 }, { label: '左上の小さな島', x: -1.4706, y: 0.6403, zoom: 5 }],
+  },
+  buffalo: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'バッファロー', english: 'Buffalo Fractal',
+    detail: '二乗した複素数の実部と虚部の両方を絶対値に変えます。バーニングシップと同じ向きに描くと、角を持つ獣の頭のような輪郭が現れます。',
+    span: 2.6, narrowAspect: 1, yScale: 1, centerX: toViewFixed(-0.8), centerY: toViewFixed(0.62), focus: [toViewFixed(-0.8871), toViewFixed(1.5307)],
+    highlights: [{ label: '角のある頭', x: -0.8, y: 0.62, zoom: 0 }, { label: '頭の上の小さな島', x: -0.8871, y: 1.5307, zoom: 5 }],
+  },
+  lambda: {
+    group: 'complex', raster: true, maxLevel: 35n, label: 'ラムダ集合', english: 'Lambda Set',
+    detail: 'ロジスティック写像 z ↦ λz(1 − z) を臨界点 1/2 から繰り返し、軌道が発散しない λ を描きます。λ = 1 を中心に左右対称な、二つのマンデルブロ集合が背中合わせになった形です。',
+    span: 2.9, narrowAspect: 2.2, yScale: 1, centerX: toViewFixed(1), focus: [toViewFixed(3.8319), 0n],
+    highlights: [{ label: '背中合わせの二つの集合', x: 1, y: 0, zoom: 0 }, { label: '右端の小さな集合', x: 3.8319, y: 0, zoom: 5.5 }],
+  },
   nova: {
     group: 'complex', raster: true, maxLevel: 35n, label: 'Novaフラクタル', english: 'Nova Fractal',
     detail: 'z³ = 1 を解くニュートン法の1歩ごとに複素数 c を加えます。収束するまでの回数で色を付け、収束しない点を暗く描きます。',

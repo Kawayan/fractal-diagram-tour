@@ -118,7 +118,7 @@
   <main class="shell">
     <header>
       <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.6.2</span></div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.6.3</span></div>
         <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
       </div>
       <div class="zoom-readout">
@@ -5229,21 +5229,24 @@ x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscape
 const{left,top,step}=shallowViewport(view,scale2,width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=0;
 let y2=0;for(let i2=0;i2<iterations;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(i2,magnitude);y2=cy-2*Math.abs(
 x2*y2);x2=xx-yy+cx}return null}}function createComplexVariant(name,view,scale2,width,height,iterations,options){const{left,top,step}=shallowViewport(view,scale2,
-width,height);const power=options?.power??2;return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=top-(row+dy/4)*step;let x2=name==="phoenix"?
-px:0;let y2=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i2=0;i2<iterations;i2++){const xx=x2*x2,yy=y2*y2;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(
+width,height);const power=options?.power??2;if(name==="lambda")return(column,row,dx=0,dy=0)=>{const lx=left+(column+dx/4)*step;const ly=top-(row+dy/4)*step;let x2=.5,
+y2=0;for(let i2=0;i2<iterations;i2++){const magnitude=x2*x2+y2*y2;if(magnitude>16)return smoothEscape(i2,magnitude);const re2=x2-x2*x2+y2*y2,im=y2-2*x2*y2;[x2,y2]=
+[lx*re2-ly*im,lx*im+ly*re2]}return null};return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=top-(row+dy/4)*step;let x2=name==="phoenix"?px:
+0;let y2=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i2=0;i2<iterations;i2++){const xx=x2*x2,yy=y2*y2;const magnitude=xx+yy;if(magnitude>16)return smoothEscape(
 i2,magnitude);let re2=xx-yy,im=2*x2*y2;for(let degree=2;degree<power;degree++)[re2,im]=[re2*x2-im*y2,re2*y2+im*x2];if(name==="phoenix"){[x2,y2,previousX,previousY]=
-[re2+.5667-.5*previousX,im-.5*previousY,x2,y2]}else{x2=re2+px;y2=(name==="tricorn"?-im:im)+py}}return null}}function createNewtonSampler(view,scale2,width,height,iterations,degree){
-const{left,top,step}=shallowViewport(view,scale2,width,height);const limit=Math.min(iterations,120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},
-(_2,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<
-limit;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root2=(degree+
-Math.round(Math.atan2(y2,x2)/sector))%degree;const[rx,ry]=roots[root2];if((x2-rx)**2+(y2-ry)**2<1e-12)return root2+.85/(1+i2*.08)}let re2=xx-yy,im=2*x2*y2;for(let exponent=2;exponent<
-degree-1;exponent++)[re2,im]=[re2*x2-im*y2,re2*y2+im*x2];const denominator=degree*(re2*re2+im*im);y2=(degree-1)*y2/degree-im/denominator;x2=(degree-1)*x2/degree+
-re2/denominator}return null}}function createNovaSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,width,height);const limit=Math.
-min(iterations,400);const tolerance=1e-12;return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=1;let y2=0;for(let i2=0;i2<
-limit;i2++){const xx=x2*x2,yy=y2*y2;const r2=xx+yy;if(r2===0||r2>1e12)return null;const inverseX=(xx-yy)/(r2*r2),inverseY=-2*x2*y2/(r2*r2);const nextX=x2-(x2/3-
-inverseX/3)+cx;const nextY=y2-(y2/3-inverseY/3)+cy;const moved=(nextX-x2)**2+(nextY-y2)**2;x2=nextX;y2=nextY;if(moved<tolerance)return i2+1-Math.log2(Math.max(1,
-Math.log(moved)/Math.log(tolerance)))}return null}}function createMagnetSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,
-width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){const magnitude=x2*
+[re2+.5667-.5*previousX,im-.5*previousY,x2,y2]}else{x2=(name==="celtic"||name==="buffalo"?Math.abs(re2):re2)+px;y2=(name==="tricorn"?-im:name==="buffalo"?-Math.
+abs(im):im)+py}}return null}}function createNewtonSampler(view,scale2,width,height,iterations,degree){const{left,top,step}=shallowViewport(view,scale2,width,height);
+const limit=Math.min(iterations,120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},(_2,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);
+return(column,row,dx=0,dy=0)=>{let x2=left+(column+dx/4)*step;let y2=top-(row+dy/4)*step;for(let i2=0;i2<limit;i2++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+
+yy;if(magnitude===0||!Number.isFinite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root2=(degree+Math.round(Math.atan2(y2,x2)/sector))%degree;const[
+rx,ry]=roots[root2];if((x2-rx)**2+(y2-ry)**2<1e-12)return root2+.85/(1+i2*.08)}let re2=xx-yy,im=2*x2*y2;for(let exponent=2;exponent<degree-1;exponent++)[re2,im]=
+[re2*x2-im*y2,re2*y2+im*x2];const denominator=degree*(re2*re2+im*im);y2=(degree-1)*y2/degree-im/denominator;x2=(degree-1)*x2/degree+re2/denominator}return null}}
+function createNovaSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,width,height);const limit=Math.min(iterations,400);
+const tolerance=1e-12;return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=1;let y2=0;for(let i2=0;i2<limit;i2++){
+const xx=x2*x2,yy=y2*y2;const r2=xx+yy;if(r2===0||r2>1e12)return null;const inverseX=(xx-yy)/(r2*r2),inverseY=-2*x2*y2/(r2*r2);const nextX=x2-(x2/3-inverseX/3)+
+cx;const nextY=y2-(y2/3-inverseY/3)+cy;const moved=(nextX-x2)**2+(nextY-y2)**2;x2=nextX;y2=nextY;if(moved<tolerance)return i2+1-Math.log2(Math.max(1,Math.log(moved)/
+Math.log(tolerance)))}return null}}function createMagnetSampler(view,scale2,width,height,iterations){const{left,top,step}=shallowViewport(view,scale2,width,height);
+return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x2=0;let y2=0;for(let i2=0;i2<iterations;i2++){const magnitude=x2*
 x2+y2*y2;if(magnitude>1e4)return smoothEscape(i2,magnitude);if((x2-1)**2+y2*y2<1e-10)return null;const numeratorX=x2*x2-y2*y2+cx-1,numeratorY=2*x2*y2+cy;const denominatorX=2*
 x2+cx-2,denominatorY=2*y2+cy;const norm=denominatorX*denominatorX+denominatorY*denominatorY;if(norm===0)return null;const qx=(numeratorX*denominatorX+numeratorY*
 denominatorY)/norm;const qy=(numeratorY*denominatorX-numeratorX*denominatorY)/norm;x2=qx*qx-qy*qy;y2=2*qx*qy}return null}}async function renderMandelbrotWasm(kernel,{
@@ -5255,24 +5258,24 @@ kernel.memory.buffer,kernel.mandelbrot_pixels(frame),width*height*4).slice().buf
 name,options})=>createComplexVariant(name,view,scale2,width,height,iterations,options);var samplers={mandelbrot:createShallowSampler,julia:(view,scale2,width,height,iterations,{
 options})=>options?createJuliaSampler(view,scale2,width,height,iterations,options):createShallowSampler(view,scale2,width,height,iterations),ship:createShipSampler,
 newton:(view,scale2,width,height,iterations,{options})=>createNewtonSampler(view,scale2,width,height,iterations,options?.degree??3),nova:createNovaSampler,magnet:createMagnetSampler,
-multibrot:variantSampler,tricorn:variantSampler,phoenix:variantSampler};async function renderEscapeTime({name="mandelbrot",options,view,scale:scale2,palette,width,
-height,preview},isCurrent,kernel,onKernelError){const quadratic=name==="mandelbrot"||name==="julia";const deep=quadratic&&view.level>=deepMandelbrotLevel;const level=Number(
-view.level);const iterations=deep?Math.max(640,Math.ceil(135+3*level)):Math.round(135+12*Math.max(0,level+view.phase));const newtonDegree=options?.degree??3;const colors=makeColorRamp(
-palette);if(name==="mandelbrot"&&!deep&&kernel){try{return await renderMandelbrotWasm(kernel,{view,scale:scale2,palette,width,height,preview},iterations,colors,
-isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}const pixels=new Uint32Array(width*height);const sample=deep?createDeepSampler(view,scale2,width,height,
-iterations,name==="julia"?options:void 0):(samplers[name]??createShallowSampler)(view,scale2,width,height,iterations,{name,options});const bands=colors.length-1;
-const frequency=palette.frequency??.28;const offset3=palette.offset??0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.
-max(0,Math.min(1,(level-Number(deepMandelbrotLevel))/24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(
-0,value);return Math.log1p(escape)+detail*escape};const colorIndex=value=>{if(value===-1)return bands;if(name==="newton"){const root2=Math.floor(value);return Math.
-floor(bands*(.02+(root2+(value-root2)*.8)*.45/newtonDegree))}const phase=value*frequency+offset3;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};
-const pause=timeSlicer(isCurrent,8);for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;const value=tone(sample(
-column,row));pixels[index]=colors[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%8===0&&!await pause())return}if(!await pause())return}if(tones){
-const output=new Uint8Array(pixels.buffer);const ramp=new Uint8Array(colors.buffer);const differs=(a2,b2)=>Math.abs(a2-b2)>.14;for(let row=0;row<height;row++){for(let column=0;column<
-width;column++){const index=row*width+column;const value=tones[index];const acrossX=column>0&&differs(value,tones[index-1])||column+1<width&&differs(value,tones[index+
-1]);const acrossY=row>0&&differs(value,tones[index-width])||row+1<height&&differs(value,tones[index+width]);if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal2=(column+
-row)%2===0?1:-1;const dy=acrossY?diagonal2:0;const a2=4*colorIndex(tone(sample(column,row,-dx,-dy)));const b2=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<
-3;channel++){const address=index*4+channel;output[address]=2*output[address]+ramp[a2+channel]+ramp[b2+channel]+2>>2}}if(deep&&column%8===0&&!await pause())return}
-if(!await pause())return}}return pixels.buffer}var ccaParticles=1e4;var ccaBox=394;var checkpointInterval=64;var checkpointWork=5e5;function nextRandom(state){state.rng=state.rng+1831565813>>>0;let mixed=Math.
+multibrot:variantSampler,tricorn:variantSampler,phoenix:variantSampler,celtic:variantSampler,buffalo:variantSampler,lambda:variantSampler};async function renderEscapeTime({
+name="mandelbrot",options,view,scale:scale2,palette,width,height,preview},isCurrent,kernel,onKernelError){const quadratic=name==="mandelbrot"||name==="julia";const deep=quadratic&&
+view.level>=deepMandelbrotLevel;const level=Number(view.level);const iterations=deep?Math.max(640,Math.ceil(135+3*level)):Math.round(135+12*Math.max(0,level+view.
+phase));const newtonDegree=options?.degree??3;const colors=makeColorRamp(palette);if(name==="mandelbrot"&&!deep&&kernel){try{return await renderMandelbrotWasm(kernel,
+{view,scale:scale2,palette,width,height,preview},iterations,colors,isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}const pixels=new Uint32Array(width*
+height);const sample=deep?createDeepSampler(view,scale2,width,height,iterations,name==="julia"?options:void 0):(samplers[name]??createShallowSampler)(view,scale2,
+width,height,iterations,{name,options});const bands=colors.length-1;const frequency=palette.frequency??.28;const offset3=palette.offset??0;const tones=!preview&&
+view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-Number(deepMandelbrotLevel))/24))*.047;const tone=value=>{
+if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log1p(escape)+detail*escape};const colorIndex=value=>{if(value===
+-1)return bands;if(name==="newton"){const root2=Math.floor(value);return Math.floor(bands*(.02+(root2+(value-root2)*.8)*.45/newtonDegree))}const phase=value*frequency+
+offset3;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};const pause=timeSlicer(isCurrent,8);for(let row=0;row<height;row++){for(let column=0;column<
+width;column++){const index=row*width+column;const value=tone(sample(column,row));pixels[index]=colors[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%
+8===0&&!await pause())return}if(!await pause())return}if(tones){const output=new Uint8Array(pixels.buffer);const ramp=new Uint8Array(colors.buffer);const differs=(a2,b2)=>Math.
+abs(a2-b2)>.14;for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;const value=tones[index];const acrossX=column>
+0&&differs(value,tones[index-1])||column+1<width&&differs(value,tones[index+1]);const acrossY=row>0&&differs(value,tones[index-width])||row+1<height&&differs(value,
+tones[index+width]);if(acrossX||acrossY){const dx=acrossX?1:0;const diagonal2=(column+row)%2===0?1:-1;const dy=acrossY?diagonal2:0;const a2=4*colorIndex(tone(sample(
+column,row,-dx,-dy)));const b2=4*colorIndex(tone(sample(column,row,dx,dy)));for(let channel=0;channel<3;channel++){const address=index*4+channel;output[address]=
+2*output[address]+ramp[a2+channel]+ramp[b2+channel]+2>>2}}if(deep&&column%8===0&&!await pause())return}if(!await pause())return}}return pixels.buffer}var ccaParticles=1e4;var ccaBox=394;var checkpointInterval=64;var checkpointWork=5e5;function nextRandom(state){state.rng=state.rng+1831565813>>>0;let mixed=Math.
 imul(state.rng^state.rng>>>15,state.rng|1);mixed^=mixed+Math.imul(mixed^mixed>>>7,mixed|61);return((mixed^mixed>>>14)>>>0)/2**32}var wrap=value=>(value%ccaBox+ccaBox)%
 ccaBox;function createCcaState(seed){const state={rng:seed>>>0,x:new Int32Array(ccaParticles),y:new Int32Array(ccaParticles),wx:new Int32Array(ccaParticles),wy:new Int32Array(
 ccaParticles),label:new Int32Array(ccaParticles),contacts:[],work:0,grid:new Int32Array(ccaBox*ccaBox).fill(-1),members:[],clusters:[],merges:0,checkpoints:[]};
@@ -5524,8 +5527,17 @@ x:.65,y:.05,zoom:1.8}],options:{power:iterationDegree}},tricorn:{group:"complex"
 素共役を取ってから二乗すると、3本の角を持つ形が現れます。",span:3.9,yScale:1,focus:[-viewUnit,0n],highlights:[{label:"三つの角",
 x:-.25,y:0,zoom:0},{label:"左の角の先端",x:-1.7,y:0,zoom:2}]},phoenix:{group:"complex",raster:true,maxLevel:35n,label:"フェニックス",english:"Phoeni\
 x Fractal",detail:"二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。",span:3.45,yScale:1,focus:[0n,0n],highlights:[
-{label:"羽根の全体",x:0,y:0,zoom:0},{label:"羽根の境界",x:.36,y:.35,zoom:1.6}]},nova:{group:"complex",raster:true,maxLevel:35n,label:"Novaフラクタル",
-english:"Nova Fractal",detail:"z³ = 1 を解くニュートン法の1歩ごとに複素数 c を加えます。収束するまでの回数で色を付け、収束しない点を暗く描きます。",
+{label:"羽根の全体",x:0,y:0,zoom:0},{label:"羽根の境界",x:.36,y:.35,zoom:1.6}]},celtic:{group:"complex",raster:true,maxLevel:35n,label:"ケルト",english:"\
+Celtic Mandelbrot",detail:"二乗した複素数の実部だけを絶対値に変えます。実軸の上ではマンデルブロ集合と同じ計算になり、上下の縁は組みひものように折れ曲がります。",
+span:3.6,narrowAspect:.75,yScale:1,centerX:toViewFixed(-.8),focus:[toViewFixed(-1.4706),toViewFixed(.6403)],highlights:[{label:"組みひもの縁",x:-.8,y:0,zoom:0},
+{label:"左上の小さな島",x:-1.4706,y:.6403,zoom:5}]},buffalo:{group:"complex",raster:true,maxLevel:35n,label:"バッファロー",english:"Buffalo Fractal",
+detail:"二乗した複素数の実部と虚部の両方を絶対値に変えます。バーニングシップと同じ向きに描くと、角を持つ獣の頭のような輪郭が現れます。",
+span:2.6,narrowAspect:1,yScale:1,centerX:toViewFixed(-.8),centerY:toViewFixed(.62),focus:[toViewFixed(-.8871),toViewFixed(1.5307)],highlights:[{label:"角のある頭",
+x:-.8,y:.62,zoom:0},{label:"頭の上の小さな島",x:-.8871,y:1.5307,zoom:5}]},lambda:{group:"complex",raster:true,maxLevel:35n,label:"ラムダ集合",english:"\
+Lambda Set",detail:"ロジスティック写像 z ↦ λz(1 − z) を臨界点 1/2 から繰り返し、軌道が発散しない λ を描きます。λ = 1 を中心に左右対称な、二つのマンデルブロ集合が背中合わせになった形です。",
+span:2.9,narrowAspect:2.2,yScale:1,centerX:toViewFixed(1),focus:[toViewFixed(3.8319),0n],highlights:[{label:"背中合わせの二つの集合",x:1,y:0,zoom:0},
+{label:"右端の小さな集合",x:3.8319,y:0,zoom:5.5}]},nova:{group:"complex",raster:true,maxLevel:35n,label:"Novaフラクタル",english:"Nova Fractal",detail:"\
+z³ = 1 を解くニュートン法の1歩ごとに複素数 c を加えます。収束するまでの回数で色を付け、収束しない点を暗く描きます。",
 span:3,yScale:1,focus:[toViewFixed(-.657),0n],highlights:[{label:"馬蹄形の縁",x:-.32,y:0,zoom:2},{label:"アンテナ上の小さな集合",x:-.657,y:0,zoom:6.5}]},
 magnet:{group:"complex",raster:true,maxLevel:35n,label:"Magnetフラクタル",english:"Magnet Fractal",detail:"磁性体のモデルから生まれた有理関数の反復です。発散する点を色分けし、z = 1 に収束する点を暗\
 く描きます。",span:5.6,yScale:1,centerX:toViewFixed(1.35),focus:[toViewFixed(1.72),0n],highlights:[{label:"泡の連なり",x:1.35,y:0,zoom:0},{label:"大きな\
@@ -5941,515 +5953,525 @@ el:"四隅の島",x:0,y:0,zoom:0},{label:"左上の小さな島",x:-.91,y:.91,zo
 wer:iterationDegree}},tricorn:{group:"complex",raster:true,maxLevel:35n,label:"トライコーン",english:"Tricorn",detail:"複\\\n素共役を取ってから二乗すると、3本の角を持つ形が現れます。",span:3.9,ySca\
 le:1,focus:[-viewUnit,0n],highlights:[{label:"三つの角",\nx:-.25,y:0,zoom:0},{label:"左の角の先端",x:-1.7,y:0,zoom:2}]},phoenix:{group:"complex",raster:true,maxLevel:35n,l\
 abel:"フェニックス",english:"Phoeni\\\nx Fractal",detail:"二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。",span:3.45,yScale:1,focus:[0n,0n],highlights:[\n{label:"羽根の全体",x:0,y:0,zoom:0\
-},{label:"羽根の境界",x:.36,y:.35,zoom:1.6}]},nova:{group:"complex",raster:true,maxLevel:35n,label:"Novaフラクタル",\nenglish:"Nova Fractal",detail:"z³ = 1 を解くニュートン法の1歩ごとに\
-複素数 c を加えます。収束するまでの回数で色を付け、収束しない点を暗く描きます。",\nspan:3,yScale:1,focus:[toViewFixed(-.657),0n],highlights:[{label:"馬蹄形の縁",x:-.32,y:0,zoom:2},{label:"アンテナ上の小さな集合",x:-\
-.657,y:0,zoom:6.5}]},\nmagnet:{group:"complex",raster:true,maxLevel:35n,label:"Magnetフラクタル",english:"Magnet Fractal",detail:"磁性体のモデルから生まれた有理関数の反復です。発散する点を色分けし、z \
-= 1 に収束する点を暗\\\nく描きます。",span:5.6,yScale:1,centerX:toViewFixed(1.35),focus:[toViewFixed(1.72),0n],highlights:[{label:"泡の連なり",x:1.35,y:0,zoom:0},{label:"大きな\\\n円の縁",x\
-:1.72,y:0,zoom:3}]},buddha:{group:"complex",raster:true,maxLevel:4n,label:"ブッダブロ",english:"Buddhabrot",detail:"発散する軌道が通った位置を数え、光の密度で表示します。",\nspan:3.8,yScale:1,f\
-ocus:[0n,0n],highlights:[{label:"軌道の全体",x:0,y:0,zoom:0},{label:"光が集まる中心",x:0,y:-.3,zoom:1.65}],options:{samples:{initial:36e3,\nmin:2e3,max:144e3,integer:true}}}\
-,lyapunov:{group:"growth",raster:true,previewOnSelect:true,pixelBudget:[18e3,24e4],maxLevel:8n,label:"Markus–Lyapunovフラクタル",\nenglish:"Markus–Lyapunov Fractal",d\
-etail:"横軸の係数Aと縦軸の係数Bを交互に使い、ロジスティック写像の安定域を明るく、カオス域を暗く描きます。",\nspan:1.55,yScale:1,focus:[toViewFixed(3.22),toViewFixed(3.22)],narrowAspect:.9,highlights:[{label:"安\
-定域とカオス域",x:3.22,y:3.22,zoom:0},{label:"帯が交わる\\\n境界",x:3.52,y:3.57,zoom:2.6}]},logisticBifurcation:{group:"growth",raster:true,drawOnInput:"wheel",ownLayer:true,pi\
-xelBudget:[36e3,Infinity],maxLevel:10n,label:"\\\nロジスティック写像の分岐図",english:"Logistic Map Bifurcation Diagram",detail:"横軸は係数 r、縦軸は x です。x を r × x × (1 − x) で繰り返し更新し、\
-最初の反復を除いた値を描きます。枝が倍に増え\\\n、カオスの帯の中にも周期が現れます。",span:1.7,narrowAspect:1,yScale:1,centerX:toViewFixed(3.25),centerY:toViewFixed(.5),focus:[toViewFixed(3.55),\ntoViewF\
-ixed(.63)],highlights:[{label:"周期倍分岐",x:3.26,y:.66,zoom:1.1},{label:"周期3の窓・中央の枝",x:3.838,y:.51,zoom:5.1}]},dejong:{group:"gro\\\nwth",raster:true,previewOnSelect:\
-true,maxLevel:5n,label:"ピーター・デ・ヨング",english:"Peter de Jong Attractor",detail:"正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。",\nspan:2.9,yScale:1,focus:[0n,0n],highlights:[{label\
-:"重なる軌道",x:0,y:0,zoom:0},{label:"密度の高い帯",x:.42,y:.38,zoom:1.6}]},clifford:{group:"growth",\nraster:true,previewOnSelect:true,maxLevel:5n,label:"Cliffordアトラクター",e\
-nglish:"Clifford Attractor",detail:"二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。",\nspan:2.9,yScale:1,focus:[0n,0n],highlights:[{label:"軌道の輪郭",x:0,y:0,zoom:0},{label:"中心の折り返し",x\
-:.05,y:-.2,zoom:1.6}]},gumowskiMira:{group:"\\\ngrowth",raster:true,drawOnInput:"wheel",ownLayer:true,previewOnSelect:true,pixelBudget:nativePixels,maxLevel:5n,la\
-bel:"Gumowski–Mira 写像",english:"Gumowski\\\n–Mira Map",detail:"点の座標を繰り返し更新し、よく通る場所を明るく描きます。係数 μ を切り替えると、軌道の帯の形が変わります。",\nspan:3.4,narrowAspect:1,yScale:1,focus:[to\
-ViewFixed(-.55),toViewFixed(-.25)],highlights:[{label:"軌道の全体",x:0,y:0,zoom:0},{label:"帯の折り返し",x:-.55,\ny:-.25,zoom:1.6}],options:{mu:{initial:gumowskiMiraParamet\
-ers[0],choices:Object.fromEntries(gumowskiMiraParameters.map(mu=>[mu,mu.toFixed(2).replace("-","−")]))}}},\nhenon:{group:"growth",raster:true,drawOnInput:"wheel"\
-,ownLayer:true,previewOnSelect:true,pixelBudget:nativePixels,maxLevel:6n,label:"エノン写像",english:"H\\\nénon Map",detail:"点 (x, y) を (1 − 1.4x² + y, 0.3x) に移す写像です。軌道\
-は細い帯に集まり、帯を拡大すると、さらに細い帯の束が現れます。",\nspan:1.9,narrowAspect:1.5,yScale:1,focus:[toViewFixed(.6313544770895048),toViewFixed(.18940634312685142)],highlights:[{label:"\
-アトラクターの全体",x:0,y:0,\nzoom:0},{label:"固定点のまわりの帯",x:.6313544770895048,y:.18940634312685142,zoom:4}]},ikeda:{group:"growth",raster:true,drawOnInput:"wheel",ownLayer\
-:true,\npreviewOnSelect:true,pixelBudget:nativePixels,maxLevel:5n,label:"Ikeda写像",english:"Ikeda Map",detail:"光共振器のモデルから生まれた写像です。点を回転・縮小して少しずらす操作を繰り返し、回転角が中心からの距\
-離で変\\\nわるため、軌道が渦を巻きます。",span:3.5,narrowAspect:.7,yScale:1,centerX:toViewFixed(.68),centerY:toViewFixed(-.67),focus:[toViewFixed(.68),toViewFixed(\n-.67)],highlight\
-s:[{label:"渦の全体",x:.68,y:-.67,zoom:0},{label:"渦の内側の帯",x:.45,y:-.6,zoom:1.6}]},tinkerbell:{group:"growth",raster:true,drawOnInput:"\\\nwheel",ownLayer:true,preview\
-OnSelect:true,pixelBudget:nativePixels,maxLevel:5n,label:"Tinkerbell写像",english:"Tinkerbell Map",detail:"2次式で座標を更新する写像です。軌道が羽を広げ\\\nたような形に集まり、縁の近くで帯が細かく折り返します。",s\
-pan:2.5,narrowAspect:.85,yScale:1,centerX:toViewFixed(-.39),centerY:toViewFixed(\n-.5),focus:[toViewFixed(-.39),toViewFixed(-.5)],highlights:[{label:"羽の全体",x:-.3\
-9,y:-.5,zoom:0},{label:"羽の重なり",x:-.2,y:-1.2,zoom:1.8}]},plant:{\ngroup:"growth",maxLevel:7n,label:"Lシステムの植物",english:"L-System Plants",detail:"文字の置換規則で枝を伸ばし、低木・草\
-・海藻を描き分けます。",\nspan:2.7,yScale:1,focus:[0n,0n],highlights:[{label:"株の全体",x:0,y:0,zoom:0},{label:"枝の分かれ目",x:0,y:.1,zoom:1.6}],options:{preset:{initial:0,choices:{\
-\n0:"低木",1:"草",2:"海藻"}}}},automaton:{group:"growth",raster:true,maxLevel:7n,label:"セル・オートマトン",english:"Cellular Automaton",detail:"一つの\\\n点から始め、隣り合う3マスの状態で次の行を決めます\
-。",span:4.9,yScale:1,focus:[0n,0n],highlights:[{label:"256世代の変化",x:0,y:0,zoom:0},\n{label:"三角形の細部",x:0,y:-.53,zoom:2.15}],options:{rule:{initial:90,choices:{90:"\
-ルール90",150:"ルール150"}}}},penrose:{group:"geometry",maxLevel:7n,\nlabel:"ペンローズ・タイル",english:"Penrose Tiling",detail:"ひし形、または凧と矢の組で、同じ並びが平行移動では繰り返さない模様を作ります。",\nspan\
-:5.4,yScale:1,focus:[0n,0n],highlights:[{label:"模様の全体",x:0,y:0,zoom:0},{label:"タイルの接点",x:.3,y:-.25,zoom:2}],options:{mode:{initial:0,choices:{\n0:"ひし形",1:"凧と矢"}}\
-}},pinwheel:{group:"geometry",maxLevel:5n,label:"ピンホイール・タイリング",english:"Pinwheel Tiling",detail:"1対2の直角三角形を\\\n5枚の相似な三角形に分ける操作を繰り返します。色で三角形の向きを見比べられます。",span:4.2,\
-narrowAspect:1.25,yScale:1,focus:[\ntoViewFixed(.85),toViewFixed(-.4)],highlights:[{label:"三角形の全体",x:0,y:0,zoom:0},{label:"向きが混ざる部分",x:.85,y:-.4,zoom:2}]},ammann\
-Beenker:{\ngroup:"geometry",drawOnInput:"always",ownLayer:true,maxLevel:6n,label:"アンマン–ビーンカー・タイリング",english:"Ammann–Beenker Tiling",detail:"\\\n正方形と鋭角が45°のひし形で、周期を\
-持たない敷き詰めを作ります。中央にはひし形が8枚集まり、星形になります。",\nspan:3.55,narrowAspect:1,yScale:1,focus:[0n,0n],highlights:[{label:"8方向に広がる星形",x:0,y:0,zoom:2},{label:"正方形とひし形の接点",x:.071\
-0678119,\ny:0,zoom:4}]},tetra:{group:"solid",solid:true,maxLevel:4n,label:"シェルピンスキーの四面体",english:"Sierpiński Tetrahedron",detail:"四面体を分割し、4つの頂点に接\\\nする小さな四面体を残します。\
-",span:3,yScale:1,focus:[0n,0n],highlights:[{label:"四面体の全体",x:0,y:0,zoom:0},{label:"頂点まわりの穴",\nx:0,y:0,zoom:1.25}],options:solidOptions},bulb:{group:"solid",soli\
-d:true,maxLevel:4n,label:"マンデルバルブ",english:"Mandelbulb",detail:"球座標の半径と角度に8次の反復を\\\n使い、立体の細かい隆起を描きます。",span:3,yScale:1,focus:[0n,0n],highlights:[{label:"正面の隆起",x:\
-0,y:0,zoom:0},{label:"側面の細部",\nx:0,y:0,zoom:1.15}],options:solidOptions,...iterationDepth(5)},box:{group:"solid",solid:true,maxLevel:4n,label:"マンデルボックス",english:\
-"Mandelbox",detail:"\\\n空間を箱の面で折り返し、球の内側を反転してから2倍に広げる操作を繰り返します。立方体の表面に穴と凹凸が現れます。",\nspan:3,yScale:1,focus:[0n,0n],highlights:[{label:"立方体の全体",x:0,y:0,zoom:0},{labe\
-l:"面の凹凸",x:0,y:0,zoom:1.3}],options:solidOptions,...iterationDepth(\n8)},quatjulia:{group:"solid",solid:true,maxLevel:4n,label:"四元数ジュリア集合の断面",english:"Quaternion\
- Julia Slice",detail:"四元数 q に q² + c を繰り返す4次\\\n元のジュリア集合を、3次元の断面で切り出します。断面の位置を動かすと形が変わります。",span:3,yScale:1,focus:[0n,0n],highlights:[\n{label:"断面の全体",x:0,y:0,zoom\
-:0},{label:"くびれた部分",x:0,y:0,zoom:1.2}],options:{...solidOptions,slice:{initial:0,min:-60,max:60,integer:true}},\n...iterationDepth(6)},kifs:{group:"solid",solid:\
-true,maxLevel:4n,label:"万華鏡IFS",english:"Kaleidoscopic IFS",detail:"空間を立方体の鏡で折り返して1つの区画に集め、少し回してから角を中心に3倍に\\\n広げます。メンガーのスポンジと同じ手順に回転を加えたもので、繰り返すたびに向きの違う面が結晶のように増え\
-ます。",\nspan:3,yScale:1,focus:[0n,0n],highlights:[{label:"結晶の全体",x:0,y:0,zoom:0},{label:"面の重なり",x:0,y:0,zoom:1.2}],options:solidOptions,depthLabel:"\\\n反復数の設定",dept\
-hValue:depth=>1+depth},lorenz:{group:"solid",solid:true,trajectory:true,drawOnInput:"always",ownLayer:true,previewDelay:120,maxLevel:4n,\nlabel:"ローレンツ・アトラクター",en\
-glish:"Lorenz Attractor",detail:"ローレンツ方程式に従って動く点の軌道です。二つの翼の間を移る様子を再生し、回転して奥行きを見られます。",\nspan:3,yScale:1,focus:[0n,0n],highlights:[{label:"左右の翼",x:0,y:0,zoom:0},{\
-label:"横から見た奥行き",x:0,y:0,zoom:.4,aim:{yaw:1.47,pitch:.12}}],options:{\nyaw:{...solidOptions.yaw,initial:.12},pitch:{...solidOptions.pitch,initial:.08},progress:c\
-urveProgress}},rossler:{group:"solid",solid:true,trajectory:true,drawOnInput:"\\\nalways",ownLayer:true,previewDelay:120,maxLevel:4n,label:"レスラー・アトラクター",english:"\
-Rössler Attractor",detail:"一つの平面の上で外へ広がる渦を描き、ときどき上へ跳ね上がって\\\nから中心近くへ戻る軌道です。帯が一か所で折り畳まれ、重なりながら回り続けます。",span:3,yScale:1,focus:[0n,0n],highlights:[\n{label:"渦と跳ね上がり",\
-x:0,y:0,zoom:0},{label:"上から見た渦",x:0,y:0,zoom:.3,aim:{yaw:.3,pitch:1.35}}],options:{yaw:{...solidOptions.yaw,initial:.5},\npitch:{...solidOptions.pitch,initial:.4\
-5},progress:curveProgress}},thomas:{group:"solid",solid:true,trajectory:true,drawOnInput:"always",ownLayer:true,previewDelay:120,\nmaxLevel:4n,label:"トーマス・アトラクター\
-",english:"Thomas\' Cyclically Symmetric Attractor",detail:"三つの座標を正弦関数で順番につないだ方程式の軌道です。x、y、z を入れ替えても同じ式になるため、\\\n三方向に同じ形の枝が絡み合います。",span:3,yScale:1,focus:[0n,0n],h\
-ighlights:[{label:"絡み合う枝",x:0,y:0,zoom:0},{label:"対称軸から見た形",\nx:0,y:0,zoom:0,aim:{yaw:Math.PI/4,pitch:Math.asin(1/Math.sqrt(3))}}],options:{yaw:{...solidOptions.\
-yaw,initial:.4},pitch:{...solidOptions.pitch,initial:.25},progress:curveProgress}},\naizawa:{group:"solid",solid:true,trajectory:true,drawOnInput:"always",ownLay\
-er:true,previewDelay:120,maxLevel:4n,label:"Aizawaアトラクター",english:"Aizaw\\\na Attractor",detail:"縦の軸のまわりを回りながら球のような面をなぞり、上の口から中心の管を通って下へ戻る軌道です。",\nspan:3,yScale:1,\
-focus:[0n,0n],highlights:[{label:"球と中心の管",x:0,y:0,zoom:0},{label:"上から見た口",x:0,y:0,zoom:.4,aim:{yaw:0,pitch:1.4}}],options:{\nyaw:{...solidOptions.yaw,initial:.3}\
-,pitch:{...solidOptions.pitch,initial:.3},progress:curveProgress}}};var dlaMeasureMinParticles=100;var centerLimit=240;var sampleCount=8;function measureDlaDime\
-nsion(points){const grown=points.filter(point=>point[2]>0);if(grown.\nlength<dlaMeasureMinParticles)return;let reach=0;let minX=Infinity,minY=Infinity,maxX=-Infi\
-nity,maxY=-Infinity;for(const[x,y]of points){reach=Math.max(reach,Math.\nhypot(x,y));minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.\
-max(maxY,y)}const maxRadius=Math.floor(reach*.4);if(maxRadius<4)return;const pad=maxRadius+\n1;const width=maxX-minX+2*pad+1;const height=maxY-minY+2*pad+1;const\
- table=new Uint32Array((width+1)*(height+1));for(const[x,y]of grown)table[(y-minY+pad+1)*(width+\n1)+(x-minX+pad+1)]=1;for(let row=1;row<=height;row++){let sum=0\
-;for(let column=1;column<=width;column++){const index=row*(width+1)+column;sum+=table[index];table[index]=\nsum+table[index-width-1]}}const count=(x,y,r)=>{const\
- left=x-minX+pad-r,right=x-minX+pad+r+1;const top=y-minY+pad-r,bottom=y-minY+pad+r+1;const stride=width+1;return table[bottom*\nstride+right]-table[top*stride+ri\
-ght]-table[bottom*stride+left]+table[top*stride+left]};const inner=grown.filter(([x,y])=>Math.hypot(x,y)<=reach*.5);const step=Math.\nmax(1,Math.floor(inner.leng\
-th/centerLimit));const centers=inner.filter((_,index)=>index%step===0);if(!centers.length)return;const samples=[];let lastRadius=0;for(let k=0;k<\nsampleCount;k+\
-+){const radius=Math.round(2*(maxRadius/2)**(k/(sampleCount-1)));if(radius<=lastRadius)continue;lastRadius=radius;let total=0;for(const[x,y]of centers)\ntotal+=c\
-ount(x,y,radius);samples.push([Math.log(2*radius+1),Math.log(total/centers.length)])}if(samples.length<3)return;const meanX=samples.reduce((sum,[x])=>sum+\nx,0)/\
-samples.length;const meanY=samples.reduce((sum,[,y])=>sum+y,0)/samples.length;let covariance=0,variance=0;for(const[x,y]of samples){covariance+=(x-meanX)*(y-\nme\
-anY);variance+=(x-meanX)**2}const dimension=covariance/variance;if(!Number.isFinite(dimension))return;return{dimension}}var henonParameters={a:1.4,b:.3};functio\
-n henonStep(x,y,{a,b}=henonParameters){return[1-a*x*x+y,b*x]}var ikedaParameters={u:.9};function ikedaStep(x,y,{u}=ikedaParameters){\nconst t=.4-6/(1+x*x+y*y);co\
-nst cos=Math.cos(t),sin=Math.sin(t);return[1+u*(x*cos-y*sin),u*(x*sin+y*cos)]}var tinkerbellParameters={a:.9,b:-.6013,c:2,d:.5};function tinkerbellStep(x,y,{\na,\
-b,c,d}=tinkerbellParameters){return[x*x-y*y+a*x+b*y,2*x*y+c*x+d*y]}var planarMaps={henon:{step:henonStep,start:[0,0],burnIn:64,tint:x=>(x+1.3)/2.6},ikeda:{step:\
-ikedaStep,\nstart:[.1,.1],burnIn:64,tint:(x,y)=>Math.min(1,Math.hypot(x-.4,y+.6)/1.6)},tinkerbell:{step:tinkerbellStep,start:[-.72,-.64],burnIn:64,tint:(x,y)=>(y\
-+1.55)/2.1}};\nfunction createPlanarOrbit(name){const{step,start,tint}=planarMaps[name];let[x,y]=start;return()=>{[x,y]=step(x,y);return[x,y,Math.max(0,Math.min(\
-1,tint(x,y)))]}}function exhibitRandom(seed){let state=seed>>>0;return()=>{state=state+1831565813>>>0;let mixed=Math.imul(state^state>>>15,state|1);mixed^=mixed\
-+Math.imul(mixed^\nmixed>>>7,mixed|61);return((mixed^mixed>>>14)>>>0)/2**32}}async function renderBuddhabrot(options,{left,top,step},width,height,colors,isCurren\
-t){const random=exhibitRandom(\n1731);const orbitX=new Float64Array(220);const orbitY=new Float64Array(220);const density=new Uint32Array(width*height);const pau\
-se=timeSlicer(isCurrent,8);for(let sample=0;sample<\noptions.samples;sample++){const cx=-2.15+3.1*random(),cy=2.8*(random()-.5);let x=0,y=0,n=0;while(n<orbitX.le\
-ngth&&x*x+y*y<=4){const nextX=x*x-y*y+cx;y=2*x*y+cy;\nx=nextX;orbitX[n]=x;orbitY[n++]=y}if(n>=5&&n<orbitX.length){for(let i=0;i<n-1;i++){const column=Math.round(\
-(orbitY[i]-left)/step);const row=Math.round((top-orbitX[i])/\nstep);if(column>=0&&column<width&&row>=0&&row<height)density[row*width+column]++}}if((sample&255)==\
-=0&&!await pause())return}const pixels=new Uint32Array(density.\nlength);for(let i=0;i<pixels.length;i++){const light=Math.min(.49,.05+Math.log1p(density[i])*.09\
-5);pixels[i]=density[i]?colors[Math.floor(light*(colors.length-2))]:\ncolors.at(-1)}return pixels.buffer}var automatonCache=new Map;function automatonRows(rule){\
-if(automatonCache.has(rule))return automatonCache.get(rule);const height=256,\nwidth=2*height-1;const cells=Array.from({length:height},()=>new Uint8Array(width))\
-;cells[0][height-1]=1;for(let y=1;y<height;y++){const previous=cells[y-1];for(let x=height-\n1-y;x<=height-1+y;x++){const neighborhood=previous[x-1]<<2|previous[\
-x]<<1|previous[x+1];cells[y][x]=rule>>neighborhood&1}}automatonCache.set(rule,cells);return cells}\nfunction renderAutomaton(rule,{left,top,step},width,height,co\
-lors){const cells=automatonRows(rule);const gridWidth=cells[0].length;const pixels=new Uint32Array(\nwidth*height).fill(colors.at(-1));for(let row=0;row<height;r\
-ow++){const source=cells[Math.floor((1-top+row*step)*128)];if(!source)continue;const color=colors[Math.\nfloor(colors.length*(.19+row/height*.26))];for(let colum\
-n=0;column<width;column++){const cell=Math.floor(gridWidth/2+(left+column*step)*128);if(source[cell])pixels[row*\nwidth+column]=color}}return pixels.buffer}funct\
-ion createDensityOrbit(name,preset){const random=exhibitRandom(21);let x=.01;let y=0;let tint=0;const branchCount=preset?\n5:3;const rotation=Array.from({length:\
-branchCount},(_,branch)=>{const angle=branch*2*Math.PI/branchCount;return[Math.cos(angle),Math.sin(angle)]});return()=>{const choice=random();\nif(name==="dejong\
-"||name==="clifford"){const next=name==="dejong"?Math.sin(1.4*y)-Math.cos(-2.3*x):Math.sin(-1.4*y)+Math.cos(-1.4*x);y=name==="dejong"?Math.sin(\n2.4*x)-Math.cos(\
--2.1*y):Math.sin(1.6*x)+.7*Math.cos(1.6*y);x=next;return[.56*x,.56*y,choice]}if(name==="fern"){if(choice<.01)[x,y]=[0,.16*y];else if(choice<.86)\n[x,y]=[.85*x+.0\
-4*y,-.04*x+.85*y+1.6];else if(choice<.93)[x,y]=[.2*x-.26*y,.23*x+.22*y+1.6];else[x,y]=[-.15*x+.28*y,.26*x+.24*y+.44];return[x*.26,(y-5)*.23,Math.\nmin(1,y/10)]}c\
-onst branch=Math.floor(choice*branchCount);const[cos,sin]=rotation[branch];const u=(x*cos-y*sin)*.54+.61*cos;const v=(x*sin+y*cos)*.54+.61*sin;const radius=u*\nu\
-+v*v;if(preset){x=.7*u+.3*Math.sin(2.4*u);y=.7*v+.3*Math.sin(2.4*v)}else{x=u*Math.sin(radius)-v*Math.cos(radius);y=u*Math.cos(radius)+v*Math.sin(radius)}tint=(t\
-int+\n(branch+.5)/branchCount)/2;return[x,y,tint]}}async function renderPointExhibit(name,options,viewport,width,height,preview,colors,isCurrent){const{left,top,\
-step}=viewport;\nconst pixels=new Uint32Array(width*height).fill(colors.at(-1));const density=new Uint32Array(pixels.length);const tints=new Float32Array(pixels.\
-length);let orbit,\nburnIn=24;if(name==="gumowskiMira")[orbit,burnIn]=[createGumowskiMiraOrbit(options.mu),gumowskiMiraBurnIn];else if(planarMaps[name])[orbit,bu\
-rnIn]=[createPlanarOrbit(\nname),planarMaps[name].burnIn];else orbit=createDensityOrbit(name,options?.preset);const samples=preview?13e4:22e5;const pause=timeSli\
-cer(isCurrent,8);for(let i=-burnIn;i<\nsamples;i++){const[x,y,tint]=orbit();const column=Math.round((x-left)/step);const row=Math.round((top-y)/step);if(i>=0&&co\
-lumn>=0&&column<width&&row>=0&&row<height){\nconst index=row*width+column;density[index]++;tints[index]+=tint}if((i&4095)===0&&!await pause())return}const ramp=n\
-ew Uint8Array(colors.buffer);const rgba=new Uint8Array(\npixels.buffer);const normalization=name==="fern"?3.1:4.1;for(let i=0;i<density.length;i++){if(!density[i\
-])continue;const brightness=Math.min(1,.22+Math.log1p(density[i])/\nnormalization);const color=Math.floor((.14+.3*tints[i]/density[i])*(colors.length-2));for(let\
- channel=0;channel<3;channel++){rgba[i*4+channel]=Math.round(ramp[color*\n4+channel]*brightness)}}return pixels.buffer}var dlaBlockShifts=[7,6,5,4,3,2];var dlaGr\
-idMargin=160;function createDlaGrid(radius,points){const side=2*radius;const grid={radius,side,cells:new Int32Array(side*\nside),blocks:dlaBlockShifts.map(shift=\
->({shift,side:side>>shift,cells:new Uint8Array((side>>shift)**2)}))};for(const[x,y,depth]of points)setDlaCell(grid,x,y,depth);\nreturn grid}function setDlaCell(g\
-rid,x,y,depth){const gx=x+grid.radius;const gy=y+grid.radius;grid.cells[gy*grid.side+gx]=depth+1;for(const block of grid.blocks)\nblock.cells[(gy>>block.shift)*b\
-lock.side+(gx>>block.shift)]=1}function dlaCell(grid,x,y){const gx=x+grid.radius;const gy=y+grid.radius;return gx<0||gy<0||gx>=grid.\nside||gy>=grid.side?0:grid.\
-cells[gy*grid.side+gx]}function dlaEmptyRadius(grid,x,y){const gx=x+grid.radius;const gy=y+grid.radius;for(const{shift,side,cells}of grid.\nblocks){const bx=gx>>\
-shift;const by=gy>>shift;if(bx<1||by<1||bx>=side-1||by>=side-1)continue;const top=(by-1)*side+bx;const middle=top+side;const bottom=middle+\nside;if(!(cells[top-\
-1]|cells[top]|cells[top+1]|cells[middle-1]|cells[middle]|cells[middle+1]|cells[bottom-1]|cells[bottom]|cells[bottom+1]))return(1<<shift)-2}return 0}\nvar cachedD\
-laSeed;var cachedDlaStates=new Map;var dlaStateLimit=4;function dlaSeedPoints(shape){if(shape===0)return[[0,0,0]];if(shape===1)return Array.from({length:17},\n(_\
-,i)=>[i-8,0,0]);const points=[];for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){const r=x*x+y*y;if(r>=43&&r<=70)points.push([x,y,0])}return points}async function g\
-rowDla(options,isCurrent,shape=options.\nshape??0){const{seed,particles:count,stick=100,model=dlaModels.walk,eta=20}=options;const dbm=model===dlaModels.dbm;if(c\
-achedDlaSeed!==seed){cachedDlaSeed=seed;\ncachedDlaStates.clear()}const key=dbm?`${shape}:dbm:${eta}`:`${shape}:${stick}`;if(!cachedDlaStates.has(key)){if(cached\
-DlaStates.size>=dlaStateLimit)cachedDlaStates.\ndelete(cachedDlaStates.keys().next().value);const points2=dlaSeedPoints(shape);const random2=exhibitRandom(seed);\
-if(dbm){const lattice=createDbmState(points2,random2,\neta/10);cachedDlaStates.set(key,{dbm:lattice,points:lattice.points,initialCount:points2.length})}else{cons\
-t reach=shape?8.4:1;cachedDlaStates.set(key,{points:points2,\ninitialCount:points2.length,random:random2,reach,grid:createDlaGrid(256,points2)})}}const state=cac\
-hedDlaStates.get(key);const total=count+state.initialCount-1;\nconst pause=timeSlicer(isCurrent);if(state.dbm){while(state.points.length<total){stepDbm(state.dbm\
-);if(!await pause())return}return state.points.slice(0,total)}\nconst{random,points}=state;const probability=stick/100;while(points.length<total){if(state.reach+\
-dlaGridMargin>state.grid.radius)state.grid=createDlaGrid(state.\ngrid.radius*2,points);const{grid}=state;const launch=state.reach+6;const angle=random()*2*Math.P\
-I;let x=Math.round(launch*Math.cos(angle));let y=Math.round(launch*\nMath.sin(angle));for(;;){const distance=Math.hypot(x,y);if(distance>2*launch){const ratio=la\
-unch/distance;const turn=2*Math.atan((1-ratio)/(1+ratio)*Math.tan(Math.\nPI*(random()-.5)));const direction2=Math.atan2(y,x)+turn;x=Math.round(launch*Math.cos(di\
-rection2));y=Math.round(launch*Math.sin(direction2));continue}let depth=Infinity;\nfor(const value of[dlaCell(grid,x-1,y),dlaCell(grid,x+1,y),dlaCell(grid,x,y-1)\
-,dlaCell(grid,x,y+1)]){if(value)depth=Math.min(depth,value)}if(depth!==Infinity){if(probability>=\n1||random()<probability){points.push([x,y,depth]);setDlaCell(g\
-rid,x,y,depth);state.reach=Math.max(state.reach,distance);break}}else{const jump=Math.max(distance-\nstate.reach-2,dlaEmptyRadius(grid,x,y));if(jump>=3){const di\
-rection2=random()*2*Math.PI;x=Math.round(x+jump*Math.cos(direction2));y=Math.round(y+jump*Math.sin(direction2));\ncontinue}}const direction=Math.floor(random()*4\
-);const nextX=direction<2?x+(direction?1:-1):x;const nextY=direction<2?y:y+(direction===2?-1:1);if(!dlaCell(grid,\nnextX,nextY))[x,y]=[nextX,nextY]}if(!await pau\
-se())return}return points.slice(0,total)}var cachedCca;async function ccaState(options,isCurrent){if(cachedCca?.seed!==\noptions.seed)cachedCca={seed:options.see\
-d,state:createCcaState(options.seed)};const{state}=cachedCca;return await advanceCca(state,options.particles-1,isCurrent)?\nstate:void 0}var ccaHash=label=>(Math\
-.imul(label+1,2654435761)>>>0)/2**32;function ccaPoints(state,mode){const sizes=new Map(state.clusters.map(label=>[label,state.\nmembers[label].length]));const h\
-alf=ccaBox/2;const points=[];for(let particle=0;particle<ccaParticles;particle++){const x=(state.x[particle]%ccaBox+ccaBox)%ccaBox-\nhalf;const y=(state.y[partic\
-le]%ccaBox+ccaBox)%ccaBox-half;const label=state.label[particle];const value=mode===1?Math.hypot(x,y)/(half*Math.SQRT2):mode===2?Math.\nlog(sizes.get(label))/Mat\
-h.log(ccaParticles):ccaHash(label);points.push([x,y,value])}return points}async function measureDla(options,isCurrent){if(options.model===\ndlaModels.cca){const \
-state=await ccaState(options,isCurrent);if(!state)return;const list=largestCcaCluster(state);const centerX=Math.round(list.reduce((sum,index)=>sum+\nstate.x[inde\
-x],0)/list.length);const centerY=Math.round(list.reduce((sum,index)=>sum+state.y[index],0)/list.length);const points=[[0,0,0],...list.map(index=>[state.\nx[index\
-]-centerX,state.y[index]-centerY,1])];return[{shape:0,...measureDlaDimension(points),clusters:state.clusters.length,largest:list.length}]}const shapes=options.\n\
-compare?[0,1,2]:[options.shape];const measures=[];for(const shape of shapes){const points=await growDla(options,isCurrent,shape);if(!points)return;measures.push\
-(\n{shape,...measureDlaDimension(points)})}return measures}function measureRasterJob(job,isCurrent){return job.name==="dla"?measureDla(job.options,isCurrent):voi\
-d 0}\nfunction dlaColorValue(mode,points){if(mode===1){let reach=1;for(const[x,y]of points)reach=Math.max(reach,Math.hypot(x,y));return([x,y])=>.08+.8*Math.hypot\
-(x,y)/\nreach}if(mode===2){let depth=1;for(const point of points)depth=Math.max(depth,point[2]);return point=>.08+.8*point[2]/depth}return(point,index)=>.18+.32*\
-index/points.\nlength}function drawCcaBox(pixels,panel,width,size,color){const{left,top,step}=panel.viewport;const edge=(ccaBox/2+.5)*size;const[x0,x1]=[-edge,ed\
-ge].map(x=>Math.\nround(panel.x+(x-left)/step));const[y0,y1]=[edge,-edge].map(y=>Math.round(panel.y+(top-y)/step));const inside=(x,y)=>x>=panel.x&&x<panel.x+pane\
-l.width&&y>=panel.\ny&&y<panel.y+panel.height;for(let x=Math.max(x0,panel.x);x<=Math.min(x1,panel.x+panel.width-1);x++){if(inside(x,y0))pixels[y0*width+x]=color;\
-if(inside(x,y1))pixels[y1*\nwidth+x]=color}for(let y=Math.max(y0,panel.y);y<=Math.min(y1,panel.y+panel.height-1);y++){if(inside(x0,y))pixels[y*width+x0]=color;if\
-(inside(x1,y))pixels[y*width+\nx1]=color}}async function renderDla(options,panels,width,height,colors,isCurrent){const pixels=new Uint32Array(width*height).fill(\
-colors.at(-1));const cca=options.\nmodel===dlaModels.cca;for(const panel of panels){const state=cca&&await ccaState(options,isCurrent);const points=cca?state&&cc\
-aPoints(state,options.color??0):await growDla(\noptions,isCurrent,panel.shape);if(!points||!isCurrent())return;const{left,top,step}=panel.viewport;const size=cca\
-?216/74/ccaBox:1/74;const radius=Math.max(1,.64*\nsize/step);const recentStart=options.highlightFrom===void 0||cca?points.length:points.length-(options.particles\
--options.highlightFrom);const colorValue=cca?point=>.08+\n.8*point[2]:dlaColorValue(options.color??0,points);if(cca)drawCcaBox(pixels,panel,width,size,colors[Mat\
-h.floor((colors.length-2)*.05)]);for(const[index,point]of points.\nentries()){const[x,y]=point;const px=panel.x+(x*size-left)/step;const py=panel.y+(top-y*size)/\
-step;const recent=index>=recentStart;const color=recent?4285722111:\ncolors[Math.floor((colors.length-2)*colorValue(point,index))];const drawRadius=recent?Math.m\
-ax(1.6,radius*1.2):radius;if(px+drawRadius<panel.x||px-drawRadius>panel.\nx+panel.width-1)continue;const lowY=Math.max(panel.y,Math.ceil(py-drawRadius));const hi\
-ghY=Math.min(panel.y+panel.height-1,Math.floor(py+drawRadius));const radiusSquared=drawRadius**\n2;for(let row=lowY;row<=highY;row++){const halfSpan=Math.sqrt(Ma\
-th.max(0,radiusSquared-(row-py)**2));const lowX=Math.max(panel.x,Math.ceil(px-halfSpan));const highX=Math.\nmin(panel.x+panel.width-1,Math.floor(px+halfSpan));if\
-(lowX<=highX)pixels.fill(color,row*width+lowX,row*width+highX+1)}}}return pixels.buffer}var deepMandelbrotLevel=36n;var perturbationLimit=900n;function smoothEs\
-cape(iteration,magnitude){return iteration+1-Math.log2(Math.log2(magnitude)/2)}function fixedParameter({x,y,level},precision){const shift=precision-\nlevel;retur\
-n[(x<<shift)/viewUnit,(y<<shift)/viewUnit]}function createDeepSampler(view,scale,width,height,iterations,julia){const guardBits=64n;const precision=view.\nlevel+\
-guardBits;const one=1n<<precision;const bulbRadius=1n<<2n*precision-4n;const[parameterX,parameterY]=julia?fixedParameter(julia,precision):[0n,0n];const absolute\
-=value=>value<\n0n?-value:value;const parameterBound=absolute(parameterX)+absolute(parameterY);const radius=julia&&parameterBound>3n*one?parameterBound+one:4n*on\
-e;const escapeRadius=radius*\nradius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(Math.round(scale*2**\
-Number(guardBits)/height));const quarterStep=step>>\n2n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;const pixelOffset=(\
-index,quarter)=>BigInt(index)*step+(quarter?BigInt(quarter)*\nquarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=cx2+one;if(bulbX*b\
-ulbX+cy22<=bulbRadius)return true;const offset=cx2-(one>>2n);\nconst q=offset*offset+cy22;return q*(q+offset*one)<=cy22<<2n*precision-2n}function exactEscape(px,\
-py){if(!julia&&isKnownInterior(px,py))return null;const cx2=julia?\nparameterX:px;const cy2=julia?parameterY:py;let x2=julia?px:0n;let y2=julia?py:0n;for(let i=0\
-;i<iterations;i++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+\nyy;if(magnitude>escapeRadius){return smoothEscape(i,Number(magnitude>>2n*precision-32n)/2**\
-32)}y2=(x2*y2>>precision-1n)+cy2;x2=(xx-yy>>precision)+cx2}return null}\nif(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,centerY)){return(colum\
-n,row,dx=0,dy=0)=>exactEscape(left+pixelOffset(column,dx),top-pixelOffset(\nrow,dy))}const reach=step*BigInt(Math.max(width,height));const nearLandmark=!julia&&c\
-enterX>=-reach&&centerX<=reach&&centerY>=one-reach&&centerY<=one+reach;const refX=nearLandmark?\n0n:centerX;const refY=nearLandmark?one:centerY;const floatScale=\
-2**Number(precision);const orbitX=new Float64Array(iterations);const orbitY=new Float64Array(iterations);\nconst orbitMagnitude=new Float64Array(iterations);let \
-orbitLength=0;let x=julia?refX:0n;let y=julia?refY:0n;const cx=julia?parameterX:refX;const cy=julia?parameterY:\nrefY;const bailout=Number(escapeRadius>>2n*preci\
-sion-32n)/2**32;for(let i=0;i<iterations;i++){const rx=Number(x)/floatScale;const ry=Number(y)/floatScale;orbitX[i]=\nrx;orbitY[i]=ry;orbitMagnitude[i]=rx*rx+ry*\
-ry;orbitLength++;const xx=x*x;const yy=y*y;if(xx+yy>escapeRadius)break;y=(x*y>>precision-1n)+cy;x=(xx-yy>>precision)+\ncx}const deltaLeft=Number(left-refX)/float\
-Scale;const deltaTop=Number(top-refY)/floatScale;const deltaStep=Number(step)/floatScale;const deltaQuarter=Number(quarterStep)/\nfloatScale;return(column,row,sa\
-mpleX=0,sampleY=0)=>{const offsetX=deltaLeft+column*deltaStep+sampleX*deltaQuarter;const offsetY=deltaTop-row*deltaStep-sampleY*deltaQuarter;\nconst dcX=julia?0:\
-offsetX;const dcY=julia?0:offsetY;let dx=julia?offsetX:0;let dy=julia?offsetY:0;for(let i=0;i<orbitLength;i++){const rx=orbitX[i];const ry=orbitY[i];\nconst px=r\
-x+dx;const py=ry+dy;const magnitude=px*px+py*py;if(magnitude>bailout)return smoothEscape(i,magnitude);if(magnitude<1e-8*orbitMagnitude[i]){return exactEscape(\nl\
-eft+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY))}const nextX=(2*rx+dx)*dx-(2*ry+dy)*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}return orbitLength\
-<\niterations?exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY)):null}}function makeColorRamp(palette){const bands=4096;const colors=new \
-Uint32Array(\nbands+1);const bytes=new Uint8Array(colors.buffer);if(Array.isArray(palette)){const[hue,hueRange,saturation=.72]=palette;for(let index=0;index<band\
-s;index++){const wave=.5-\n.5*Math.cos(2*Math.PI*index/bands);const angle=hue+hueRange*wave;const light=.19+.68*wave;const amplitude=saturation*Math.min(light,1-\
-light);for(let channel=0;channel<\n3;channel++){bytes[4*index+channel]=Math.round(255*(light+amplitude*Math.cos((angle+120*channel)*Math.PI/180)))}bytes[4*index+\
-3]=255}bytes.set(saturation===0?[10,\n10,10,255]:[8,10,23,255],bands*4)}else{const stops=palette.stops;let upper=1;for(let index=0;index<bands;index++){const pos\
-ition=index/bands;while(position>stops[upper][0])\nupper++;const[left,from]=stops[upper-1];const[right,to]=stops[upper];const span=(position-left)/(right-left);c\
-onst mix=span*span*(3-2*span);for(let channel=0;channel<\n3;channel++){const shift=16-8*channel;const start=from>>shift&255;const end=to>>shift&255;bytes[4*index\
-+channel]=Math.round(start+(end-start)*mix)}bytes[4*index+\n3]=255}bytes.set([2,3,10,255],bands*4)}return colors}function shallowViewport(view,scale,width,height\
-){const level=Number(view.level);const zoomScale=2**-level;\nconst step=scale*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomScale-(width-1)*ste\
-p/2;const top=Number(view.y)/Number(viewUnit)*zoomScale+(height-\n1)*step/2;return{left,top,step}}function createShallowSampler(view,scale,width,height,iteration\
-s){const{left,top,step}=shallowViewport(view,scale,width,height);\nreturn(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;c\
-onst cy2=cy*cy;const offset=cx-.25;const q=offset*offset+cy2;if(q*\n(q+offset)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x=0;let y=0;for(let i=0;i<iteration\
-s;i++){const xx=x*x;const yy=y*y;if(xx+yy>16)return smoothEscape(i,\nxx+yy);y=2*x*y+cy;x=xx-yy+cx}return null}}function createJuliaSampler(view,scale,width,heigh\
-t,iterations,parameter){const{left,top,step}=shallowViewport(view,scale,\nwidth,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Number(value)/2**64\
-);const bailout=Math.max(4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{\nlet x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<iterati\
-ons;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscape(\ni,magnitude);y=2*x*y+cy;x=xx-yy+cx}return null}}function crea\
-teShipSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,\nheight);return(column,row,dx=0,dy=0)=>{const cx=left+(c\
-olumn+dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){const xx=x*x;\nconst yy=y*y;const magnitude=xx+yy;if(magnitude>16)ret\
-urn smoothEscape(i,magnitude);y=cy-2*Math.abs(x*y);x=xx-yy+cx}return null}}function createComplexVariant(name,view,scale,width,height,iterations,options){\nconst\
-{left,top,step}=shallowViewport(view,scale,width,height);const power=options?.power??2;return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const py=\
-top-\n(row+dy/4)*step;let x=name==="phoenix"?px:0;let y=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i=0;i<iterations;i++){const xx=x*x,yy=y*y;const\
- magnitude=xx+\nyy;if(magnitude>16)return smoothEscape(i,magnitude);let re=xx-yy,im=2*x*y;for(let degree=2;degree<power;degree++)[re,im]=[re*x-im*y,re*y+im*x];if\
-(name==="phoeni\\\nx"){[x,y,previousX,previousY]=[re+.5667-.5*previousX,im-.5*previousY,x,y]}else{x=re+px;y=(name==="tricorn"?-im:im)+py}}return null}}function cr\
-eateNewtonSampler(view,scale,width,height,iterations,degree){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.min(iterations,120)\
-;const sector=2*Math.PI/degree;const roots=Array.from({length:degree},\n(_,index)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=\
->{let x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<\nlimit;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude===0||!Number.is\
-Finite(magnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root=(degree+\nMath.round(Math.atan2(y,x)/sector))%degree;const[rx,ry]=roots[root];if((x-rx)**\
-2+(y-ry)**2<1e-12)return root+.85/(1+i*.08)}let re=xx-yy,im=2*x*y;for(let exponent=2;exponent<\ndegree-1;exponent++)[re,im]=[re*x-im*y,re*y+im*x];const denominat\
-or=degree*(re*re+im*im);y=(degree-1)*y/degree-im/denominator;x=(degree-1)*x/degree+re/denominator}\nreturn null}}function createNovaSampler(view,scale,width,heig\
-ht,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);const limit=Math.min(iterations,\n400);const tolerance=1e-12;return(column,row,dx=0,\
-dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=1;let y=0;for(let i=0;i<limit;i++){\nconst xx=x*x,yy=y*y;const r2=xx+yy;if(r2===0||r2\
->1e12)return null;const inverseX=(xx-yy)/(r2*r2),inverseY=-2*x*y/(r2*r2);const nextX=x-(x/3-inverseX/3)+cx;const nextY=y-\n(y/3-inverseY/3)+cy;const moved=(nextX\
--x)**2+(nextY-y)**2;x=nextX;y=nextY;if(moved<tolerance)return i+1-Math.log2(Math.max(1,Math.log(moved)/Math.log(tolerance)))}\nreturn null}}function createMagnet\
-Sampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);return(column,row,dx=0,dy=0)=>{\nconst cx=left+(column+\
-dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){const magnitude=x*x+y*y;if(magnitude>1e4)return smoothEscape(\ni,magnitude)\
-;if((x-1)**2+y*y<1e-10)return null;const numeratorX=x*x-y*y+cx-1,numeratorY=2*x*y+cy;const denominatorX=2*x+cx-2,denominatorY=2*y+cy;const norm=denominatorX*\nde\
-nominatorX+denominatorY*denominatorY;if(norm===0)return null;const qx=(numeratorX*denominatorX+numeratorY*denominatorY)/norm;const qy=(numeratorY*denominatorX-\n\
-numeratorX*denominatorY)/norm;x=qx*qx-qy*qy;y=2*qx*qy}return null}}async function renderMandelbrotWasm(kernel2,{view,scale,palette,width,height,preview},iterati\
-ons,colors,isCurrent){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const frame=kernel2.mandelbrot_frame(width,height,iterations,preview?0:1,le\
-ft,top,step,palette.frequency??\n.28,palette.offset??0,colors.length);try{new Uint32Array(kernel2.memory.buffer,kernel2.mandelbrot_colors(frame),colors.length).s\
-et(colors);const rowsPerCall=Math.\nmax(1,Math.min(8,Math.floor(4096/width)));const pause=timeSlicer(isCurrent,8);for(let refine=0;refine<(preview?1:2);refine++)\
-{for(let row=0;row<height;row+=rowsPerCall){\nkernel2.mandelbrot_rows(frame,row,Math.min(row+rowsPerCall,height),refine);if(!await pause())return}}return new Uin\
-t8Array(kernel2.memory.buffer,kernel2.mandelbrot_pixels(\nframe),width*height*4).slice().buffer}finally{kernel2.mandelbrot_free(frame)}}var variantSampler=(view,\
-scale,width,height,iterations,{name,options})=>createComplexVariant(\nname,view,scale,width,height,iterations,options);var samplers={mandelbrot:createShallowSamp\
-ler,julia:(view,scale,width,height,iterations,{options})=>options?createJuliaSampler(\nview,scale,width,height,iterations,options):createShallowSampler(view,scal\
-e,width,height,iterations),ship:createShipSampler,newton:(view,scale,width,height,iterations,{\noptions})=>createNewtonSampler(view,scale,width,height,iterations\
-,options?.degree??3),nova:createNovaSampler,magnet:createMagnetSampler,multibrot:variantSampler,\ntricorn:variantSampler,phoenix:variantSampler};async function r\
-enderEscapeTime({name="mandelbrot",options,view,scale,palette,width,height,preview},isCurrent,kernel2,onKernelError){\nconst quadratic=name==="mandelbrot"||name=\
-=="julia";const deep=quadratic&&view.level>=deepMandelbrotLevel;const level=Number(view.level);const iterations=deep?Math.\nmax(640,Math.ceil(135+3*level)):Math.\
-round(135+12*Math.max(0,level+view.phase));const newtonDegree=options?.degree??3;const colors=makeColorRamp(palette);if(name===\n"mandelbrot"&&!deep&&kernel2){tr\
-y{return await renderMandelbrotWasm(kernel2,{view,scale,palette,width,height,preview},iterations,colors,isCurrent)}catch{onKernelError?.();\nif(!isCurrent())retu\
-rn}}const pixels=new Uint32Array(width*height);const sample=deep?createDeepSampler(view,scale,width,height,iterations,name==="julia"?options:\nvoid 0):(samplers[\
-name]??createShallowSampler)(view,scale,width,height,iterations,{name,options});const bands=colors.length-1;const frequency=palette.frequency??\n.28;const offset\
-=palette.offset??0;const tones=!preview&&view.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-\nNumber(dee\
-pMandelbrotLevel))/24))*.047;const tone=value=>{if(value===null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log1p(\nescap\
-e)+detail*escape};const colorIndex=value=>{if(value===-1)return bands;if(name==="newton"){const root=Math.floor(value);return Math.floor(bands*(.02+(root+(value\
--\nroot)*.8)*.45/newtonDegree))}const phase=value*frequency+offset;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};const pause=timeSlicer(i\
-sCurrent,\n8);for(let row=0;row<height;row++){for(let column=0;column<width;column++){const index=row*width+column;const value=tone(sample(column,row));pixels[in\
-dex]=colors[colorIndex(\nvalue)];if(tones)tones[index]=value;if(deep&&column%8===0&&!await pause())return}if(!await pause())return}if(tones){const output=new Uin\
-t8Array(pixels.buffer);const ramp=new Uint8Array(\ncolors.buffer);const differs=(a,b)=>Math.abs(a-b)>.14;for(let row=0;row<height;row++){for(let column=0;column<\
-width;column++){const index=row*width+column;const value=tones[index];\nconst acrossX=column>0&&differs(value,tones[index-1])||column+1<width&&differs(value,tone\
-s[index+1]);const acrossY=row>0&&differs(value,tones[index-width])||row+\n1<height&&differs(value,tones[index+width]);if(acrossX||acrossY){const dx=acrossX?1:0;c\
-onst diagonal=(column+row)%2===0?1:-1;const dy=acrossY?diagonal:0;const a=4*\ncolorIndex(tone(sample(column,row,-dx,-dy)));const b=4*colorIndex(tone(sample(colum\
-n,row,dx,dy)));for(let channel=0;channel<3;channel++){const address=index*4+channel;\noutput[address]=2*output[address]+ramp[a+channel]+ramp[b+channel]+2>>2}}if(\
-deep&&column%8===0&&!await pause())return}if(!await pause())return}}return pixels.buffer}function dlaComparing(options){return Boolean(options?.compare)&&option\
-s.model!==dlaModels.cca}function dlaPanels(width,height){const columns=width>=height;const length=columns?\nwidth:height;const extent=Math.floor(length/3);const \
-offset=Math.floor((length-extent*3)/2);return[0,1,2].map(shape=>({shape,x:columns?offset+shape*extent:0,y:columns?\n0:offset+shape*extent,width:columns?extent:wi\
-dth,height:columns?height:extent}))}function harperBands(p,q){if(q===1)return[[-4,4]];const extremum=(phase,twist)=>{const diagonal=Array.from({length:q},(_,ind\
-ex)=>2*Math.cos(2*Math.PI*p*index/q+\nphase));const countBelow=energy=>{let count=0;let pivot=diagonal[0]-energy;let last=diagonal[q-1]-energy;let link=q===2?1+t\
-wist:twist;for(let i=0;i<q-1;i++){if(Math.\nabs(pivot)<1e-12)pivot=-1e-12;if(pivot<0)count++;last-=link*link/pivot;if(i===q-2)break;link=(i===q-3?1:0)-link/pivot\
-;pivot=diagonal[i+1]-energy-1/pivot}return count+\nNumber(last<0)};return diagonal.map((_,index)=>{let low=-4.01;let high=4.01;for(let i=0;i<23;i++){const middle\
-=(low+high)/2;if(countBelow(middle)>index)high=middle;else\nlow=middle}return(low+high)/2})};const a=extremum(0,1);const b=extremum(Math.PI/q,-1);return a.map((v\
-alue,i)=>[Math.min(value,b[i]),Math.max(value,b[i])])}var butterflyCache=new Map;\nasync function renderButterfly(viewport,width,height,preview,colors,isCurrent)\
-{const{left,top,step}=viewport;const denominatorLimit=preview?27:64;const pixels=new Uint32Array(\nwidth*height).fill(colors.at(-1));const right=left+(width-1)*s\
-tep;const toRow=energy=>Math.round((top-energy)/step);const toColumn=flux=>Math.round((7*(flux-.5)-\nleft)/step);const grid=colors[Math.floor(colors.length*.08)]\
-;for(const energy of[-4,-2,0,2,4]){const row=toRow(energy);if(row>=0&&row<height){const from=Math.min(\nwidth,Math.max(0,toColumn(0)));const to=Math.min(width,Ma\
-th.max(0,toColumn(1)+1));pixels.fill(grid,row*width+from,row*width+to)}}const coprime=(a,b)=>{while(b)[\na,b]=[b,a%b];return a===1};const pause=timeSlicer(isCurr\
-ent,8);for(let q=denominatorLimit;q>=1;q--){const first=Math.max(0,Math.ceil(q*(.5+(left-step)/7)));const last=Math.\nmin(q,Math.floor(q*(.5+(right+step)/7)));fo\
-r(let p=first;p<=last;p++){if(!coprime(p,q))continue;const col=toColumn(p/q);if(col<0||col>=width)continue;const key=`${Math.\nmin(p,q-p)}/${q}`;if(!butterflyCac\
-he.has(key))butterflyCache.set(key,harperBands(Math.min(p,q-p),q));for(const[low,high]of butterflyCache.get(key)){const color=colors[Math.\nmin(colors.length-2,M\
-ath.floor(colors.length*(.21+.24*(low+high+8)/16)))];for(let row=Math.max(0,toRow(high));row<=Math.min(height-1,toRow(low));row++)pixels[row*\nwidth+col]=color}i\
-f(!await pause())return}}return pixels.buffer}function alternatingLyapunov(a,b,preview){let x=.42;const warmupPairs=preview?8:48;for(let pair=0;pair<warmupPairs\
-;pair++){x=a*x*(1-x);x=b*x*(1-x)}let sum=0;const batches=preview?\n4:24;for(let batch=0;batch<batches;batch++){let product=1;for(let pair=0;pair<4;pair++){produc\
-t*=a*(1-2*x);x=a*x*(1-x);product*=b*(1-2*x);x=b*x*(1-x)}if(product===\n0)return-Infinity;sum+=Math.log(Math.abs(product))}return sum/(8*batches)}async function r\
-enderLyapunov({left,top,step},width,height,preview,colors,isCurrent){const pixels=new Uint32Array(\nwidth*height);const bands=colors.length-1;const pause=timeSli\
-cer(isCurrent,8);for(let row=0;row<height;row++){const b=top-row*step;for(let column=0;column<width;column++){\nconst a=left+column*step;let color=bands;if(a>=0&\
-&a<=4&&b>=0&&b<=4){const exponent=alternatingLyapunov(a,b,preview);const tone=exponent<0?.32+.24*Math.min(1,Math.\nsqrt(-exponent)):.04+.14*(1-Math.min(1,exponen\
-t/Math.LN2));color=Math.floor(bands*tone)}pixels[row*width+column]=colors[color]}if(!await pause())return}return pixels.\nbuffer}function logisticOrbit(r,burnIn,\
-samples,visit){let x=.42;for(let i=0;i<burnIn;i++)x=r*x*(1-x);for(let i=0;i<samples;i++){x=r*x*(1-x);visit(x)}}async function renderLogisticBifurcation({\nleft,t\
-op,step},width,height,preview,colors,isCurrent){const background=colors.at(-1);const point=colors[Math.floor(colors.length*.3)];const densePoint=colors[Math.\nfl\
-oor(colors.length*.49)];const pixels=new Uint32Array(width*height);pixels.fill(background);const burnIn=preview?384:2048;const samples=preview?80:448;const paus\
-e=timeSlicer(\nisCurrent,4);for(let column=0;column<width;column++){const center=left+column*step;const plot=x=>{const row=Math.round((top-x)/step);if(row<0||row\
->=height)return;\nconst index=row*width+column;pixels[index]=pixels[index]===background?point:densePoint};const parameters=preview?[center]:[center-step/4,center\
-+step/4];for(const r of parameters){\nif(r>=0&&r<=4)logisticOrbit(r,burnIn,samples,plot)}if(column%32===31&&!await pause())return}return isCurrent()?pixels.buffe\
-r:void 0}var tribonacci=1.839286755214161;var real=(1-tribonacci)/2;var imaginary=Math.sqrt(1/tribonacci-real**2);var steps2=[[1,0],[real-1,imaginary],[tribonac\
-ci*real,-tribonacci*\nimaginary]];function tribonacciPrefix(length){let word=new Uint8Array(length);let next=new Uint8Array(length);for(let size=1;size<length;){\
-let written=0;for(let i=0;i<\nsize&&written<length;i++){const letter=word[i];next[written++]=0;if(letter<2&&written<length)next[written++]=letter+1}[word,next]=[\
-next,word];size=written}return word}\nfunction projectTribonacci(length){const word=tribonacciPrefix(length);const coordinates2=new Float32Array(2*word.length);l\
-et x=0,y=0;for(const[index,letter]of word.\nentries()){coordinates2[2*index]=x;coordinates2[2*index+1]=y;const[dx,dy]=steps2[letter];x+=dx;y+=dy}return{word,coor\
-dinates:coordinates2}}var thumbnailPoints=32e3;\nvar previewPoints=128e3;var detailPoints=48e4;var coarseCloud;var detailCloud;function regionColors(palette){con\
-st colors=new Uint32Array(8);const bytes=new Uint8Array(\ncolors.buffer);const rgb=palette.map(hex=>[1,3,5].map(offset=>Number.parseInt(hex.slice(offset,offset+2\
-),16)));bytes.set([...rgb[0],255]);for(let mask=1;mask<colors.\nlength;mask++){const regions=rgb.slice(1,4).filter((_,index)=>mask&1<<index);for(let channel=0;ch\
-annel<3;channel++){bytes[4*mask+channel]=Math.round(regions.reduce(\n(sum,color)=>sum+color[channel],0)/regions.length)}bytes[4*mask+3]=255}return colors}async f\
-unction renderRauzy({left,top,step},width,height,preview,palette,isCurrent,thumbnail=false){\nconst count=thumbnail?thumbnailPoints:preview?previewPoints:detailP\
-oints;if(preview&&!detailCloud&&(coarseCloud?.word.length??0)<count)coarseCloud=projectTribonacci(\ncount);if(!preview)detailCloud??=projectTribonacci(detailPoin\
-ts);const{word,coordinates:coordinates2}=detailCloud??coarseCloud;const padding=thumbnail?0:Math.min(\n24,Math.ceil((preview?.005:.0027)/step));const reach=Math.\
-max(1,padding);const centering=thumbnail?0:.5;const stride=Math.ceil(width/4)*4;const horizontal=new Uint8Array(\nstride*(height+reach+padding));const pause=time\
-Slicer(isCurrent,8);for(let index=0;index<count;index++){const column=Math.floor((coordinates2[2*index]-left)/step+\ncentering);const row=Math.floor((top-coordin\
-ates2[2*index+1])/step+centering);if(column>=-reach&&column<width+padding&&row>=-reach&&row<height+padding){const region=1<<\nword[index];const offset=(row+reach\
-)*stride;const first=offset+Math.max(0,column-padding);const last=offset+Math.min(width-1,column+reach);for(let pixel=first;pixel<=\nlast;pixel++)horizontal[pixe\
-l]|=region}if((index&8191)===0&&!await pause())return}const colors=regionColors(palette);const pixels=new Uint32Array(width*height);\nconst words=new Uint32Array\
-(horizontal.buffer);const rowMasks=new Uint8Array(stride);const rowWords=new Uint32Array(rowMasks.buffer);const wordStride=rowWords.length;\nfor(let y=0;y<height\
-;y++){const start=y*wordStride;rowWords.set(words.subarray(start,start+wordStride));for(let dy=1;dy<=reach+padding;dy++){const source=start+\ndy*wordStride;for(l\
-et x=0;x<wordStride;x++)rowWords[x]|=words[source+x]}const offset=y*width;for(let x=0;x<width;x++)pixels[offset+x]=colors[rowMasks[x]];if((y&\n31)===0&&!await pa\
-use())return}return pixels.buffer}function renderDlaPanels({options,view,scale,width,height,palette},viewport,isCurrent){const compare=dlaComparing(options)&&Ma\
-th.max(width,height)>=3;const panels=compare?\ndlaPanels(width,height):[{shape:options.shape,x:0,y:0,width,height}];for(const panel of panels){const panelScale=c\
-ompare?scale*panel.height/Math.min(panel.width,\npanel.height):scale;panel.viewport=shallowViewport(view,panelScale,panel.width,panel.height)}return renderDla(op\
-tions,panels,width,height,makeColorRamp(palette),\nisCurrent)}var renderPoints=({name,options,width,height,preview,palette},viewport,isCurrent)=>renderPointExhib\
-it(name,options,viewport,width,height,preview,makeColorRamp(\npalette),isCurrent);var renderers={rauzy:({width,height,preview,palette,thumbnail},viewport,isCurre\
-nt)=>renderRauzy(viewport,width,height,preview,palette,isCurrent,\nthumbnail),dla:renderDlaPanels,fern:renderPoints,flame:renderPoints,dejong:renderPoints,cliffo\
-rd:renderPoints,gumowskiMira:renderPoints,henon:renderPoints,ikeda:renderPoints,\ntinkerbell:renderPoints,butterfly:({width,height,preview,palette},viewport,isCu\
-rrent)=>renderButterfly(viewport,width,height,preview,makeColorRamp(palette),isCurrent),\nhyperbolic:({options,width,height,preview,palette},viewport,isCurrent)=\
->renderHyperbolic(viewport,width,height,preview,options.tiling,makeColorRamp(palette),isCurrent),\nlyapunov:({width,height,preview,palette},viewport,isCurrent)=>\
-renderLyapunov(viewport,width,height,preview,makeColorRamp(palette),isCurrent),logisticBifurcation:({\nwidth,height,preview,palette},viewport,isCurrent)=>renderL\
-ogisticBifurcation(viewport,width,height,preview,makeColorRamp(palette),isCurrent),buddha:({options,width,\nheight,palette},viewport,isCurrent)=>renderBuddhabrot\
-(options,viewport,width,height,makeColorRamp(palette),isCurrent),automaton:({options,width,height,palette},viewport)=>renderAutomaton(\noptions.rule,viewport,wid\
-th,height,makeColorRamp(palette))};async function renderRaster(job,isCurrent,kernel2,onKernelError){const render=renderers[job.name];if(!render)\nreturn renderEs\
-capeTime(job,isCurrent,kernel2,onKernelError);return render(job,shallowViewport(job.view,job.scale,job.width,job.height),isCurrent)}var mandelbrotWasmUrl="data:\
-application/wasm;base64,AGFzbQEAAAABRwtgA39/fwF/YAJ/fwF/YAJ/fwBgAX8Bf2AKf39/f3x8fHx8fwF/YAAAYAF/AGAEf39/fwBgA39/fwBgBH9/f38Bf2ABfAF8\\\nAzQzAwQDAgUCBgYCAwcIAggBBg\
-kBCQUFBwUCAgIGBgYBAgIIBwYCAAEAAgIBAgICAgIKCgoKBAUBcAESEgUDAQARBgkBfwFBgIDAAAsHaQYGbWVtb3J5AgARbWFuZGVsYnJvdF9jb2xvcnMAABBtYW5kZWxicm90\\\nX2ZyYW1lAAEPbWFuZGVsYnJv\
-dF9mcmVlAAYRbWFuZGVsYnJvdF9waXhlbHMACQ9tYW5kZWxicm90X3Jvd3MACgkXAQBBAQsREQ4iJCUmKSorLBwdHh8XGCMK5aQBMwcAIAAoAjgL8wMBCH8CQAJAAkACQCAJQf//\\\n//8DSw0AIAlBAnQiCkH9//\
-//B08NAAJAAkAgCg0AQQQhC0EAIQwMAQsgChCCgICAACILRQ0CAkAgC0F8ai0AAEEDcUUNACAKRQ0AIAtBACAK/AsACyAJIQwLIAEgAGwiDUH/////A0sNACANQQJ0IgpB/f///wdP\\\nDQACQCAKRQ0AAkACQCAK\
-EIKAgIAAIg5FDQACQCAOQXxqLQAAQQNxRQ0AIApFDQAgDkEAIAr8CwALIAMNAUEEIQNBACEPIA0hEEEAIREMBgtBBCAKEIOAgIAAAAsCQCAKEIKAgIAAIgNFDQAgA0F8ai0AAEEDcUUN\\\nBCAKRQ0EIANBACAK/A\
-sADAQLQQQgChCDgICAAAALQQAhECANQQAgAxshEUEEIQ5BACEPQQQhAwwDCxCEgICAAAALQQQgChCDgICAAAALIA0hECANIQ8gDSERCwJAQdgAEIKAgIAAIgpFDQAgCiARNgJUIAogAzYC\\\nUCAKIA82AkwgCiAN\
-NgJIIAogDjYCRCAKIBA2AkAgCiAJNgI8IAogCzYCOCAKIAw2AjQgCiACNgIwIAogATYCLCAKIAA2AiggCiAIOQMgIAogBzkDGCAKIAY5AxAgCiAFOQMIIAogBDkDACAKDwtBCEHYABCFgICA\\\nAAALtSgBCH8CQA\
-JAAkACQCAAQfUBSQ0AQQAhAUFQQQAoAuSLwIAAa0F3cUF9aiAATQ0DIABBC2oiAUF4cSECQQAoAryLwIAAIgNFDQJBHyEEIABB9f//B08NASACQSYgAUEIdmciAGt2QQFxIABBAXRrQT5qIQQM\\\nAQsCQAJAAkAC\
-QAJAAkBBACgCuIvAgAAiBUEQIABBC2pB+ANxIABBC0kbIgJBA3YiAXYiAEEDcUUNACAAQX9zQQFxIAFqIgZBA3QiAEGwicCAAGoiAiAAQbiJwIAAaigCACIBKAIIIgdGDQEgByACNgIMIAIgBzYC\\\nCAwCCyACQQ\
-AoAsCLwIAATQ0GAkAgAA0AQQAoAryLwIAAIgBFDQcgAGhBAnRBoIjAgABqKAIAIgcoAgRBeHEgAmshASAHIQUCQANAAkAgBygCECIADQAgBygCFCIARQ0CCyAAKAIEQXhxIAJrIgcgASAHIAFJIgcb\\\nIQEgACAF\
-IAcbIQUgACEHDAALCyAFKAIYIQQCQAJAAkAgBSgCDCIAIAVHDQAgBUEUQRAgBSgCFCIAG2ooAgAiBw0BQQAhAAwCCyAFKAIIIgcgADYCDCAAIAc2AggMAQsgBUEUaiAFQRBqIAAbIQYDQCAGIQggByIA\\\nQRRqIA\
-BBEGogACgCFCIHGyEGIABBFEEQIAcbaigCACIHDQALIAhBADYCAAsgBEUNBQJAAkAgBSAFKAIcQQJ0QaCIwIAAaiIHKAIARg0AAkAgBCgCECAFRg0AIAQgADYCFCAADQIMCAsgBCAANgIQIAANAQwHCyAH\\\nIAA2\
-AgAgAEUNBQsgACAENgIYAkAgBSgCECIHRQ0AIAAgBzYCECAHIAA2AhgLIAUoAhQiB0UNBSAAIAc2AhQgByAANgIYDAULAkACQCAAIAF0QQIgAXQiAEEAIABrcnFoIghBA3QiAUGwicCAAGoiByABQbiJwIAA\\\nai\
-gCACIAKAIIIgZGDQAgBiAHNgIMIAcgBjYCCAwBC0EAIAVBfiAId3E2AriLwIAACyAAIAJBA3I2AgQgACABaiABIAJrIgc2AgAgACACaiIFIAdBAXI2AgRBACgCwIvAgAAiAkUNAkEAKALIi8CAACEBAkACQEEA\\\n\
-KAK4i8CAACIGQQEgAkEDdnQiCHENAEEAIAYgCHI2AriLwIAAIAJBeHFBsInAgABqIgIhBgwBCyACQXhxIgJBsInAgABqIQYgAkG4icCAAGooAgAhAgsgBiABNgIIIAIgATYCDCABIAY2AgwgASACNgIIDAILQQAg\
-\\\nBUF+IAZ3cTYCuIvAgAALIAEgAEEDcjYCBCABIABqIgAgACgCBEEBcjYCBCABQQhqDwtBACAFNgLIi8CAAEEAIAc2AsCLwIAAIABBCGoPC0EAQQAoAryLwIAAQX4gBSgCHHdxNgK8i8CAAAsCQAJAAkAgAUEQSQ\
-0A\\\nIAUgAkEDcjYCBCAFIAJqIgcgAUEBcjYCBCAHIAFqIAE2AgBBACgCwIvAgAAiBkUNAUEAKALIi8CAACEAAkACQEEAKAK4i8CAACIIQQEgBkEDdnQiBHENAEEAIAggBHI2AriLwIAAIAZBeHFBsInAgABqIgYh\
-CAwB\\\nCyAGQXhxIgZBsInAgABqIQggBkG4icCAAGooAgAhBgsgCCAANgIIIAYgADYCDCAAIAg2AgwgACAGNgIIDAELIAUgASACaiIAQQNyNgIEIAUgAGoiACAAKAIEQQFyNgIEDAELQQAgBzYCyIvAgABBACABNg\
-LAi8CA\\\nAAsgBUEIaiIBRQ0BDAILQQAgAmshAQJAAkACQAJAIARBAnRBoIjAgABqKAIAIgUNAEEAIQdBACEADAELQQAhByACQQBBGSAEQQF2ayAEQR9GG3QhBkEAIQADQAJAIAUiBSgCBEF4cSIIIAJJDQAgCCAC\
-ayIIIAFP\\\nDQAgBSEHIAghASAIDQBBACEBIAUhACAFIQcMAwsgBSgCFCIIIAAgCCAFIAZBHXZBBHFqKAIQIgVHGyAAIAgbIQAgBkEBdCEGIAUNAAsLAkAgACAHcg0AQQAhB0ECIAR0IgBBACAAa3IgA3EiAEUNAy\
-AAaEECdEGg\\\niMCAAGooAgAhAAsgAEUNAQsDQCAAKAIEQXhxIgYgAmsiBSABIAUgAUkbIQggBiACSSEGIAcgACAFIAFPGyEEAkAgACgCECIFDQAgACgCFCEFCyABIAggBhshASAHIAQgBhshByAFIQAgBQ0ACwsg\
-B0UNAAJAQQAo\\\nAsCLwIAAIgAgAkkNACABIAAgAmtPDQELIAcoAhghBAJAAkACQCAHKAIMIgAgB0cNACAHQRRBECAHKAIUIgAbaigCACIFDQFBACEADAILIAcoAggiBSAANgIMIAAgBTYCCAwBCyAHQRRqIAdBEG\
-ogABshBgNAIAYh\\\nCCAFIgBBFGogAEEQaiAAKAIUIgUbIQYgAEEUQRAgBRtqKAIAIgUNAAsgCEEANgIACwJAIARFDQACQAJAAkAgByAHKAIcQQJ0QaCIwIAAaiIFKAIARg0AAkAgBCgCECAHRg0AIAQgADYCFCAA\
-DQIMBAsgBCAANgIQ\\\nIAANAQwDCyAFIAA2AgAgAEUNAQsgACAENgIYAkAgBygCECIFRQ0AIAAgBTYCECAFIAA2AhgLIAcoAhQiBUUNASAAIAU2AhQgBSAANgIYDAELQQBBACgCvIvAgABBfiAHKAIcd3E2AryLwI\
-AACwJAAkAgAUEQSQ0A\\\nIAcgAkEDcjYCBCAHIAJqIgAgAUEBcjYCBCAAIAFqIAE2AgACQCABQYACSQ0AIAAgARCtgICAAAwCCwJAAkBBACgCuIvAgAAiBUEBIAFBA3Z0IgZxDQBBACAFIAZyNgK4i8CAACABQfgB\
-cUGwicCAAGoiASEFDAEL\\\nIAFB+AFxIgFBsInAgABqIQUgAUG4icCAAGooAgAhAQsgBSAANgIIIAEgADYCDCAAIAU2AgwgACABNgIIDAELIAcgASACaiIAQQNyNgIEIAcgAGoiACAAKAIEQQFyNgIECyAHQQhqIg\
-ENAQsCQAJAAkBBACgCwIvA\\\ngAAiACACTw0AAkBBACgCxIvAgAAiACACSw0AQQAhASACQQAoAuSLwIAAIgBqQS9qQQAgAGtxIgBFDQJBAC0A7IvAgAAhB0EAQQE6AOyLwIAAQZCMwIAAIQVBgIDEgABBkIzAgABN\
-DQIgAEGAgMSAAEGQjMCAAGtL\\\nDQIgB0H/AXENAkGAgMSAAEGQjMCAAGshCAwDC0EAIAAgAmsiATYCxIvAgABBAEEAKALMi8CAACIAIAJqIgc2AsyLwIAAIAcgAUEBcjYCBCAAIAJBA3I2AgQgAEEIaiEBDAMLQQ\
-AoAsiLwIAAIQECQAJAIAAgAmsi\\\nB0EPSw0AQQBBADYCyIvAgABBAEEANgLAi8CAACABIABBA3I2AgQgASAAaiIAIAAoAgRBAXI2AgQMAQtBACAHNgLAi8CAAEEAIAEgAmoiBTYCyIvAgAAgBSAHQQFyNgIEIAEg\
-AGogBzYCACABIAJBA3I2AgQLIAFB\\\nCGoPCyAAQRB2IABB//8DcUEAR2oiB0AAIgBBf0YNAUEAIQEgAEEQdCIFRQ0BIAdBEHQiAEFwaiAAIAVBACAAa0YbIQgLQQBBACgC0IvAgAAgCGoiADYC0IvAgABBAEEAKA\
-LUi8CAACIBIAAgASAASxs2AtSLwIAA\\\nAkACQAJAAkACQAJAAkACQAJAAkBBACgCzIvAgAAiAUUNAEGgicCAACEAA0AgBSAAKAIAIgcgACgCBCIGakYNAiAAKAIIIgANAAwDCwtBACgC3IvAgAAiAEUNBSAFIABJ\
-DQUMBwsgASAFTw0AIAcgAUsNACAAKAIM\\\nRQ0BC0EAQQAoAtyLwIAAIgAgBSAAIAVJGzYC3IvAgAAgBSAIaiEHQaCJwIAAIQACQAJAAkACQANAIAAoAgAiBiAHRg0BIAAoAggiAA0ADAILCyAAKAIMRQ0BC0Ggic\
-CAACEAA0ACQCAAKAIAIgcgAUsNACABIAcg\\\nACgCBGoiB0kNAwsgACgCCCEADAALCyAAIAU2AgAgACAAKAIEIAhqNgIEIAVBD2pBeHFBeGoiBSACQQNyNgIEIAZBD2pBeHFBeGoiByAFIAJqIgBrIQEgB0EAKALM\
-i8CAAEYNAiAHQQAoAsiLwIAARg0DAkAgBygC\\\nBCICQQNxQQFHDQAgByACQXhxIgIQp4CAgAAgAiABaiEBIAcgAmoiBygCBCECCyAHIAJBfnE2AgQgACABQQFyNgIEIAAgAWogATYCAAJAIAFBgAJJDQAgACABEK\
-2AgIAADAYLAkACQEEAKAK4i8CAACICQQEgAUED\\\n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\\\nAAAAAAAhIAJAA0AgHyAfoiIpICAgIKIiKqAiHk\
-QAAAAAAAAwQGQNASAVICAgHyAfoKKgISAgGyApICqhoCEfIAMgAEEBaiIARw0ADAILC0QAAAAAAAAAACAAuEQAAAAAAADwP6AgHhCygICAAEQAAAAAAADgP6IQ\\\nsoCAgAChIh8gHyAfYhsiH0QAAAAAAAAAACAf\
-RAAAAAAAAAAAZBsQsICAgAAhHAsgGiAUaiEAIB1EAAAAAAAA8L9hDQAgDSAOIB2ioCIfIB+coSAHovwDIhYgBSAWIAVJGyIWIARJDQEgFiAEQYyDwIAAEIuAgIAA\\\nAAtEAAAAAAAA8L8hHSAGIRYgBEUNAwsgAC\
-AMTw0DIAogAEECdCIoaiALIBZBAnRqKAIANgIAAkAgCUUNACAAIAlPDQUgCCAoaiAdtjgCAAsgBiEWAkAgHEQAAAAAAADwv2ENACANIA4gHKKgIh8gH5yhIAei/AMi\\\nFiAFIBYgBUkbIhYgBE8NBgsgAEEBaiIA\
-IAxPDQYgCiAAQQJ0IihqIAsgFkECdGooAgA2AgACQCAJRQ0AIAAgCU8NCCAIIChqIBy2OAIACyAaQQNqIQAgGkECaiIWIRogACASSQ0ACwsgFiASTw0JIBUgFaIiICAP\\\nIBAgFriioCIbRAAAAAAAANC/oCIfIB\
-+ioCIpIB8gKaCiICBEAAAAAAAA0D+iZQ0HIANFDQcgICAbRAAAAAAAAPA/oCIfIB+ioEQAAAAAAACwP2UNB0EAIQBEAAAAAAAAAAAhH0QAAAAAAAAAACEgAkADQCAfIB+i\\\nIikgICAgoiIqoCIdRAAAAAAAADBA\
-ZA0BIBUgICAfIB+goqAhICAbICkgKqGgIR8gAyAAQQFqIgBHDQAMCQsLRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAdELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIf\\\nRAAAAAAAAAAAIB9EAAAAAAAAAA\
-BkGxCwgICAACIfRAAAAAAAAPC/YQ0HIA0gDiAfoqAiICAgnKEgB6L8AyIAIAUgACAFSRsiGiAETw0GDAgLIAZBAEGcg8CAABCLgICAAAALIAAgDEGsg8CAABCLgICAAAALIAAg\\\nCUG8g8CAABCLgICAAAALIBYg\
-BEGMg8CAABCLgICAAAALIAAgDEGsg8CAABCLgICAAAALIAAgCUG8g8CAABCLgICAAAALIBogBEGMg8CAABCLgICAAAALRAAAAAAAAPC/IR8gBiEaIAQNACAGQQBBnIPAgAAQi4CA\\\ngAAACyAWIBRqIgAgDE8NAi\
-AKIABBAnQiFmogCyAaQQJ0aigCADYCACAJRQ0AIAAgCU8NAyAIIBZqIB+2OAIACyABQQFqIgEgAkcNAAwECwsgACAMQayDwIAAEIuAgIAAAAsgACAJQbyDwIAAEIuAgIAAAAsgASAC\\\nTw0AIAAoAigiFkUNACAA\
-KAI8IhRBfmohEiAUQX9qIgi4IQ0gACgCRCErIAAoAkghLCAAKAI4IQQgACsDICEOIAArAxghESAAKAIwIQMgACsDCCEPIAArAxAhHSAAKwMAIQcgACgCLCEtIAAoAlQhCiAAKAJQIQsD\\\nQCABIgYgFmwhJyAGuC\
-EQQQAhACAGQQFqIgEgLUkhLgJAAkACQANAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAgACAnaiIaIApPDQAgAEEBaiEJIAsgGkECdCIFaiIMKgIAIS8gAEUNASAvIAxBfGoqAgCTi7tE\\\n7FG4HoXrwT9kRQ0B\
-QQEhDAwCCyAaIApBvILAgAAQi4CAgAAACwJAIAkgFkkNAEEAIQwMAQsgGkEBaiIMIApPDQEgLyALIAxBAnRqKgIAk4u7ROxRuB6F68E/ZCEMCyAGRQ0BAkAgGiAWayIoIApPDQAgLyALIChB\\\nAnRqKgIAk4u7RO\
-xRuB6F68E/ZEUNAkQAAAAAAADQP0QAAAAAAAAAACAMGyEfRAAAAAAAANC/RAAAAAAAANA/IAAgBmpBAXEbISAMAwsgKCAKQdyCwIAAEIuAgIAAAAsgDCAKQcyCwIAAEIuAgIAAAAtBACEoAkAg\\\nLkUNACAaIBZq\
-IiggCk8NAiAvIAsgKEECdGoqAgCTi7tE7FG4HoXrwT9kISgLIAwgKHJBAUcNB0QAAAAAAADQP0QAAAAAAAAAACAMGyEfRAAAAAAAANC/RAAAAAAAANA/IAAgBmpBAXEbRAAAAAAAAAAAICgbISAL\\\nIA8gHSAgIB\
-CgoqEhGyAHIB0gHyAAuCIqoKKgIRVEAAAAAAAA8L8hGEQAAAAAAADwvyEcIA8gHSAQICChoqEiKSApoiIgIAcgHSAqIB+hoqAiF0QAAAAAAADQv6AiHyAfoqAiKiAfICqgoiAgRAAAAAAAANA/omUN\\\nAkQAAAAA\
-AADwvyEcICAgF0QAAAAAAADwP6AiHyAfoqBEAAAAAAAAsD9lDQIgGyAboiIgIBVEAAAAAAAA0L+gIh8gH6KgIiogHyAqoKIgIEQAAAAAAADQP6JlDQEgICAVRAAAAAAAAPA/oCIfIB+ioEQAAAAAAACw\\\nP2UNAQ\
-JAIAMNAEQAAAAAAADwvyEYDAULICn9FCAb/SIBISEgF/0UIBX9IgEhGUEAIQBEAAAAAAAA8L8hGEEAIQz9DAAAAAAAAAAAAAAAAAAAAAAiIiEjRAAAAAAAAPC/IRwDQAJAICMgI/3yASIkICIgIv3yASIl\\\n/fAB\
-Iib9DAAAAAAAADBAAAAAAAAAMED9Sv3EASITIAxBf3NxIihFDQACQCAoQQFxRQ0ARAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAm/SEAELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAA\\\nIB\
-9EAAAAAAAAAABkGxCwgICAACEcCwJAIChBAnFFDQBEAAAAAAAAAAAgALhEAAAAAAAA8D+gICb9IQEQsoCAgABEAAAAAAAA4D+iELKAgIAAoSIfIB8gH2IbIh9EAAAAAAAAAAAgH0QAAAAAAAAAAGQbELCAgIAA\\\n\
-IRgLIAwgE3IiDEH/AXFBA0YNBQsgISAjICIgIv3wAf3yAf3wASEjIBkgJSAk/fEB/fABISIgAyAAQQFqIgBHDQAMBAsLICggCkHsgsCAABCLgICAAAALRAAAAAAAAPC/IRwgA0UNAEEAIQBEAAAAAAAAAAAhH0QA\
-\\\nAAAAAAAAACEgAkADQCAfIB+iIiogICAgoiIeoCIcRAAAAAAAADBAZA0BICkgICAfIB+goqAhICAXICogHqGgIR8gAyAAQQFqIgBHDQALRAAAAAAAAPC/IRwMAQtEAAAAAAAAAAAgALhEAAAAAAAA8D+gIBwQso\
-CA\\\ngABEAAAAAAAA4D+iELKAgIAAoSIfIB8gH2IbIh9EAAAAAAAAAAAgH0QAAAAAAAAAAGQbELCAgIAAIRwLIBsgG6IiICAVRAAAAAAAANC/oCIfIB+ioCIpIB8gKaCiICBEAAAAAAAA0D+iZQ0AIANFDQAgICAV\
-RAAA\\\nAAAAAPA/oCIfIB+ioEQAAAAAAACwP2UNAEEAIQBEAAAAAAAAAAAhH0QAAAAAAAAAACEgAkADQCAfIB+iIikgICAgoiIqoCIeRAAAAAAAADBAZA0BIBsgICAfIB+goqAhICAVICkgKqGgIR8gAyAAQQFqIg\
-BHDQAM\\\nAgsLRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAeELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgICAACEYCyAcRAAAAAAAAPC/YQ0AIA4gESAcoqAi\
-HyAfnKEg\\\nDaL8AyIAIBIgACASSRsiACAUSQ0BIAAgFEGMg8CAABCLgICAAAALIAghACAUDQAgCEEAQZyDwIAAEIuAgIAAAAsgBCAAQQJ0aigCACEAIAghDAJAIBhEAAAAAAAA8L9hDQAgDiARIBiioCIfIB+coS\
-ANovwDIgwg\\\nEiAMIBJJGyIMIBRPDQMLIBogLE8NAyArIAVqIhogAEH/AXEgBCAMQQJ0aigCACIMQf8BcWogGigCACIaQQF0Qf4DcWpBAmpBAnYgGkGAgIB4cXIgAEEQdkH/AXEgDEEQdkH/AXFqIBpBD3ZB/gNx\
-akEOdEGAgAJq\\\nQYCA/AdxciAAQYD+A3FBCHYgDEGA/gNxQQh2aiAaQQd2Qf4DcWpBBnRBgAFqQYD+A3FyNgIACyAJIQAgCSAWRg0DDAALCyAMIBRBjIPAgAAQi4CAgAAACyAaICxB/ILAgAAQi4CAgAAACyABIA\
-JHDQALCwtfAgF/\\\nAX4jgICAgABBIGsiAySAgICAACADIAE2AgwgAyAANgIIIANBgYCAgACtQiCGIgQgA0EIaq2ENwMYIAMgBCADQQxqrYQ3AxBBgIDAgAAgA0EQaiACEI2AgIAAAAsNACABIAAQroCAgAAAC0cB\
-AX8jgICAgABBIGsi\\\nAySAgICAACADIAE2AhAgAyAANgIMIANBATsBHCADIAI2AhggAyADQQxqNgIUIANBFGoQj4CAgAAAC4gOAg5/B3sgACgCBCECIAAoAgAhAwJAAkAgASgCCCIEQYCAgMABcUUNAAJAAkAgBE\
-GAgICAAXENAAJAIAJB\\\nEEkNACACIAMgA0EDakF8cSIFayIGaiIHQQNxIQhBACEJQQAhCgJAIAMgBUYNAEEAIQogAyEAA0AgCiAALAAAQb9/SmohCiAAQQFqIQAgBkEBaiIGDQALCwJAIAhFDQAgBSAHQfz///8H\
-cWoiACwAAEG/f0ohCSAI\\\nQQFGDQAgCSAALAABQb9/SmohCSAIQQJGDQAgCSAALAACQb9/SmohCQsgB0ECdiEIIAkgCmohBgNAIAUhCSAIRQ0DIAhBwAEgCEHAAUkbIgdBA3EhCwJAAkAgB0ECdCIMQfAHcSINDQ\
-BBACEKDAELQQAhCiAJIQAC\\\nQCAMQXBqIgVBMEkNACAJIAVBBHZBAWoiDkH8////AXEiD0EEdGohAP0MAAAAAAAAAAAAAAAAAAAAACEQIAkhCiAPIQUDQCAK/QACACIRIAr9AAIQIhL9DQwNDg8cHR4fAAECAwAB\
-AgMgCv0AAiAiEyAK/QACMCIU\\\n/Q0AAQIDAAECAwwNDg8cHR4f/Q0AAQIDBAUGBxgZGhscHR4fIhX9TUEH/a0BIBVBBv2tAf1Q/QwBAQEBAQEBAQEBAQEBAQEBIhX9TiARIBL9DQgJCgsYGRobAAECAwABAgMgEy\
-AU/Q0AAQIDAAECAwgJCgsYGRob\\\n/Q0AAQIDBAUGBxgZGhscHR4fIhb9TUEH/a0BIBZBBv2tAf1QIBX9TiARIBL9DQQFBgcUFRYXAAECAwABAgMgEyAU/Q0AAQIDAAECAwQFBgcUFRYX/Q0AAQIDBAUGBxgZGhsc\
-HR4fIhb9TUEH/a0BIBZBBv2tAf1Q\\\nIBX9TiARIBL9DQABAgMQERITAAECAwABAgMgEyAU/Q0AAQIDAAECAwABAgMQERIT/Q0AAQIDBAUGBxgZGhscHR4fIhH9TUEH/a0BIBFBBv2tAf1QIBX9TiAQ/a4B/a4B/a\
-4B/a4BIRAgCkHAAGohCiAFQXxqIgUN\\\nAAsgECAQIBH9DQgJCgsMDQ4PAAECAwABAgP9rgEiESARIBH9DQQFBgcAAQIDAAECAwABAgP9rgH9GwAhCiAOIA9GDQELIAkgDWohBQNAIABBCGr9XQIAIhH9TUEH/a0B\
-IBFBBv2tAf1Q/QwBAQEBAQEBAQEBAQEB\\\nAQEBIhH9TiIS/RsBIBL9GwAgAP1dAgAiEv1NQQf9rQEgEkEG/a0B/VAgEf1OIhH9GwEgEf0bACAKampqaiEKIABBEGoiACAFRw0ACwsgCCAHayEIIAkgDGohBSAKQQ\
-h2Qf+B/AdxIApB/4H8B3FqQYGABGxBEHYg\\\nBmohBiALRQ0ACyAJIAdB/AFxQQJ0aiIKKAIAIgBBf3NBB3YgAEEGdnJBgYKECHEhAAJAIAtBAUYNACAKKAIEIgVBf3NBB3YgBUEGdnJBgYKECHEgAGohACALQQJG\
-DQAgCigCCCIKQX9zQQd2IApBBnZyQYGChAhx\\\nIABqIQALIABBCHZB/4EccSAAQf+B/AdxakGBgARsQRB2IAZqIQYMAgsCQCACDQBBACEGDAILIAJBA3EhCkEAIQBBACEGAkAgAkEESQ0AIAJBDHEhBUEAIQZBAC\
-EAA0AgBiADIABq/VwAAP0Mv7+/v7+/v7+/v7+/\\\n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\\\nwIAAIAEgAhCQgICAAAuSAwEEfyAAKAIMIQICQA\
-JAAkACQCABQYACSQ0AIAAoAhghAwJAAkACQCACIABHDQAgAEEUQRAgACgCFCICG2ooAgAiAQ0BQQAhAgwCCyAAKAIIIgEgAjYCDCACIAE2AggMAQsgAEEUaiAA\\\nQRBqIAIbIQQDQCAEIQUgASICQRRqIAJBEGog\
-AigCFCIBGyEEIAJBFEEQIAEbaigCACIBDQALIAVBADYCAAsgA0UNAgJAAkAgACAAKAIcQQJ0QaCIwIAAaiIBKAIARg0AIAMoAhAgAEYNASADIAI2AhQgAg0DDAQL\\\nIAEgAjYCACACRQ0EDAILIAMgAjYCECACDQ\
-EMAgsCQCACIAAoAggiBEYNACAEIAI2AgwgAiAENgIIDwtBAEEAKAK4i8CAAEF+IAFBA3Z3cTYCuIvAgAAPCyACIAM2AhgCQCAAKAIQIgFFDQAgAiABNgIQIAEgAjYC\\\nGAsgACgCFCIBRQ0AIAIgATYCFCABIAI2\
-AhgPCw8LQQBBACgCvIvAgABBfiAAKAIcd3E2AryLwIAAC+4GAQR/IAAgAWohAgJAAkACQAJAAkAgACgCBCIDQQFxDQAgA0ECcUUNASAAKAIAIgMgAWohAQJAIAAgA2si\\\nAEEAKALIi8CAAEcNACACKAIEQQNxQQ\
-NHDQFBACABNgLAi8CAACACIAIoAgRBfnE2AgQgACABQQFyNgIEIAIgATYCAA8LIAAgAxCngICAAAsCQAJAAkAgAigCBCIDQQJxDQAgAkEAKALMi8CAAEYNAiACQQAoAsiL\\\nwIAARg0EIAIgA0F4cSIDEKeAgIAA\
-IAAgAyABaiIBQQFyNgIEIAAgAWogATYCACAAQQAoAsiLwIAARw0BQQAgATYCwIvAgAAPCyACIANBfnE2AgQgACABQQFyNgIEIAAgAWogATYCAAsCQCABQYACSQ0AQR8hAiAB\\\nQYCAgAhJDQQMBQsCQAJAQQAoAr\
-iLwIAAIgJBASABQQN2dCIDcQ0AQQAgAiADcjYCuIvAgAAgAUH4AXFBsInAgABqIgEhAgwBCyABQfgBcSIBQbCJwIAAaiECIAFBuInAgABqKAIAIQELIAIgADYCCCABIAA2Agwg\\\nACACNgIMIAAgATYCCA8LQQAg\
-ADYCzIvAgABBAEEAKALEi8CAACABaiIBNgLEi8CAACAAIAFBAXI2AgQgAEEAKALIi8CAAEcNAEEAQQA2AsCLwIAAQQBBADYCyIvAgAALDwtBACAANgLIi8CAAEEAQQAoAsCLwIAA\\\nIAFqIgE2AsCLwIAAIAAgAU\
-EBcjYCBCAAIAFqIAE2AgAPCyABQSYgAUEIdmciAmt2QQFxIAJBAXRyQT5zIQILIABCADcCECAAIAI2AhwgAkECdEGgiMCAAGohAwJAQQAoAryLwIAAQQEgAnQiBHENACADIAA2AgAg\\\nACADNgIYIAAgADYCDCAA\
-IAA2AghBAEEAKAK8i8CAACAEcjYCvIvAgAAPCwJAAkACQCADKAIAIgQoAgRBeHEgAUcNACAEIQIMAQsgAUEAQRkgAkEBdmsgAkEfRht0IQMDQCAEIANBHXZBBHFqIgUoAhAiAkUNAiAD\\\nQQF0IQMgAiEEIAIoAg\
-RBeHEgAUcNAAsLIAIoAggiASAANgIMIAIgADYCCCAAQQA2AhggACACNgIMIAAgATYCCA8LIAVBEGogADYCACAAIAQ2AhggACAANgIMIAAgADYCCAskACABKAIAIAAoAgAgACgCBCABKAIE\\\nKAIMEYCAgIAAgICA\
-gAALTAECfyABKAIEIQIgASgCACEDAkBBCBCCgICAACIBDQBBBEEIEIWAgIAAAAsgASACNgIEIAEgAzYCACAAQYCIwIAANgIEIAAgATYCAAsUACAAQYCIwIAANgIEIAAgATYCAAsMACAAIAEp\\\nAgA3AwALwwIBBH\
-9BHyECAkAgAUGAgIAITw0AIAFBJiABQQh2ZyICa3ZBAXEgAkEBdHJBPnMhAgsgAEIANwIQIAAgAjYCHCACQQJ0QaCIwIAAaiEDAkBBACgCvIvAgABBASACdCIEcQ0AIAMgADYCACAAIAM2Ahgg\\\nACAANgIMIAAg\
-ADYCCEEAQQAoAryLwIAAIARyNgK8i8CAAA8LAkACQAJAIAMoAgAiBCgCBEF4cSABRw0AIAQhAgwBCyABQQBBGSACQQF2ayACQR9GG3QhAwNAIAQgA0EddkEEcWoiBSgCECICRQ0CIANBAXQhAyAC\\\nIQQgAigCBE\
-F4cSABRw0ACwsgAigCCCIDIAA2AgwgAiAANgIIIABBADYCGCAAIAI2AgwgACADNgIIDwsgBUEQaiAANgIAIAAgBDYCGCAAIAA2AgwgACAANgIICw0AIAAgARCZgICAAAALqQQEAX8BfgF/A3wjgICA\\\ngABBEGsh\
-AQJAAkACQAJAAkACQAJAIAC9IgJC/////5/PoO0/VQ0AIAJC//////////e/f1YNAyACQiCIpyIDQQF0QYCAgMoHTw0BIANBgIDA/wdxRQ0EIAAPCyACQv/////////3/wBYDQEgAA8LRAAAAAAAAAAA\\\nIQQgAk\
-L/////z9iv6b9/Vg0ARAAAAAAAAAAAIQUMBAsgAEQAAAAAAADwP6AiBb0iAkIgiKdB4r4laiIBQRR2QYF4aiEDRAAAAAAAAAAAIQQCQCABQYCAwJoETw0AIAAgBaFEAAAAAAAA8D+gIAAgBUQAAAAAAADw\\\nv6Ch\
-IAFB//+/gARLGyAFoyEECyABQf//P3FBnsGa/wNqrUIghiACQv////8Pg4S/RAAAAAAAAPC/oCEAIAO3IQUMAwsgAEQAAAAAAADwv2INAUQAAAAAAADw/w8LIAEgALY4AgwgASoCDBogAA8LIAAgAKFEAAAA\\\nAA\
-AAAACjDwsgBUQAAOD+Qi7mP6IgACAEIAVEdjx5Ne856j2ioCAAIABEAAAAAAAAAECgoyIFIAAgAEQAAAAAAADgP6KiIgYgBSAFoiIEIASiIgUgBSAFRJ/GeNAJmsM/okSveI4dxXHMP6CiRAT6l5mZmdk/oKIg\\\n\
-BCAFIAUgBUREUj7fEvHCP6JE3gPLlmRGxz+gokRZkyKUJEnSP6CiRJNVVVVVVeU/oKKgoKKgIAahoKALCgAgABCvgICAAAvOAwUBfgF/AX4BfwV8AkACQAJAAkAgAL0iAUKAgICAgICACFMNACABQv/////////3\
-\\\n/wBWDQNBgXghAgJAIAFCIIgiA0KAgMD/A1ENACADpyEEDAILQYCAwP8DIQQgAacNAUQAAAAAAAAAAA8LAkAgAEQAAAAAAAAAAGINAEQAAAAAAADw/w8LIAFCAFMNASAARAAAAAAAAFBDor0iAUIgiKchBEHLdy\
-EC\\\nCyAEQeK+JWoiBEH//z9xQZ7Bmv8Daq1CIIYgAUL/////D4OEv0QAAAAAAADwv6AiACAAIABEAAAAAAAA4D+ioiIFob1CgICAgHCDvyIGRAAAIGVHFfc/oiIHIARBFHYgAmq3IgigIgkgByAIIAmhoCAAIAah\
-IAWh\\\nIAAgAEQAAAAAAAAAQKCjIgAgBSAAIACiIgcgB6IiACAAIABEn8Z40Amawz+iRK94jh3Fccw/oKJEBPqXmZmZ2T+goiAHIAAgACAARERSPt8S8cI/okTeA8uWZEbHP6CiRFmTIpQkSdI/oKJEk1VVVVVV5T\
-+goqCg\\\noqAiAEQAACBlRxX3P6IgACAGoEQAou8u/AXnPaKgoKAPCyAAIAChRAAAAAAAAAAAoyEACyAACwoAIAAQsYCAgAALC/8LAgBBgIDAAAugCCBpbmRleCBvdXQgb2YgYm91bmRzOiB0aGUgbGVuIGlzIMAS\
-IGJ1dCB0\\\naGUgaW5kZXggaXMgwABuYXRpdmUvbWFuZGVsYnJvdC5ycwAvcnVzdGMvMjBkZGQwMTcxNmE4N2MwZmNmMDZhZTQ3NTJkODVhNGFiYzE1YmNkZi9saWJyYXJ5L3N0ZC9zcmMvc3lzL3N5bmMvcndsb2\
-NrL25vX3Ro\\\ncmVhZHMucnMAL3J1c3RjLzIwZGRkMDE3MTZhODdjMGZjZjA2YWU0NzUyZDg1YTRhYmMxNWJjZGYvbGlicmFyeS9hbGxvYy9zcmMvcmF3X3ZlYy9tb2QucnMAL2NhcmdvL3JlZ2lzdHJ5LzI1Y2Rk\
-NTdmYWU5ZjA0\\\nNjIvZGxtYWxsb2MtMC4yLjE0L3NyYy9kbG1hbGxvYy5ycwA3ABAAFAAAAIsAAAAmAAAANwAQABQAAACNAAAATAAAADcAEAAUAAAAjgAAAEQAAAA3ABAAFAAAAI8AAABKAAAANwAQABQAAAChAA\
-AALQAAADcAEAAU\\\nAAAAZwAAABQAAAA3ABAAFAAAAGMAAAAfAAAANwAQABQAAABsAAAAFAAAADcAEAAUAAAAbgAAABcAAABjYXBhY2l0eSBvdmVyZmxvdwAAAKoAEABQAAAAHQAAAAUAAAAwMDAxMDIwMzA0MDUw\
-NjA3MDgwOTEwMTEx\\\nMjEzMTQxNTE2MTcxODE5MjAyMTIyMjMyNDI1MjYyNzI4MjkzMDMxMzIzMzM0MzUzNjM3MzgzOTQwNDE0MjQzNDQ0NTQ2NDc0ODQ5NTA1MTUyNTM1NDU1NTY1NzU4NTk2MDYxNjI2MzY0Nj\
-U2NjY3Njg2OTcwNzE3\\\nMjczNzQ3NTc2Nzc3ODc5ODA4MTgyODM4NDg1ODY4Nzg4ODk5MDkxOTI5Mzk0OTU5Njk3OTg5OWF0dGVtcHQgdG8gZGl2aWRlIGJ5IHplcm8AAAADAAAADAAAAAQAAAAEAAAABQAAAAYA\
-AAAAAAAACAAAAAQAAAAH\\\nAAAACAAAAAkAAAAKAAAACwAAABAAAAAEAAAADAAAAA0AAAAOAAAADwAAAFz26V/cAva58cFwbPJhwSSk2D2qiUWnWu5qjyYky4i1YXNzZXJ0aW9uIGZhaWxlZDogcHNpemUgPj0gc2\
-l6ZSArIG1pbl9vdmVyaGVh\\\nZAAA+wAQAEAAAADpBAAACQAAAGFzc2VydGlvbiBmYWlsZWQ6IHBzaXplIDw9IHNpemUgKyBtYXhfb3ZlcmhlYWQAAPsAEABAAAAA7wQAAA0AAAD7ABAAQAAAAE0FAAAeAAAAcnds\
-b2NrIG92ZXJmbG93ZWQgcmVh\\\nZCBsb2Nrc0wAEABdAAAAGAAAACwAAAAAAAAACAAAAAQAAAAQAAAAAwAAAAwAAAAEAAAAEQAAAABBoIjAAAvMAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAP8PAAA=";var current;var ready;var kernel;self.onmessage=async({data:job}\
-)=>{current=job;if(!job)return;try{if((!job.name||job.name==="mandelbrot")&&job.view.level<deepMandelbrotLevel&&\ntypeof WebAssembly!=="undefined"){ready??=fetch\
-(mandelbrotWasmUrl).then(response=>{if(!response.ok)throw new Error("WebAssembly unavailable");return response.arrayBuffer()}).\nthen(bytes=>WebAssembly.instanti\
-ate(bytes)).then(({instance})=>{kernel=instance.exports}).catch(()=>{});if(!kernel&&!job.preview){await Promise.race([ready,new Promise(\nresolve=>setTimeout(res\
-olve,24))]);if(current!==job)return}}const isCurrent=()=>current===job;const result=await renderRaster(job,isCurrent,kernel,()=>{kernel=void 0});\nconst measures\
-=result&&await measureRasterJob(job,isCurrent);if(result&&current===job)self.postMessage({id:job.id,result,measures},[result])}catch{if(current===\njob)self.post\
-Message({id:job.id})}};})();'],{type:"text/javascript"}));try{return new Worker(url)}finally{URL.revokeObjectURL(url)}}function createRasterRenderer(present,onError){let worker;let pending;let active;let nextId=0;function finish(id2,result,measures){if(active?.id!==id2)return;const job=active;
+},{label:"羽根の境界",x:.36,y:.35,zoom:1.6}]},celtic:{group:"complex",raster:true,maxLevel:35n,label:"ケルト",english:"\\\nCeltic Mandelbrot",detail:"二乗した複素数の実部だけを絶対値に変えま\
+す。実軸の上ではマンデルブロ集合と同じ計算になり、上下の縁は組みひものように折れ曲がります。",\nspan:3.6,narrowAspect:.75,yScale:1,centerX:toViewFixed(-.8),focus:[toViewFixed(-1.4706),toViewFixed(.6403)],hig\
+hlights:[{label:"組みひもの縁",x:-.8,y:0,zoom:0},\n{label:"左上の小さな島",x:-1.4706,y:.6403,zoom:5}]},buffalo:{group:"complex",raster:true,maxLevel:35n,label:"バッファロー",englis\
+h:"Buffalo Fractal",\ndetail:"二乗した複素数の実部と虚部の両方を絶対値に変えます。バーニングシップと同じ向きに描くと、角を持つ獣の頭のような輪郭が現れます。",\nspan:2.6,narrowAspect:1,yScale:1,centerX:toViewFixed(-.8),centerY\
+:toViewFixed(.62),focus:[toViewFixed(-.8871),toViewFixed(1.5307)],highlights:[{label:"角のある頭",\nx:-.8,y:.62,zoom:0},{label:"頭の上の小さな島",x:-.8871,y:1.5307,zoom:5}]},\
+lambda:{group:"complex",raster:true,maxLevel:35n,label:"ラムダ集合",english:"\\\nLambda Set",detail:"ロジスティック写像 z ↦ λz(1 − z) を臨界点 1/2 から繰り返し、軌道が発散しない λ を描きます。λ = 1 を中心\
+に左右対称な、二つのマンデルブロ集合が背中合わせになった形です。",\nspan:2.9,narrowAspect:2.2,yScale:1,centerX:toViewFixed(1),focus:[toViewFixed(3.8319),0n],highlights:[{label:"背中合わせの二つの集合",x:1\
+,y:0,zoom:0},\n{label:"右端の小さな集合",x:3.8319,y:0,zoom:5.5}]},nova:{group:"complex",raster:true,maxLevel:35n,label:"Novaフラクタル",english:"Nova Fractal",detail:"\\\nz³ = \
+1 を解くニュートン法の1歩ごとに複素数 c を加えます。収束するまでの回数で色を付け、収束しない点を暗く描きます。",\nspan:3,yScale:1,focus:[toViewFixed(-.657),0n],highlights:[{label:"馬蹄形の縁",x:-.32,y:0,zoom:2},{label:\
+"アンテナ上の小さな集合",x:-.657,y:0,zoom:6.5}]},\nmagnet:{group:"complex",raster:true,maxLevel:35n,label:"Magnetフラクタル",english:"Magnet Fractal",detail:"磁性体のモデルから生まれた有理関数の反\
+復です。発散する点を色分けし、z = 1 に収束する点を暗\\\nく描きます。",span:5.6,yScale:1,centerX:toViewFixed(1.35),focus:[toViewFixed(1.72),0n],highlights:[{label:"泡の連なり",x:1.35,y:0,zoom:0},{l\
+abel:"大きな\\\n円の縁",x:1.72,y:0,zoom:3}]},buddha:{group:"complex",raster:true,maxLevel:4n,label:"ブッダブロ",english:"Buddhabrot",detail:"発散する軌道が通った位置を数え、光の密度で表示します。",\nsp\
+an:3.8,yScale:1,focus:[0n,0n],highlights:[{label:"軌道の全体",x:0,y:0,zoom:0},{label:"光が集まる中心",x:0,y:-.3,zoom:1.65}],options:{samples:{initial:36e3,\nmin:2e3,max:144e\
+3,integer:true}}},lyapunov:{group:"growth",raster:true,previewOnSelect:true,pixelBudget:[18e3,24e4],maxLevel:8n,label:"Markus–Lyapunovフラクタル",\nenglish:"Markus–Ly\
+apunov Fractal",detail:"横軸の係数Aと縦軸の係数Bを交互に使い、ロジスティック写像の安定域を明るく、カオス域を暗く描きます。",\nspan:1.55,yScale:1,focus:[toViewFixed(3.22),toViewFixed(3.22)],narrowAspect:.9,high\
+lights:[{label:"安定域とカオス域",x:3.22,y:3.22,zoom:0},{label:"帯が交わる\\\n境界",x:3.52,y:3.57,zoom:2.6}]},logisticBifurcation:{group:"growth",raster:true,drawOnInput:"wheel"\
+,ownLayer:true,pixelBudget:[36e3,Infinity],maxLevel:10n,label:"\\\nロジスティック写像の分岐図",english:"Logistic Map Bifurcation Diagram",detail:"横軸は係数 r、縦軸は x です。x を r × x × \
+(1 − x) で繰り返し更新し、最初の反復を除いた値を描きます。枝が倍に増え\\\n、カオスの帯の中にも周期が現れます。",span:1.7,narrowAspect:1,yScale:1,centerX:toViewFixed(3.25),centerY:toViewFixed(.5),focus:[toViewFix\
+ed(3.55),\ntoViewFixed(.63)],highlights:[{label:"周期倍分岐",x:3.26,y:.66,zoom:1.1},{label:"周期3の窓・中央の枝",x:3.838,y:.51,zoom:5.1}]},dejong:{group:"gro\\\nwth",raster:true\
+,previewOnSelect:true,maxLevel:5n,label:"ピーター・デ・ヨング",english:"Peter de Jong Attractor",detail:"正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。",\nspan:2.9,yScale:1,focus:[0n,0n],h\
+ighlights:[{label:"重なる軌道",x:0,y:0,zoom:0},{label:"密度の高い帯",x:.42,y:.38,zoom:1.6}]},clifford:{group:"growth",\nraster:true,previewOnSelect:true,maxLevel:5n,label:"\
+Cliffordアトラクター",english:"Clifford Attractor",detail:"二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。",\nspan:2.9,yScale:1,focus:[0n,0n],highlights:[{label:"軌道の輪郭",x:0,y:0,zoom:0},{\
+label:"中心の折り返し",x:.05,y:-.2,zoom:1.6}]},gumowskiMira:{group:"\\\ngrowth",raster:true,drawOnInput:"wheel",ownLayer:true,previewOnSelect:true,pixelBudget:nativePixe\
+ls,maxLevel:5n,label:"Gumowski–Mira 写像",english:"Gumowski\\\n–Mira Map",detail:"点の座標を繰り返し更新し、よく通る場所を明るく描きます。係数 μ を切り替えると、軌道の帯の形が変わります。",\nspan:3.4,narrowAspect:1,y\
+Scale:1,focus:[toViewFixed(-.55),toViewFixed(-.25)],highlights:[{label:"軌道の全体",x:0,y:0,zoom:0},{label:"帯の折り返し",x:-.55,\ny:-.25,zoom:1.6}],options:{mu:{initial:gu\
+mowskiMiraParameters[0],choices:Object.fromEntries(gumowskiMiraParameters.map(mu=>[mu,mu.toFixed(2).replace("-","−")]))}}},\nhenon:{group:"growth",raster:true,dr\
+awOnInput:"wheel",ownLayer:true,previewOnSelect:true,pixelBudget:nativePixels,maxLevel:6n,label:"エノン写像",english:"H\\\nénon Map",detail:"点 (x, y) を (1 − 1.4x² + y,\
+ 0.3x) に移す写像です。軌道は細い帯に集まり、帯を拡大すると、さらに細い帯の束が現れます。",\nspan:1.9,narrowAspect:1.5,yScale:1,focus:[toViewFixed(.6313544770895048),toViewFixed(.18940634312685142)],hig\
+hlights:[{label:"アトラクターの全体",x:0,y:0,\nzoom:0},{label:"固定点のまわりの帯",x:.6313544770895048,y:.18940634312685142,zoom:4}]},ikeda:{group:"growth",raster:true,drawOnInput\
+:"wheel",ownLayer:true,\npreviewOnSelect:true,pixelBudget:nativePixels,maxLevel:5n,label:"Ikeda写像",english:"Ikeda Map",detail:"光共振器のモデルから生まれた写像です。点を回転・縮小して少しずらす操\
+作を繰り返し、回転角が中心からの距離で変\\\nわるため、軌道が渦を巻きます。",span:3.5,narrowAspect:.7,yScale:1,centerX:toViewFixed(.68),centerY:toViewFixed(-.67),focus:[toViewFixed(.68),toViewFixed(\
+\n-.67)],highlights:[{label:"渦の全体",x:.68,y:-.67,zoom:0},{label:"渦の内側の帯",x:.45,y:-.6,zoom:1.6}]},tinkerbell:{group:"growth",raster:true,drawOnInput:"\\\nwheel",ownL\
+ayer:true,previewOnSelect:true,pixelBudget:nativePixels,maxLevel:5n,label:"Tinkerbell写像",english:"Tinkerbell Map",detail:"2次式で座標を更新する写像です。軌道が羽を広げ\\\nたような形に集まり、縁の近\
+くで帯が細かく折り返します。",span:2.5,narrowAspect:.85,yScale:1,centerX:toViewFixed(-.39),centerY:toViewFixed(\n-.5),focus:[toViewFixed(-.39),toViewFixed(-.5)],highlights:[{l\
+abel:"羽の全体",x:-.39,y:-.5,zoom:0},{label:"羽の重なり",x:-.2,y:-1.2,zoom:1.8}]},plant:{\ngroup:"growth",maxLevel:7n,label:"Lシステムの植物",english:"L-System Plants",detail:"文\
+字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。",\nspan:2.7,yScale:1,focus:[0n,0n],highlights:[{label:"株の全体",x:0,y:0,zoom:0},{label:"枝の分かれ目",x:0,y:.1,zoom:1.6}],options:{preset:{in\
+itial:0,choices:{\n0:"低木",1:"草",2:"海藻"}}}},automaton:{group:"growth",raster:true,maxLevel:7n,label:"セル・オートマトン",english:"Cellular Automaton",detail:"一つの\\\n点から始め、隣り\
+合う3マスの状態で次の行を決めます。",span:4.9,yScale:1,focus:[0n,0n],highlights:[{label:"256世代の変化",x:0,y:0,zoom:0},\n{label:"三角形の細部",x:0,y:-.53,zoom:2.15}],options:{rule:{initial\
+:90,choices:{90:"ルール90",150:"ルール150"}}}},penrose:{group:"geometry",maxLevel:7n,\nlabel:"ペンローズ・タイル",english:"Penrose Tiling",detail:"ひし形、または凧と矢の組で、同じ並びが平行移動では繰り返さ\
+ない模様を作ります。",\nspan:5.4,yScale:1,focus:[0n,0n],highlights:[{label:"模様の全体",x:0,y:0,zoom:0},{label:"タイルの接点",x:.3,y:-.25,zoom:2}],options:{mode:{initial:0,choices:{\n\
+0:"ひし形",1:"凧と矢"}}}},pinwheel:{group:"geometry",maxLevel:5n,label:"ピンホイール・タイリング",english:"Pinwheel Tiling",detail:"1対2の直角三角形を\\\n5枚の相似な三角形に分ける操作を繰り返します。色で三角形の向きを見比\
+べられます。",span:4.2,narrowAspect:1.25,yScale:1,focus:[\ntoViewFixed(.85),toViewFixed(-.4)],highlights:[{label:"三角形の全体",x:0,y:0,zoom:0},{label:"向きが混ざる部分",x:.85,y:-.4\
+,zoom:2}]},ammannBeenker:{\ngroup:"geometry",drawOnInput:"always",ownLayer:true,maxLevel:6n,label:"アンマン–ビーンカー・タイリング",english:"Ammann–Beenker Tiling",detail:"\\\n正方\
+形と鋭角が45°のひし形で、周期を持たない敷き詰めを作ります。中央にはひし形が8枚集まり、星形になります。",\nspan:3.55,narrowAspect:1,yScale:1,focus:[0n,0n],highlights:[{label:"8方向に広がる星形",x:0,y:0,zoom:2},{label:"正\
+方形とひし形の接点",x:.0710678119,\ny:0,zoom:4}]},tetra:{group:"solid",solid:true,maxLevel:4n,label:"シェルピンスキーの四面体",english:"Sierpiński Tetrahedron",detail:"四面体を分割し、4つの頂点に\
+接\\\nする小さな四面体を残します。",span:3,yScale:1,focus:[0n,0n],highlights:[{label:"四面体の全体",x:0,y:0,zoom:0},{label:"頂点まわりの穴",\nx:0,y:0,zoom:1.25}],options:solidOptions},bulb:{g\
+roup:"solid",solid:true,maxLevel:4n,label:"マンデルバルブ",english:"Mandelbulb",detail:"球座標の半径と角度に8次の反復を\\\n使い、立体の細かい隆起を描きます。",span:3,yScale:1,focus:[0n,0n],highlights:[\
+{label:"正面の隆起",x:0,y:0,zoom:0},{label:"側面の細部",\nx:0,y:0,zoom:1.15}],options:solidOptions,...iterationDepth(5)},box:{group:"solid",solid:true,maxLevel:4n,label:"マ\
+ンデルボックス",english:"Mandelbox",detail:"\\\n空間を箱の面で折り返し、球の内側を反転してから2倍に広げる操作を繰り返します。立方体の表面に穴と凹凸が現れます。",\nspan:3,yScale:1,focus:[0n,0n],highlights:[{label:"立方体の全体",x:0,\
+y:0,zoom:0},{label:"面の凹凸",x:0,y:0,zoom:1.3}],options:solidOptions,...iterationDepth(\n8)},quatjulia:{group:"solid",solid:true,maxLevel:4n,label:"四元数ジュリア集合の断面",en\
+glish:"Quaternion Julia Slice",detail:"四元数 q に q² + c を繰り返す4次\\\n元のジュリア集合を、3次元の断面で切り出します。断面の位置を動かすと形が変わります。",span:3,yScale:1,focus:[0n,0n],highlights:[\n{label:"断面\
+の全体",x:0,y:0,zoom:0},{label:"くびれた部分",x:0,y:0,zoom:1.2}],options:{...solidOptions,slice:{initial:0,min:-60,max:60,integer:true}},\n...iterationDepth(6)},kifs:{gro\
+up:"solid",solid:true,maxLevel:4n,label:"万華鏡IFS",english:"Kaleidoscopic IFS",detail:"空間を立方体の鏡で折り返して1つの区画に集め、少し回してから角を中心に3倍に\\\n広げます。メンガーのスポンジと同じ手順に回転を加えたもので、繰り返すた\
+びに向きの違う面が結晶のように増えます。",\nspan:3,yScale:1,focus:[0n,0n],highlights:[{label:"結晶の全体",x:0,y:0,zoom:0},{label:"面の重なり",x:0,y:0,zoom:1.2}],options:solidOptions,depthLabe\
+l:"\\\n反復数の設定",depthValue:depth=>1+depth},lorenz:{group:"solid",solid:true,trajectory:true,drawOnInput:"always",ownLayer:true,previewDelay:120,maxLevel:4n,\nlabel:\
+"ローレンツ・アトラクター",english:"Lorenz Attractor",detail:"ローレンツ方程式に従って動く点の軌道です。二つの翼の間を移る様子を再生し、回転して奥行きを見られます。",\nspan:3,yScale:1,focus:[0n,0n],highlights:[{label:"左右の翼",\
+x:0,y:0,zoom:0},{label:"横から見た奥行き",x:0,y:0,zoom:.4,aim:{yaw:1.47,pitch:.12}}],options:{\nyaw:{...solidOptions.yaw,initial:.12},pitch:{...solidOptions.pitch,initia\
+l:.08},progress:curveProgress}},rossler:{group:"solid",solid:true,trajectory:true,drawOnInput:"\\\nalways",ownLayer:true,previewDelay:120,maxLevel:4n,label:"レスラー・\
+アトラクター",english:"Rössler Attractor",detail:"一つの平面の上で外へ広がる渦を描き、ときどき上へ跳ね上がって\\\nから中心近くへ戻る軌道です。帯が一か所で折り畳まれ、重なりながら回り続けます。",span:3,yScale:1,focus:[0n,0n],highlights:[\n\
+{label:"渦と跳ね上がり",x:0,y:0,zoom:0},{label:"上から見た渦",x:0,y:0,zoom:.3,aim:{yaw:.3,pitch:1.35}}],options:{yaw:{...solidOptions.yaw,initial:.5},\npitch:{...solidOptions\
+.pitch,initial:.45},progress:curveProgress}},thomas:{group:"solid",solid:true,trajectory:true,drawOnInput:"always",ownLayer:true,previewDelay:120,\nmaxLevel:4n,l\
+abel:"トーマス・アトラクター",english:"Thomas\' Cyclically Symmetric Attractor",detail:"三つの座標を正弦関数で順番につないだ方程式の軌道です。x、y、z を入れ替えても同じ式になるため、\\\n三方向に同じ形の枝が絡み合います。",span:3,yScale:\
+1,focus:[0n,0n],highlights:[{label:"絡み合う枝",x:0,y:0,zoom:0},{label:"対称軸から見た形",\nx:0,y:0,zoom:0,aim:{yaw:Math.PI/4,pitch:Math.asin(1/Math.sqrt(3))}}],options:{yaw:\
+{...solidOptions.yaw,initial:.4},pitch:{...solidOptions.pitch,initial:.25},progress:curveProgress}},\naizawa:{group:"solid",solid:true,trajectory:true,drawOnInpu\
+t:"always",ownLayer:true,previewDelay:120,maxLevel:4n,label:"Aizawaアトラクター",english:"Aizaw\\\na Attractor",detail:"縦の軸のまわりを回りながら球のような面をなぞり、上の口から中心の管を通って下へ戻る軌道です。",\
+\nspan:3,yScale:1,focus:[0n,0n],highlights:[{label:"球と中心の管",x:0,y:0,zoom:0},{label:"上から見た口",x:0,y:0,zoom:.4,aim:{yaw:0,pitch:1.4}}],options:{\nyaw:{...solidOption\
+s.yaw,initial:.3},pitch:{...solidOptions.pitch,initial:.3},progress:curveProgress}}};var dlaMeasureMinParticles=100;var centerLimit=240;var sampleCount=8;functi\
+on measureDlaDimension(points){const grown=points.filter(point=>point[2]>0);if(grown.\nlength<dlaMeasureMinParticles)return;let reach=0;let minX=Infinity,minY=In\
+finity,maxX=-Infinity,maxY=-Infinity;for(const[x,y]of points){reach=Math.max(reach,Math.\nhypot(x,y));minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(m\
+inY,y);maxY=Math.max(maxY,y)}const maxRadius=Math.floor(reach*.4);if(maxRadius<4)return;const pad=maxRadius+\n1;const width=maxX-minX+2*pad+1;const height=maxY-m\
+inY+2*pad+1;const table=new Uint32Array((width+1)*(height+1));for(const[x,y]of grown)table[(y-minY+pad+1)*(width+\n1)+(x-minX+pad+1)]=1;for(let row=1;row<=height\
+;row++){let sum=0;for(let column=1;column<=width;column++){const index=row*(width+1)+column;sum+=table[index];table[index]=\nsum+table[index-width-1]}}const coun\
+t=(x,y,r)=>{const left=x-minX+pad-r,right=x-minX+pad+r+1;const top=y-minY+pad-r,bottom=y-minY+pad+r+1;const stride=width+1;return table[bottom*\nstride+right]-ta\
+ble[top*stride+right]-table[bottom*stride+left]+table[top*stride+left]};const inner=grown.filter(([x,y])=>Math.hypot(x,y)<=reach*.5);const step=Math.\nmax(1,Math\
+.floor(inner.length/centerLimit));const centers=inner.filter((_,index)=>index%step===0);if(!centers.length)return;const samples=[];let lastRadius=0;for(let k=0;\
+k<\nsampleCount;k++){const radius=Math.round(2*(maxRadius/2)**(k/(sampleCount-1)));if(radius<=lastRadius)continue;lastRadius=radius;let total=0;for(const[x,y]of \
+centers)\ntotal+=count(x,y,radius);samples.push([Math.log(2*radius+1),Math.log(total/centers.length)])}if(samples.length<3)return;const meanX=samples.reduce((sum\
+,[x])=>sum+\nx,0)/samples.length;const meanY=samples.reduce((sum,[,y])=>sum+y,0)/samples.length;let covariance=0,variance=0;for(const[x,y]of samples){covariance+\
+=(x-meanX)*(y-\nmeanY);variance+=(x-meanX)**2}const dimension=covariance/variance;if(!Number.isFinite(dimension))return;return{dimension}}var henonParameters={a:\
+1.4,b:.3};function henonStep(x,y,{a,b}=henonParameters){return[1-a*x*x+y,b*x]}var ikedaParameters={u:.9};function ikedaStep(x,y,{u}=ikedaParameters){\nconst t=.4\
+-6/(1+x*x+y*y);const cos=Math.cos(t),sin=Math.sin(t);return[1+u*(x*cos-y*sin),u*(x*sin+y*cos)]}var tinkerbellParameters={a:.9,b:-.6013,c:2,d:.5};function tinker\
+bellStep(x,y,{\na,b,c,d}=tinkerbellParameters){return[x*x-y*y+a*x+b*y,2*x*y+c*x+d*y]}var planarMaps={henon:{step:henonStep,start:[0,0],burnIn:64,tint:x=>(x+1.3)/\
+2.6},ikeda:{step:ikedaStep,\nstart:[.1,.1],burnIn:64,tint:(x,y)=>Math.min(1,Math.hypot(x-.4,y+.6)/1.6)},tinkerbell:{step:tinkerbellStep,start:[-.72,-.64],burnIn:\
+64,tint:(x,y)=>(y+1.55)/2.1}};\nfunction createPlanarOrbit(name){const{step,start,tint}=planarMaps[name];let[x,y]=start;return()=>{[x,y]=step(x,y);return[x,y,Mat\
+h.max(0,Math.min(1,tint(x,y)))]}}function exhibitRandom(seed){let state=seed>>>0;return()=>{state=state+1831565813>>>0;let mixed=Math.imul(state^state>>>15,stat\
+e|1);mixed^=mixed+Math.imul(mixed^\nmixed>>>7,mixed|61);return((mixed^mixed>>>14)>>>0)/2**32}}async function renderBuddhabrot(options,{left,top,step},width,heigh\
+t,colors,isCurrent){const random=exhibitRandom(\n1731);const orbitX=new Float64Array(220);const orbitY=new Float64Array(220);const density=new Uint32Array(width*\
+height);const pause=timeSlicer(isCurrent,8);for(let sample=0;sample<\noptions.samples;sample++){const cx=-2.15+3.1*random(),cy=2.8*(random()-.5);let x=0,y=0,n=0;\
+while(n<orbitX.length&&x*x+y*y<=4){const nextX=x*x-y*y+cx;y=2*x*y+cy;\nx=nextX;orbitX[n]=x;orbitY[n++]=y}if(n>=5&&n<orbitX.length){for(let i=0;i<n-1;i++){const c\
+olumn=Math.round((orbitY[i]-left)/step);const row=Math.round((top-orbitX[i])/\nstep);if(column>=0&&column<width&&row>=0&&row<height)density[row*width+column]++}}\
+if((sample&255)===0&&!await pause())return}const pixels=new Uint32Array(density.\nlength);for(let i=0;i<pixels.length;i++){const light=Math.min(.49,.05+Math.log1\
+p(density[i])*.095);pixels[i]=density[i]?colors[Math.floor(light*(colors.length-2))]:\ncolors.at(-1)}return pixels.buffer}var automatonCache=new Map;function aut\
+omatonRows(rule){if(automatonCache.has(rule))return automatonCache.get(rule);const height=256,\nwidth=2*height-1;const cells=Array.from({length:height},()=>new U\
+int8Array(width));cells[0][height-1]=1;for(let y=1;y<height;y++){const previous=cells[y-1];for(let x=height-\n1-y;x<=height-1+y;x++){const neighborhood=previous[\
+x-1]<<2|previous[x]<<1|previous[x+1];cells[y][x]=rule>>neighborhood&1}}automatonCache.set(rule,cells);return cells}\nfunction renderAutomaton(rule,{left,top,step\
+},width,height,colors){const cells=automatonRows(rule);const gridWidth=cells[0].length;const pixels=new Uint32Array(\nwidth*height).fill(colors.at(-1));for(let r\
+ow=0;row<height;row++){const source=cells[Math.floor((1-top+row*step)*128)];if(!source)continue;const color=colors[Math.\nfloor(colors.length*(.19+row/height*.26\
+))];for(let column=0;column<width;column++){const cell=Math.floor(gridWidth/2+(left+column*step)*128);if(source[cell])pixels[row*\nwidth+column]=color}}return pi\
+xels.buffer}function createDensityOrbit(name,preset){const random=exhibitRandom(21);let x=.01;let y=0;let tint=0;const branchCount=preset?\n5:3;const rotation=Ar\
+ray.from({length:branchCount},(_,branch)=>{const angle=branch*2*Math.PI/branchCount;return[Math.cos(angle),Math.sin(angle)]});return()=>{const choice=random();\n\
+if(name==="dejong"||name==="clifford"){const next=name==="dejong"?Math.sin(1.4*y)-Math.cos(-2.3*x):Math.sin(-1.4*y)+Math.cos(-1.4*x);y=name==="dejong"?Math.sin(\
+\n2.4*x)-Math.cos(-2.1*y):Math.sin(1.6*x)+.7*Math.cos(1.6*y);x=next;return[.56*x,.56*y,choice]}if(name==="fern"){if(choice<.01)[x,y]=[0,.16*y];else if(choice<.86\
+)\n[x,y]=[.85*x+.04*y,-.04*x+.85*y+1.6];else if(choice<.93)[x,y]=[.2*x-.26*y,.23*x+.22*y+1.6];else[x,y]=[-.15*x+.28*y,.26*x+.24*y+.44];return[x*.26,(y-5)*.23,Mat\
+h.\nmin(1,y/10)]}const branch=Math.floor(choice*branchCount);const[cos,sin]=rotation[branch];const u=(x*cos-y*sin)*.54+.61*cos;const v=(x*sin+y*cos)*.54+.61*sin;\
+const radius=u*\nu+v*v;if(preset){x=.7*u+.3*Math.sin(2.4*u);y=.7*v+.3*Math.sin(2.4*v)}else{x=u*Math.sin(radius)-v*Math.cos(radius);y=u*Math.cos(radius)+v*Math.si\
+n(radius)}tint=(tint+\n(branch+.5)/branchCount)/2;return[x,y,tint]}}async function renderPointExhibit(name,options,viewport,width,height,preview,colors,isCurrent\
+){const{left,top,step}=viewport;\nconst pixels=new Uint32Array(width*height).fill(colors.at(-1));const density=new Uint32Array(pixels.length);const tints=new Flo\
+at32Array(pixels.length);let orbit,\nburnIn=24;if(name==="gumowskiMira")[orbit,burnIn]=[createGumowskiMiraOrbit(options.mu),gumowskiMiraBurnIn];else if(planarMap\
+s[name])[orbit,burnIn]=[createPlanarOrbit(\nname),planarMaps[name].burnIn];else orbit=createDensityOrbit(name,options?.preset);const samples=preview?13e4:22e5;co\
+nst pause=timeSlicer(isCurrent,8);for(let i=-burnIn;i<\nsamples;i++){const[x,y,tint]=orbit();const column=Math.round((x-left)/step);const row=Math.round((top-y)/\
+step);if(i>=0&&column>=0&&column<width&&row>=0&&row<height){\nconst index=row*width+column;density[index]++;tints[index]+=tint}if((i&4095)===0&&!await pause())re\
+turn}const ramp=new Uint8Array(colors.buffer);const rgba=new Uint8Array(\npixels.buffer);const normalization=name==="fern"?3.1:4.1;for(let i=0;i<density.length;i\
+++){if(!density[i])continue;const brightness=Math.min(1,.22+Math.log1p(density[i])/\nnormalization);const color=Math.floor((.14+.3*tints[i]/density[i])*(colors.l\
+ength-2));for(let channel=0;channel<3;channel++){rgba[i*4+channel]=Math.round(ramp[color*\n4+channel]*brightness)}}return pixels.buffer}var dlaBlockShifts=[7,6,5\
+,4,3,2];var dlaGridMargin=160;function createDlaGrid(radius,points){const side=2*radius;const grid={radius,side,cells:new Int32Array(side*\nside),blocks:dlaBlock\
+Shifts.map(shift=>({shift,side:side>>shift,cells:new Uint8Array((side>>shift)**2)}))};for(const[x,y,depth]of points)setDlaCell(grid,x,y,depth);\nreturn grid}func\
+tion setDlaCell(grid,x,y,depth){const gx=x+grid.radius;const gy=y+grid.radius;grid.cells[gy*grid.side+gx]=depth+1;for(const block of grid.blocks)\nblock.cells[(g\
+y>>block.shift)*block.side+(gx>>block.shift)]=1}function dlaCell(grid,x,y){const gx=x+grid.radius;const gy=y+grid.radius;return gx<0||gy<0||gx>=grid.\nside||gy>=\
+grid.side?0:grid.cells[gy*grid.side+gx]}function dlaEmptyRadius(grid,x,y){const gx=x+grid.radius;const gy=y+grid.radius;for(const{shift,side,cells}of grid.\nbloc\
+ks){const bx=gx>>shift;const by=gy>>shift;if(bx<1||by<1||bx>=side-1||by>=side-1)continue;const top=(by-1)*side+bx;const middle=top+side;const bottom=middle+\nsid\
+e;if(!(cells[top-1]|cells[top]|cells[top+1]|cells[middle-1]|cells[middle]|cells[middle+1]|cells[bottom-1]|cells[bottom]|cells[bottom+1]))return(1<<shift)-2}retu\
+rn 0}\nvar cachedDlaSeed;var cachedDlaStates=new Map;var dlaStateLimit=4;function dlaSeedPoints(shape){if(shape===0)return[[0,0,0]];if(shape===1)return Array.fro\
+m({length:17},\n(_,i)=>[i-8,0,0]);const points=[];for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){const r=x*x+y*y;if(r>=43&&r<=70)points.push([x,y,0])}return points\
+}async function growDla(options,isCurrent,shape=options.\nshape??0){const{seed,particles:count,stick=100,model=dlaModels.walk,eta=20}=options;const dbm=model===d\
+laModels.dbm;if(cachedDlaSeed!==seed){cachedDlaSeed=seed;\ncachedDlaStates.clear()}const key=dbm?`${shape}:dbm:${eta}`:`${shape}:${stick}`;if(!cachedDlaStates.ha\
+s(key)){if(cachedDlaStates.size>=dlaStateLimit)cachedDlaStates.\ndelete(cachedDlaStates.keys().next().value);const points2=dlaSeedPoints(shape);const random2=exh\
+ibitRandom(seed);if(dbm){const lattice=createDbmState(points2,random2,\neta/10);cachedDlaStates.set(key,{dbm:lattice,points:lattice.points,initialCount:points2.l\
+ength})}else{const reach=shape?8.4:1;cachedDlaStates.set(key,{points:points2,\ninitialCount:points2.length,random:random2,reach,grid:createDlaGrid(256,points2)})\
+}}const state=cachedDlaStates.get(key);const total=count+state.initialCount-1;\nconst pause=timeSlicer(isCurrent);if(state.dbm){while(state.points.length<total){\
+stepDbm(state.dbm);if(!await pause())return}return state.points.slice(0,total)}\nconst{random,points}=state;const probability=stick/100;while(points.length<total\
+){if(state.reach+dlaGridMargin>state.grid.radius)state.grid=createDlaGrid(state.\ngrid.radius*2,points);const{grid}=state;const launch=state.reach+6;const angle=\
+random()*2*Math.PI;let x=Math.round(launch*Math.cos(angle));let y=Math.round(launch*\nMath.sin(angle));for(;;){const distance=Math.hypot(x,y);if(distance>2*launc\
+h){const ratio=launch/distance;const turn=2*Math.atan((1-ratio)/(1+ratio)*Math.tan(Math.\nPI*(random()-.5)));const direction2=Math.atan2(y,x)+turn;x=Math.round(l\
+aunch*Math.cos(direction2));y=Math.round(launch*Math.sin(direction2));continue}let depth=Infinity;\nfor(const value of[dlaCell(grid,x-1,y),dlaCell(grid,x+1,y),dl\
+aCell(grid,x,y-1),dlaCell(grid,x,y+1)]){if(value)depth=Math.min(depth,value)}if(depth!==Infinity){if(probability>=\n1||random()<probability){points.push([x,y,dep\
+th]);setDlaCell(grid,x,y,depth);state.reach=Math.max(state.reach,distance);break}}else{const jump=Math.max(distance-\nstate.reach-2,dlaEmptyRadius(grid,x,y));if(\
+jump>=3){const direction2=random()*2*Math.PI;x=Math.round(x+jump*Math.cos(direction2));y=Math.round(y+jump*Math.sin(direction2));\ncontinue}}const direction=Math\
+.floor(random()*4);const nextX=direction<2?x+(direction?1:-1):x;const nextY=direction<2?y:y+(direction===2?-1:1);if(!dlaCell(grid,\nnextX,nextY))[x,y]=[nextX,nex\
+tY]}if(!await pause())return}return points.slice(0,total)}var cachedCca;async function ccaState(options,isCurrent){if(cachedCca?.seed!==\noptions.seed)cachedCca=\
+{seed:options.seed,state:createCcaState(options.seed)};const{state}=cachedCca;return await advanceCca(state,options.particles-1,isCurrent)?\nstate:void 0}var cca\
+Hash=label=>(Math.imul(label+1,2654435761)>>>0)/2**32;function ccaPoints(state,mode){const sizes=new Map(state.clusters.map(label=>[label,state.\nmembers[label].\
+length]));const half=ccaBox/2;const points=[];for(let particle=0;particle<ccaParticles;particle++){const x=(state.x[particle]%ccaBox+ccaBox)%ccaBox-\nhalf;const \
+y=(state.y[particle]%ccaBox+ccaBox)%ccaBox-half;const label=state.label[particle];const value=mode===1?Math.hypot(x,y)/(half*Math.SQRT2):mode===2?Math.\nlog(size\
+s.get(label))/Math.log(ccaParticles):ccaHash(label);points.push([x,y,value])}return points}async function measureDla(options,isCurrent){if(options.model===\ndlaM\
+odels.cca){const state=await ccaState(options,isCurrent);if(!state)return;const list=largestCcaCluster(state);const centerX=Math.round(list.reduce((sum,index)=>\
+sum+\nstate.x[index],0)/list.length);const centerY=Math.round(list.reduce((sum,index)=>sum+state.y[index],0)/list.length);const points=[[0,0,0],...list.map(index\
+=>[state.\nx[index]-centerX,state.y[index]-centerY,1])];return[{shape:0,...measureDlaDimension(points),clusters:state.clusters.length,largest:list.length}]}const\
+ shapes=options.\ncompare?[0,1,2]:[options.shape];const measures=[];for(const shape of shapes){const points=await growDla(options,isCurrent,shape);if(!points)ret\
+urn;measures.push(\n{shape,...measureDlaDimension(points)})}return measures}function measureRasterJob(job,isCurrent){return job.name==="dla"?measureDla(job.optio\
+ns,isCurrent):void 0}\nfunction dlaColorValue(mode,points){if(mode===1){let reach=1;for(const[x,y]of points)reach=Math.max(reach,Math.hypot(x,y));return([x,y])=>\
+.08+.8*Math.hypot(x,y)/\nreach}if(mode===2){let depth=1;for(const point of points)depth=Math.max(depth,point[2]);return point=>.08+.8*point[2]/depth}return(point\
+,index)=>.18+.32*index/points.\nlength}function drawCcaBox(pixels,panel,width,size,color){const{left,top,step}=panel.viewport;const edge=(ccaBox/2+.5)*size;const\
+[x0,x1]=[-edge,edge].map(x=>Math.\nround(panel.x+(x-left)/step));const[y0,y1]=[edge,-edge].map(y=>Math.round(panel.y+(top-y)/step));const inside=(x,y)=>x>=panel.\
+x&&x<panel.x+panel.width&&y>=panel.\ny&&y<panel.y+panel.height;for(let x=Math.max(x0,panel.x);x<=Math.min(x1,panel.x+panel.width-1);x++){if(inside(x,y0))pixels[y\
+0*width+x]=color;if(inside(x,y1))pixels[y1*\nwidth+x]=color}for(let y=Math.max(y0,panel.y);y<=Math.min(y1,panel.y+panel.height-1);y++){if(inside(x0,y))pixels[y*w\
+idth+x0]=color;if(inside(x1,y))pixels[y*width+\nx1]=color}}async function renderDla(options,panels,width,height,colors,isCurrent){const pixels=new Uint32Array(wi\
+dth*height).fill(colors.at(-1));const cca=options.\nmodel===dlaModels.cca;for(const panel of panels){const state=cca&&await ccaState(options,isCurrent);const poi\
+nts=cca?state&&ccaPoints(state,options.color??0):await growDla(\noptions,isCurrent,panel.shape);if(!points||!isCurrent())return;const{left,top,step}=panel.viewpo\
+rt;const size=cca?216/74/ccaBox:1/74;const radius=Math.max(1,.64*\nsize/step);const recentStart=options.highlightFrom===void 0||cca?points.length:points.length-(\
+options.particles-options.highlightFrom);const colorValue=cca?point=>.08+\n.8*point[2]:dlaColorValue(options.color??0,points);if(cca)drawCcaBox(pixels,panel,widt\
+h,size,colors[Math.floor((colors.length-2)*.05)]);for(const[index,point]of points.\nentries()){const[x,y]=point;const px=panel.x+(x*size-left)/step;const py=pane\
+l.y+(top-y*size)/step;const recent=index>=recentStart;const color=recent?4285722111:\ncolors[Math.floor((colors.length-2)*colorValue(point,index))];const drawRad\
+ius=recent?Math.max(1.6,radius*1.2):radius;if(px+drawRadius<panel.x||px-drawRadius>panel.\nx+panel.width-1)continue;const lowY=Math.max(panel.y,Math.ceil(py-draw\
+Radius));const highY=Math.min(panel.y+panel.height-1,Math.floor(py+drawRadius));const radiusSquared=drawRadius**\n2;for(let row=lowY;row<=highY;row++){const half\
+Span=Math.sqrt(Math.max(0,radiusSquared-(row-py)**2));const lowX=Math.max(panel.x,Math.ceil(px-halfSpan));const highX=Math.\nmin(panel.x+panel.width-1,Math.floor\
+(px+halfSpan));if(lowX<=highX)pixels.fill(color,row*width+lowX,row*width+highX+1)}}}return pixels.buffer}var deepMandelbrotLevel=36n;var perturbationLimit=900n;\
+function smoothEscape(iteration,magnitude){return iteration+1-Math.log2(Math.log2(magnitude)/2)}function fixedParameter({x,y,level},precision){const shift=preci\
+sion-\nlevel;return[(x<<shift)/viewUnit,(y<<shift)/viewUnit]}function createDeepSampler(view,scale,width,height,iterations,julia){const guardBits=64n;const preci\
+sion=view.\nlevel+guardBits;const one=1n<<precision;const bulbRadius=1n<<2n*precision-4n;const[parameterX,parameterY]=julia?fixedParameter(julia,precision):[0n,0\
+n];const absolute=value=>value<\n0n?-value:value;const parameterBound=absolute(parameterX)+absolute(parameterY);const radius=julia&&parameterBound>3n*one?paramet\
+erBound+one:4n*one;const escapeRadius=radius*\nradius;const centerX=(view.x<<guardBits)/viewUnit;const centerY=(view.y<<guardBits)/viewUnit;const step=BigInt(Mat\
+h.round(scale*2**Number(guardBits)/height));const quarterStep=step>>\n2n;const left=centerX-BigInt(width-1)*step/2n;const top=centerY+BigInt(height-1)*step/2n;co\
+nst pixelOffset=(index,quarter)=>BigInt(index)*step+(quarter?BigInt(quarter)*\nquarterStep:0n);function isKnownInterior(cx2,cy2){const cy22=cy2*cy2;const bulbX=c\
+x2+one;if(bulbX*bulbX+cy22<=bulbRadius)return true;const offset=cx2-(one>>2n);\nconst q=offset*offset+cy22;return q*(q+offset*one)<=cy22<<2n*precision-2n}functio\
+n exactEscape(px,py){if(!julia&&isKnownInterior(px,py))return null;const cx2=julia?\nparameterX:px;const cy2=julia?parameterY:py;let x2=julia?px:0n;let y2=julia?\
+py:0n;for(let i=0;i<iterations;i++){const xx=x2*x2;const yy=y2*y2;const magnitude=xx+\nyy;if(magnitude>escapeRadius){return smoothEscape(i,Number(magnitude>>2n*p\
+recision-32n)/2**32)}y2=(x2*y2>>precision-1n)+cy2;x2=(xx-yy>>precision)+cx2}return null}\nif(view.level>=perturbationLimit||!julia&&isKnownInterior(centerX,cente\
+rY)){return(column,row,dx=0,dy=0)=>exactEscape(left+pixelOffset(column,dx),top-pixelOffset(\nrow,dy))}const reach=step*BigInt(Math.max(width,height));const nearL\
+andmark=!julia&&centerX>=-reach&&centerX<=reach&&centerY>=one-reach&&centerY<=one+reach;const refX=nearLandmark?\n0n:centerX;const refY=nearLandmark?one:centerY;\
+const floatScale=2**Number(precision);const orbitX=new Float64Array(iterations);const orbitY=new Float64Array(iterations);\nconst orbitMagnitude=new Float64Array\
+(iterations);let orbitLength=0;let x=julia?refX:0n;let y=julia?refY:0n;const cx=julia?parameterX:refX;const cy=julia?parameterY:\nrefY;const bailout=Number(escap\
+eRadius>>2n*precision-32n)/2**32;for(let i=0;i<iterations;i++){const rx=Number(x)/floatScale;const ry=Number(y)/floatScale;orbitX[i]=\nrx;orbitY[i]=ry;orbitMagni\
+tude[i]=rx*rx+ry*ry;orbitLength++;const xx=x*x;const yy=y*y;if(xx+yy>escapeRadius)break;y=(x*y>>precision-1n)+cy;x=(xx-yy>>precision)+\ncx}const deltaLeft=Number\
+(left-refX)/floatScale;const deltaTop=Number(top-refY)/floatScale;const deltaStep=Number(step)/floatScale;const deltaQuarter=Number(quarterStep)/\nfloatScale;ret\
+urn(column,row,sampleX=0,sampleY=0)=>{const offsetX=deltaLeft+column*deltaStep+sampleX*deltaQuarter;const offsetY=deltaTop-row*deltaStep-sampleY*deltaQuarter;\nc\
+onst dcX=julia?0:offsetX;const dcY=julia?0:offsetY;let dx=julia?offsetX:0;let dy=julia?offsetY:0;for(let i=0;i<orbitLength;i++){const rx=orbitX[i];const ry=orbi\
+tY[i];\nconst px=rx+dx;const py=ry+dy;const magnitude=px*px+py*py;if(magnitude>bailout)return smoothEscape(i,magnitude);if(magnitude<1e-8*orbitMagnitude[i]){retu\
+rn exactEscape(\nleft+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY))}const nextX=(2*rx+dx)*dx-(2*ry+dy)*dy+dcX;dy=2*(rx*dy+ry*dx+dx*dy)+dcY;dx=nextX}r\
+eturn orbitLength<\niterations?exactEscape(left+pixelOffset(column,sampleX),top-pixelOffset(row,sampleY)):null}}function makeColorRamp(palette){const bands=4096;\
+const colors=new Uint32Array(\nbands+1);const bytes=new Uint8Array(colors.buffer);if(Array.isArray(palette)){const[hue,hueRange,saturation=.72]=palette;for(let i\
+ndex=0;index<bands;index++){const wave=.5-\n.5*Math.cos(2*Math.PI*index/bands);const angle=hue+hueRange*wave;const light=.19+.68*wave;const amplitude=saturation*\
+Math.min(light,1-light);for(let channel=0;channel<\n3;channel++){bytes[4*index+channel]=Math.round(255*(light+amplitude*Math.cos((angle+120*channel)*Math.PI/180)\
+))}bytes[4*index+3]=255}bytes.set(saturation===0?[10,\n10,10,255]:[8,10,23,255],bands*4)}else{const stops=palette.stops;let upper=1;for(let index=0;index<bands;i\
+ndex++){const position=index/bands;while(position>stops[upper][0])\nupper++;const[left,from]=stops[upper-1];const[right,to]=stops[upper];const span=(position-lef\
+t)/(right-left);const mix=span*span*(3-2*span);for(let channel=0;channel<\n3;channel++){const shift=16-8*channel;const start=from>>shift&255;const end=to>>shift&\
+255;bytes[4*index+channel]=Math.round(start+(end-start)*mix)}bytes[4*index+\n3]=255}bytes.set([2,3,10,255],bands*4)}return colors}function shallowViewport(view,s\
+cale,width,height){const level=Number(view.level);const zoomScale=2**-level;\nconst step=scale*zoomScale/height;const left=Number(view.x)/Number(viewUnit)*zoomSc\
+ale-(width-1)*step/2;const top=Number(view.y)/Number(viewUnit)*zoomScale+(height-\n1)*step/2;return{left,top,step}}function createShallowSampler(view,scale,width\
+,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,height);\nreturn(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-\
+(row+dy/4)*step;const cy2=cy*cy;const offset=cx-.25;const q=offset*offset+cy2;if(q*\n(q+offset)<=cy2*.25||(cx+1)**2+cy2<=.0625)return null;let x=0;let y=0;for(le\
+t i=0;i<iterations;i++){const xx=x*x;const yy=y*y;if(xx+yy>16)return smoothEscape(i,\nxx+yy);y=2*x*y+cy;x=xx-yy+cx}return null}}function createJuliaSampler(view,\
+scale,width,height,iterations,parameter){const{left,top,step}=shallowViewport(view,scale,\nwidth,height);const[cx,cy]=fixedParameter(parameter,64n).map(value=>Nu\
+mber(value)/2**64);const bailout=Math.max(4,Math.hypot(cx,cy)+1)**2;return(column,row,dx=0,dy=0)=>{\nlet x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(\
+let i=0;i<iterations;i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude>bailout)return smoothEscape(\ni,magnitude);y=2*x*y+cy;x=xx-yy+cx}return nu\
+ll}}function createShipSampler(view,scale,width,height,iterations){const{left,top,step}=shallowViewport(view,scale,width,\nheight);return(column,row,dx=0,dy=0)=>\
+{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;for(let i=0;i<iterations;i++){const xx=x*x;\nconst yy=y*y;const magnitude=xx+yy;if\
+(magnitude>16)return smoothEscape(i,magnitude);y=cy-2*Math.abs(x*y);x=xx-yy+cx}return null}}function createComplexVariant(name,view,scale,width,height,iteration\
+s,options){\nconst{left,top,step}=shallowViewport(view,scale,width,height);const power=options?.power??2;if(name==="lambda")return(column,row,dx=0,dy=0)=>{const \
+lx=left+(column+\ndx/4)*step;const ly=top-(row+dy/4)*step;let x=.5,y=0;for(let i=0;i<iterations;i++){const magnitude=x*x+y*y;if(magnitude>16)return smoothEscape(\
+i,magnitude);const re=x-\nx*x+y*y,im=y-2*x*y;[x,y]=[lx*re-ly*im,lx*im+ly*re]}return null};return(column,row,dx=0,dy=0)=>{const px=left+(column+dx/4)*step;const p\
+y=top-(row+dy/4)*step;let x=name===\n"phoenix"?px:0;let y=name==="phoenix"?py:0;let previousX=0,previousY=0;for(let i=0;i<iterations;i++){const xx=x*x,yy=y*y;con\
+st magnitude=xx+yy;if(magnitude>16)return smoothEscape(\ni,magnitude);let re=xx-yy,im=2*x*y;for(let degree=2;degree<power;degree++)[re,im]=[re*x-im*y,re*y+im*x];\
+if(name==="phoenix"){[x,y,previousX,previousY]=[re+.5667-\n.5*previousX,im-.5*previousY,x,y]}else{x=(name==="celtic"||name==="buffalo"?Math.abs(re):re)+px;y=(nam\
+e==="tricorn"?-im:name==="buffalo"?-Math.abs(im):im)+py}}return null}}\nfunction createNewtonSampler(view,scale,width,height,iterations,degree){const{left,top,st\
+ep}=shallowViewport(view,scale,width,height);const limit=Math.min(iterations,\n120);const sector=2*Math.PI/degree;const roots=Array.from({length:degree},(_,index\
+)=>[Math.cos(index*sector),Math.sin(index*sector)]);return(column,row,dx=0,dy=0)=>{\nlet x=left+(column+dx/4)*step;let y=top-(row+dy/4)*step;for(let i=0;i<limit;\
+i++){const xx=x*x;const yy=y*y;const magnitude=xx+yy;if(magnitude===0||!Number.isFinite(\nmagnitude))return null;if(Math.abs(magnitude-1)<3e-6){const root=(degre\
+e+Math.round(Math.atan2(y,x)/sector))%degree;const[rx,ry]=roots[root];if((x-rx)**2+(y-ry)**\n2<1e-12)return root+.85/(1+i*.08)}let re=xx-yy,im=2*x*y;for(let expo\
+nent=2;exponent<degree-1;exponent++)[re,im]=[re*x-im*y,re*y+im*x];const denominator=degree*(re*\nre+im*im);y=(degree-1)*y/degree-im/denominator;x=(degree-1)*x/de\
+gree+re/denominator}return null}}function createNovaSampler(view,scale,width,height,iterations){\nconst{left,top,step}=shallowViewport(view,scale,width,height);c\
+onst limit=Math.min(iterations,400);const tolerance=1e-12;return(column,row,dx=0,dy=0)=>{const cx=left+\n(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=1;\
+let y=0;for(let i=0;i<limit;i++){const xx=x*x,yy=y*y;const r2=xx+yy;if(r2===0||r2>1e12)return null;const inverseX=(xx-\nyy)/(r2*r2),inverseY=-2*x*y/(r2*r2);const\
+ nextX=x-(x/3-inverseX/3)+cx;const nextY=y-(y/3-inverseY/3)+cy;const moved=(nextX-x)**2+(nextY-y)**2;x=nextX;y=nextY;if(moved<\ntolerance)return i+1-Math.log2(Ma\
+th.max(1,Math.log(moved)/Math.log(tolerance)))}return null}}function createMagnetSampler(view,scale,width,height,iterations){const{\nleft,top,step}=shallowViewpo\
+rt(view,scale,width,height);return(column,row,dx=0,dy=0)=>{const cx=left+(column+dx/4)*step;const cy=top-(row+dy/4)*step;let x=0;let y=0;\nfor(let i=0;i<iteratio\
+ns;i++){const magnitude=x*x+y*y;if(magnitude>1e4)return smoothEscape(i,magnitude);if((x-1)**2+y*y<1e-10)return null;const numeratorX=x*x-y*\ny+cx-1,numeratorY=2*\
+x*y+cy;const denominatorX=2*x+cx-2,denominatorY=2*y+cy;const norm=denominatorX*denominatorX+denominatorY*denominatorY;if(norm===0)return null;\nconst qx=(numerat\
+orX*denominatorX+numeratorY*denominatorY)/norm;const qy=(numeratorY*denominatorX-numeratorX*denominatorY)/norm;x=qx*qx-qy*qy;y=2*qx*qy}return null}}\nasync funct\
+ion renderMandelbrotWasm(kernel2,{view,scale,palette,width,height,preview},iterations,colors,isCurrent){const{left,top,step}=shallowViewport(view,scale,\nwidth,h\
+eight);const frame=kernel2.mandelbrot_frame(width,height,iterations,preview?0:1,left,top,step,palette.frequency??.28,palette.offset??0,colors.length);try{\nnew U\
+int32Array(kernel2.memory.buffer,kernel2.mandelbrot_colors(frame),colors.length).set(colors);const rowsPerCall=Math.max(1,Math.min(8,Math.floor(4096/width)));\nc\
+onst pause=timeSlicer(isCurrent,8);for(let refine=0;refine<(preview?1:2);refine++){for(let row=0;row<height;row+=rowsPerCall){kernel2.mandelbrot_rows(frame,row,\
+\nMath.min(row+rowsPerCall,height),refine);if(!await pause())return}}return new Uint8Array(kernel2.memory.buffer,kernel2.mandelbrot_pixels(frame),width*height*4)\
+.\nslice().buffer}finally{kernel2.mandelbrot_free(frame)}}var variantSampler=(view,scale,width,height,iterations,{name,options})=>createComplexVariant(name,view,\
+scale,\nwidth,height,iterations,options);var samplers={mandelbrot:createShallowSampler,julia:(view,scale,width,height,iterations,{options})=>options?createJuliaS\
+ampler(\nview,scale,width,height,iterations,options):createShallowSampler(view,scale,width,height,iterations),ship:createShipSampler,newton:(view,scale,width,hei\
+ght,iterations,{\noptions})=>createNewtonSampler(view,scale,width,height,iterations,options?.degree??3),nova:createNovaSampler,magnet:createMagnetSampler,multibr\
+ot:variantSampler,\ntricorn:variantSampler,phoenix:variantSampler,celtic:variantSampler,buffalo:variantSampler,lambda:variantSampler};async function renderEscape\
+Time({name="mandelb\\\nrot",options,view,scale,palette,width,height,preview},isCurrent,kernel2,onKernelError){const quadratic=name==="mandelbrot"||name==="julia";\
+const deep=quadratic&&\nview.level>=deepMandelbrotLevel;const level=Number(view.level);const iterations=deep?Math.max(640,Math.ceil(135+3*level)):Math.round(135+\
+12*Math.max(0,level+view.\nphase));const newtonDegree=options?.degree??3;const colors=makeColorRamp(palette);if(name==="mandelbrot"&&!deep&&kernel2){try{return a\
+wait renderMandelbrotWasm(\nkernel2,{view,scale,palette,width,height,preview},iterations,colors,isCurrent)}catch{onKernelError?.();if(!isCurrent())return}}const \
+pixels=new Uint32Array(width*\nheight);const sample=deep?createDeepSampler(view,scale,width,height,iterations,name==="julia"?options:void 0):(samplers[name]??cre\
+ateShallowSampler)(view,scale,\nwidth,height,iterations,{name,options});const bands=colors.length-1;const frequency=palette.frequency??.28;const offset=palette.o\
+ffset??0;const tones=!preview&&\nview.level<perturbationLimit?new Float32Array(pixels.length):null;const detail=Math.max(0,Math.min(1,(level-Number(deepMandelbro\
+tLevel))/24))*.047;const tone=value=>{\nif(value===null)return-1;if(name==="newton")return value;const escape=Math.max(0,value);return Math.log1p(escape)+detail*\
+escape};const colorIndex=value=>{if(value===\n-1)return bands;if(name==="newton"){const root=Math.floor(value);return Math.floor(bands*(.02+(root+(value-root)*.8\
+)*.45/newtonDegree))}const phase=value*frequency+\noffset;return Math.min(bands-1,Math.floor((phase-Math.floor(phase))*bands))};const pause=timeSlicer(isCurrent,\
+8);for(let row=0;row<height;row++){for(let column=0;column<\nwidth;column++){const index=row*width+column;const value=tone(sample(column,row));pixels[index]=colo\
+rs[colorIndex(value)];if(tones)tones[index]=value;if(deep&&column%\n8===0&&!await pause())return}if(!await pause())return}if(tones){const output=new Uint8Array(p\
+ixels.buffer);const ramp=new Uint8Array(colors.buffer);const differs=(a,b)=>Math.\nabs(a-b)>.14;for(let row=0;row<height;row++){for(let column=0;column<width;col\
+umn++){const index=row*width+column;const value=tones[index];const acrossX=column>\n0&&differs(value,tones[index-1])||column+1<width&&differs(value,tones[index+1\
+]);const acrossY=row>0&&differs(value,tones[index-width])||row+1<height&&differs(value,\ntones[index+width]);if(acrossX||acrossY){const dx=acrossX?1:0;const diag\
+onal=(column+row)%2===0?1:-1;const dy=acrossY?diagonal:0;const a=4*colorIndex(tone(sample(\ncolumn,row,-dx,-dy)));const b=4*colorIndex(tone(sample(column,row,dx,\
+dy)));for(let channel=0;channel<3;channel++){const address=index*4+channel;output[address]=\n2*output[address]+ramp[a+channel]+ramp[b+channel]+2>>2}}if(deep&&col\
+umn%8===0&&!await pause())return}if(!await pause())return}}return pixels.buffer}function dlaComparing(options){return Boolean(options?.compare)&&options.model!=\
+=dlaModels.cca}function dlaPanels(width,height){const columns=width>=height;const length=columns?\nwidth:height;const extent=Math.floor(length/3);const offset=Ma\
+th.floor((length-extent*3)/2);return[0,1,2].map(shape=>({shape,x:columns?offset+shape*extent:0,y:columns?\n0:offset+shape*extent,width:columns?extent:width,heigh\
+t:columns?height:extent}))}function harperBands(p,q){if(q===1)return[[-4,4]];const extremum=(phase,twist)=>{const diagonal=Array.from({length:q},(_,index)=>2*Ma\
+th.cos(2*Math.PI*p*index/q+\nphase));const countBelow=energy=>{let count=0;let pivot=diagonal[0]-energy;let last=diagonal[q-1]-energy;let link=q===2?1+twist:twis\
+t;for(let i=0;i<q-1;i++){if(Math.\nabs(pivot)<1e-12)pivot=-1e-12;if(pivot<0)count++;last-=link*link/pivot;if(i===q-2)break;link=(i===q-3?1:0)-link/pivot;pivot=di\
+agonal[i+1]-energy-1/pivot}return count+\nNumber(last<0)};return diagonal.map((_,index)=>{let low=-4.01;let high=4.01;for(let i=0;i<23;i++){const middle=(low+hig\
+h)/2;if(countBelow(middle)>index)high=middle;else\nlow=middle}return(low+high)/2})};const a=extremum(0,1);const b=extremum(Math.PI/q,-1);return a.map((value,i)=>\
+[Math.min(value,b[i]),Math.max(value,b[i])])}var butterflyCache=new Map;\nasync function renderButterfly(viewport,width,height,preview,colors,isCurrent){const{le\
+ft,top,step}=viewport;const denominatorLimit=preview?27:64;const pixels=new Uint32Array(\nwidth*height).fill(colors.at(-1));const right=left+(width-1)*step;const\
+ toRow=energy=>Math.round((top-energy)/step);const toColumn=flux=>Math.round((7*(flux-.5)-\nleft)/step);const grid=colors[Math.floor(colors.length*.08)];for(cons\
+t energy of[-4,-2,0,2,4]){const row=toRow(energy);if(row>=0&&row<height){const from=Math.min(\nwidth,Math.max(0,toColumn(0)));const to=Math.min(width,Math.max(0,\
+toColumn(1)+1));pixels.fill(grid,row*width+from,row*width+to)}}const coprime=(a,b)=>{while(b)[\na,b]=[b,a%b];return a===1};const pause=timeSlicer(isCurrent,8);fo\
+r(let q=denominatorLimit;q>=1;q--){const first=Math.max(0,Math.ceil(q*(.5+(left-step)/7)));const last=Math.\nmin(q,Math.floor(q*(.5+(right+step)/7)));for(let p=f\
+irst;p<=last;p++){if(!coprime(p,q))continue;const col=toColumn(p/q);if(col<0||col>=width)continue;const key=`${Math.\nmin(p,q-p)}/${q}`;if(!butterflyCache.has(ke\
+y))butterflyCache.set(key,harperBands(Math.min(p,q-p),q));for(const[low,high]of butterflyCache.get(key)){const color=colors[Math.\nmin(colors.length-2,Math.floor\
+(colors.length*(.21+.24*(low+high+8)/16)))];for(let row=Math.max(0,toRow(high));row<=Math.min(height-1,toRow(low));row++)pixels[row*\nwidth+col]=color}if(!await \
+pause())return}}return pixels.buffer}function alternatingLyapunov(a,b,preview){let x=.42;const warmupPairs=preview?8:48;for(let pair=0;pair<warmupPairs;pair++){\
+x=a*x*(1-x);x=b*x*(1-x)}let sum=0;const batches=preview?\n4:24;for(let batch=0;batch<batches;batch++){let product=1;for(let pair=0;pair<4;pair++){product*=a*(1-2\
+*x);x=a*x*(1-x);product*=b*(1-2*x);x=b*x*(1-x)}if(product===\n0)return-Infinity;sum+=Math.log(Math.abs(product))}return sum/(8*batches)}async function renderLyap\
+unov({left,top,step},width,height,preview,colors,isCurrent){const pixels=new Uint32Array(\nwidth*height);const bands=colors.length-1;const pause=timeSlicer(isCur\
+rent,8);for(let row=0;row<height;row++){const b=top-row*step;for(let column=0;column<width;column++){\nconst a=left+column*step;let color=bands;if(a>=0&&a<=4&&b>\
+=0&&b<=4){const exponent=alternatingLyapunov(a,b,preview);const tone=exponent<0?.32+.24*Math.min(1,Math.\nsqrt(-exponent)):.04+.14*(1-Math.min(1,exponent/Math.LN\
+2));color=Math.floor(bands*tone)}pixels[row*width+column]=colors[color]}if(!await pause())return}return pixels.\nbuffer}function logisticOrbit(r,burnIn,samples,v\
+isit){let x=.42;for(let i=0;i<burnIn;i++)x=r*x*(1-x);for(let i=0;i<samples;i++){x=r*x*(1-x);visit(x)}}async function renderLogisticBifurcation({\nleft,top,step},\
+width,height,preview,colors,isCurrent){const background=colors.at(-1);const point=colors[Math.floor(colors.length*.3)];const densePoint=colors[Math.\nfloor(color\
+s.length*.49)];const pixels=new Uint32Array(width*height);pixels.fill(background);const burnIn=preview?384:2048;const samples=preview?80:448;const pause=timeSli\
+cer(\nisCurrent,4);for(let column=0;column<width;column++){const center=left+column*step;const plot=x=>{const row=Math.round((top-x)/step);if(row<0||row>=height)\
+return;\nconst index=row*width+column;pixels[index]=pixels[index]===background?point:densePoint};const parameters=preview?[center]:[center-step/4,center+step/4];\
+for(const r of parameters){\nif(r>=0&&r<=4)logisticOrbit(r,burnIn,samples,plot)}if(column%32===31&&!await pause())return}return isCurrent()?pixels.buffer:void 0}\
+var tribonacci=1.839286755214161;var real=(1-tribonacci)/2;var imaginary=Math.sqrt(1/tribonacci-real**2);var steps2=[[1,0],[real-1,imaginary],[tribonacci*real,-\
+tribonacci*\nimaginary]];function tribonacciPrefix(length){let word=new Uint8Array(length);let next=new Uint8Array(length);for(let size=1;size<length;){let writt\
+en=0;for(let i=0;i<\nsize&&written<length;i++){const letter=word[i];next[written++]=0;if(letter<2&&written<length)next[written++]=letter+1}[word,next]=[next,word\
+];size=written}return word}\nfunction projectTribonacci(length){const word=tribonacciPrefix(length);const coordinates2=new Float32Array(2*word.length);let x=0,y=\
+0;for(const[index,letter]of word.\nentries()){coordinates2[2*index]=x;coordinates2[2*index+1]=y;const[dx,dy]=steps2[letter];x+=dx;y+=dy}return{word,coordinates:c\
+oordinates2}}var thumbnailPoints=32e3;\nvar previewPoints=128e3;var detailPoints=48e4;var coarseCloud;var detailCloud;function regionColors(palette){const colors\
+=new Uint32Array(8);const bytes=new Uint8Array(\ncolors.buffer);const rgb=palette.map(hex=>[1,3,5].map(offset=>Number.parseInt(hex.slice(offset,offset+2),16)));b\
+ytes.set([...rgb[0],255]);for(let mask=1;mask<colors.\nlength;mask++){const regions=rgb.slice(1,4).filter((_,index)=>mask&1<<index);for(let channel=0;channel<3;c\
+hannel++){bytes[4*mask+channel]=Math.round(regions.reduce(\n(sum,color)=>sum+color[channel],0)/regions.length)}bytes[4*mask+3]=255}return colors}async function r\
+enderRauzy({left,top,step},width,height,preview,palette,isCurrent,thumbnail=false){\nconst count=thumbnail?thumbnailPoints:preview?previewPoints:detailPoints;if(\
+preview&&!detailCloud&&(coarseCloud?.word.length??0)<count)coarseCloud=projectTribonacci(\ncount);if(!preview)detailCloud??=projectTribonacci(detailPoints);const\
+{word,coordinates:coordinates2}=detailCloud??coarseCloud;const padding=thumbnail?0:Math.min(\n24,Math.ceil((preview?.005:.0027)/step));const reach=Math.max(1,pad\
+ding);const centering=thumbnail?0:.5;const stride=Math.ceil(width/4)*4;const horizontal=new Uint8Array(\nstride*(height+reach+padding));const pause=timeSlicer(is\
+Current,8);for(let index=0;index<count;index++){const column=Math.floor((coordinates2[2*index]-left)/step+\ncentering);const row=Math.floor((top-coordinates2[2*i\
+ndex+1])/step+centering);if(column>=-reach&&column<width+padding&&row>=-reach&&row<height+padding){const region=1<<\nword[index];const offset=(row+reach)*stride;\
+const first=offset+Math.max(0,column-padding);const last=offset+Math.min(width-1,column+reach);for(let pixel=first;pixel<=\nlast;pixel++)horizontal[pixel]|=regio\
+n}if((index&8191)===0&&!await pause())return}const colors=regionColors(palette);const pixels=new Uint32Array(width*height);\nconst words=new Uint32Array(horizont\
+al.buffer);const rowMasks=new Uint8Array(stride);const rowWords=new Uint32Array(rowMasks.buffer);const wordStride=rowWords.length;\nfor(let y=0;y<height;y++){con\
+st start=y*wordStride;rowWords.set(words.subarray(start,start+wordStride));for(let dy=1;dy<=reach+padding;dy++){const source=start+\ndy*wordStride;for(let x=0;x<\
+wordStride;x++)rowWords[x]|=words[source+x]}const offset=y*width;for(let x=0;x<width;x++)pixels[offset+x]=colors[rowMasks[x]];if((y&\n31)===0&&!await pause())ret\
+urn}return pixels.buffer}function renderDlaPanels({options,view,scale,width,height,palette},viewport,isCurrent){const compare=dlaComparing(options)&&Math.max(wi\
+dth,height)>=3;const panels=compare?\ndlaPanels(width,height):[{shape:options.shape,x:0,y:0,width,height}];for(const panel of panels){const panelScale=compare?sc\
+ale*panel.height/Math.min(panel.width,\npanel.height):scale;panel.viewport=shallowViewport(view,panelScale,panel.width,panel.height)}return renderDla(options,pan\
+els,width,height,makeColorRamp(palette),\nisCurrent)}var renderPoints=({name,options,width,height,preview,palette},viewport,isCurrent)=>renderPointExhibit(name,o\
+ptions,viewport,width,height,preview,makeColorRamp(\npalette),isCurrent);var renderers={rauzy:({width,height,preview,palette,thumbnail},viewport,isCurrent)=>rend\
+erRauzy(viewport,width,height,preview,palette,isCurrent,\nthumbnail),dla:renderDlaPanels,fern:renderPoints,flame:renderPoints,dejong:renderPoints,clifford:render\
+Points,gumowskiMira:renderPoints,henon:renderPoints,ikeda:renderPoints,\ntinkerbell:renderPoints,butterfly:({width,height,preview,palette},viewport,isCurrent)=>r\
+enderButterfly(viewport,width,height,preview,makeColorRamp(palette),isCurrent),\nhyperbolic:({options,width,height,preview,palette},viewport,isCurrent)=>renderHy\
+perbolic(viewport,width,height,preview,options.tiling,makeColorRamp(palette),isCurrent),\nlyapunov:({width,height,preview,palette},viewport,isCurrent)=>renderLya\
+punov(viewport,width,height,preview,makeColorRamp(palette),isCurrent),logisticBifurcation:({\nwidth,height,preview,palette},viewport,isCurrent)=>renderLogisticBi\
+furcation(viewport,width,height,preview,makeColorRamp(palette),isCurrent),buddha:({options,width,\nheight,palette},viewport,isCurrent)=>renderBuddhabrot(options,\
+viewport,width,height,makeColorRamp(palette),isCurrent),automaton:({options,width,height,palette},viewport)=>renderAutomaton(\noptions.rule,viewport,width,height\
+,makeColorRamp(palette))};async function renderRaster(job,isCurrent,kernel2,onKernelError){const render=renderers[job.name];if(!render)\nreturn renderEscapeTime(\
+job,isCurrent,kernel2,onKernelError);return render(job,shallowViewport(job.view,job.scale,job.width,job.height),isCurrent)}var mandelbrotWasmUrl="data:applicati\
+on/wasm;base64,AGFzbQEAAAABRwtgA39/fwF/YAJ/fwF/YAJ/fwBgAX8Bf2AKf39/f3x8fHx8fwF/YAAAYAF/AGAEf39/fwBgA39/fwBgBH9/f38Bf2ABfAF8\\\nAzQzAwQDAgUCBgYCAwcIAggBBgkBCQUFBwU\
+CAgIGBgYBAgIIBwYCAAEAAgIBAgICAgIKCgoKBAUBcAESEgUDAQARBgkBfwFBgIDAAAsHaQYGbWVtb3J5AgARbWFuZGVsYnJvdF9jb2xvcnMAABBtYW5kZWxicm90\\\nX2ZyYW1lAAEPbWFuZGVsYnJvdF9mcmVlA\
+AYRbWFuZGVsYnJvdF9waXhlbHMACQ9tYW5kZWxicm90X3Jvd3MACgkXAQBBAQsREQ4iJCUmKSorLBwdHh8XGCMK5aQBMwcAIAAoAjgL8wMBCH8CQAJAAkACQCAJQf//\\\n//8DSw0AIAlBAnQiCkH9////B08NAAJ\
+AAkAgCg0AQQQhC0EAIQwMAQsgChCCgICAACILRQ0CAkAgC0F8ai0AAEEDcUUNACAKRQ0AIAtBACAK/AsACyAJIQwLIAEgAGwiDUH/////A0sNACANQQJ0IgpB/f///wdP\\\nDQACQCAKRQ0AAkACQCAKEIKAgIAAI\
+g5FDQACQCAOQXxqLQAAQQNxRQ0AIApFDQAgDkEAIAr8CwALIAMNAUEEIQNBACEPIA0hEEEAIREMBgtBBCAKEIOAgIAAAAsCQCAKEIKAgIAAIgNFDQAgA0F8ai0AAEEDcUUN\\\nBCAKRQ0EIANBACAK/AsADAQLQQQ\
+gChCDgICAAAALQQAhECANQQAgAxshEUEEIQ5BACEPQQQhAwwDCxCEgICAAAALQQQgChCDgICAAAALIA0hECANIQ8gDSERCwJAQdgAEIKAgIAAIgpFDQAgCiARNgJUIAogAzYC\\\nUCAKIA82AkwgCiANNgJIIAogD\
+jYCRCAKIBA2AkAgCiAJNgI8IAogCzYCOCAKIAw2AjQgCiACNgIwIAogATYCLCAKIAA2AiggCiAIOQMgIAogBzkDGCAKIAY5AxAgCiAFOQMIIAogBDkDACAKDwtBCEHYABCFgICA\\\nAAALtSgBCH8CQAJAAkACQCA\
+AQfUBSQ0AQQAhAUFQQQAoAuSLwIAAa0F3cUF9aiAATQ0DIABBC2oiAUF4cSECQQAoAryLwIAAIgNFDQJBHyEEIABB9f//B08NASACQSYgAUEIdmciAGt2QQFxIABBAXRrQT5qIQQM\\\nAQsCQAJAAkACQAJAAkBBA\
+CgCuIvAgAAiBUEQIABBC2pB+ANxIABBC0kbIgJBA3YiAXYiAEEDcUUNACAAQX9zQQFxIAFqIgZBA3QiAEGwicCAAGoiAiAAQbiJwIAAaigCACIBKAIIIgdGDQEgByACNgIMIAIgBzYC\\\nCAwCCyACQQAoAsCLwIA\
+ATQ0GAkAgAA0AQQAoAryLwIAAIgBFDQcgAGhBAnRBoIjAgABqKAIAIgcoAgRBeHEgAmshASAHIQUCQANAAkAgBygCECIADQAgBygCFCIARQ0CCyAAKAIEQXhxIAJrIgcgASAHIAFJIgcb\\\nIQEgACAFIAcbIQUgA\
+CEHDAALCyAFKAIYIQQCQAJAAkAgBSgCDCIAIAVHDQAgBUEUQRAgBSgCFCIAG2ooAgAiBw0BQQAhAAwCCyAFKAIIIgcgADYCDCAAIAc2AggMAQsgBUEUaiAFQRBqIAAbIQYDQCAGIQggByIA\\\nQRRqIABBEGogACg\
+CFCIHGyEGIABBFEEQIAcbaigCACIHDQALIAhBADYCAAsgBEUNBQJAAkAgBSAFKAIcQQJ0QaCIwIAAaiIHKAIARg0AAkAgBCgCECAFRg0AIAQgADYCFCAADQIMCAsgBCAANgIQIAANAQwHCyAH\\\nIAA2AgAgAEUNB\
+QsgACAENgIYAkAgBSgCECIHRQ0AIAAgBzYCECAHIAA2AhgLIAUoAhQiB0UNBSAAIAc2AhQgByAANgIYDAULAkACQCAAIAF0QQIgAXQiAEEAIABrcnFoIghBA3QiAUGwicCAAGoiByABQbiJwIAA\\\naigCACIAKAI\
+IIgZGDQAgBiAHNgIMIAcgBjYCCAwBC0EAIAVBfiAId3E2AriLwIAACyAAIAJBA3I2AgQgACABaiABIAJrIgc2AgAgACACaiIFIAdBAXI2AgRBACgCwIvAgAAiAkUNAkEAKALIi8CAACEBAkACQEEA\\\nKAK4i8CAA\
+CIGQQEgAkEDdnQiCHENAEEAIAYgCHI2AriLwIAAIAJBeHFBsInAgABqIgIhBgwBCyACQXhxIgJBsInAgABqIQYgAkG4icCAAGooAgAhAgsgBiABNgIIIAIgATYCDCABIAY2AgwgASACNgIIDAILQQAg\\\nBUF+IAZ\
+3cTYCuIvAgAALIAEgAEEDcjYCBCABIABqIgAgACgCBEEBcjYCBCABQQhqDwtBACAFNgLIi8CAAEEAIAc2AsCLwIAAIABBCGoPC0EAQQAoAryLwIAAQX4gBSgCHHdxNgK8i8CAAAsCQAJAAkAgAUEQSQ0A\\\nIAUgA\
+kEDcjYCBCAFIAJqIgcgAUEBcjYCBCAHIAFqIAE2AgBBACgCwIvAgAAiBkUNAUEAKALIi8CAACEAAkACQEEAKAK4i8CAACIIQQEgBkEDdnQiBHENAEEAIAggBHI2AriLwIAAIAZBeHFBsInAgABqIgYhCAwB\\\nCyA\
+GQXhxIgZBsInAgABqIQggBkG4icCAAGooAgAhBgsgCCAANgIIIAYgADYCDCAAIAg2AgwgACAGNgIIDAELIAUgASACaiIAQQNyNgIEIAUgAGoiACAAKAIEQQFyNgIEDAELQQAgBzYCyIvAgABBACABNgLAi8CA\\\nA\
+AsgBUEIaiIBRQ0BDAILQQAgAmshAQJAAkACQAJAIARBAnRBoIjAgABqKAIAIgUNAEEAIQdBACEADAELQQAhByACQQBBGSAEQQF2ayAEQR9GG3QhBkEAIQADQAJAIAUiBSgCBEF4cSIIIAJJDQAgCCACayIIIAFP\\\
+\nDQAgBSEHIAghASAIDQBBACEBIAUhACAFIQcMAwsgBSgCFCIIIAAgCCAFIAZBHXZBBHFqKAIQIgVHGyAAIAgbIQAgBkEBdCEGIAUNAAsLAkAgACAHcg0AQQAhB0ECIAR0IgBBACAAa3IgA3EiAEUNAyAAaEECdEG\
+g\\\niMCAAGooAgAhAAsgAEUNAQsDQCAAKAIEQXhxIgYgAmsiBSABIAUgAUkbIQggBiACSSEGIAcgACAFIAFPGyEEAkAgACgCECIFDQAgACgCFCEFCyABIAggBhshASAHIAQgBhshByAFIQAgBQ0ACwsgB0UNAAJAQ\
+QAo\\\nAsCLwIAAIgAgAkkNACABIAAgAmtPDQELIAcoAhghBAJAAkACQCAHKAIMIgAgB0cNACAHQRRBECAHKAIUIgAbaigCACIFDQFBACEADAILIAcoAggiBSAANgIMIAAgBTYCCAwBCyAHQRRqIAdBEGogABshBgN\
+AIAYh\\\nCCAFIgBBFGogAEEQaiAAKAIUIgUbIQYgAEEUQRAgBRtqKAIAIgUNAAsgCEEANgIACwJAIARFDQACQAJAAkAgByAHKAIcQQJ0QaCIwIAAaiIFKAIARg0AAkAgBCgCECAHRg0AIAQgADYCFCAADQIMBAsgB\
+CAANgIQ\\\nIAANAQwDCyAFIAA2AgAgAEUNAQsgACAENgIYAkAgBygCECIFRQ0AIAAgBTYCECAFIAA2AhgLIAcoAhQiBUUNASAAIAU2AhQgBSAANgIYDAELQQBBACgCvIvAgABBfiAHKAIcd3E2AryLwIAACwJAAkA\
+gAUEQSQ0A\\\nIAcgAkEDcjYCBCAHIAJqIgAgAUEBcjYCBCAAIAFqIAE2AgACQCABQYACSQ0AIAAgARCtgICAAAwCCwJAAkBBACgCuIvAgAAiBUEBIAFBA3Z0IgZxDQBBACAFIAZyNgK4i8CAACABQfgBcUGwicCAA\
+GoiASEFDAEL\\\nIAFB+AFxIgFBsInAgABqIQUgAUG4icCAAGooAgAhAQsgBSAANgIIIAEgADYCDCAAIAU2AgwgACABNgIIDAELIAcgASACaiIAQQNyNgIEIAcgAGoiACAAKAIEQQFyNgIECyAHQQhqIgENAQsCQAJ\
+AAkBBACgCwIvA\\\ngAAiACACTw0AAkBBACgCxIvAgAAiACACSw0AQQAhASACQQAoAuSLwIAAIgBqQS9qQQAgAGtxIgBFDQJBAC0A7IvAgAAhB0EAQQE6AOyLwIAAQZCMwIAAIQVBgIDEgABBkIzAgABNDQIgAEGAg\
+MSAAEGQjMCAAGtL\\\nDQIgB0H/AXENAkGAgMSAAEGQjMCAAGshCAwDC0EAIAAgAmsiATYCxIvAgABBAEEAKALMi8CAACIAIAJqIgc2AsyLwIAAIAcgAUEBcjYCBCAAIAJBA3I2AgQgAEEIaiEBDAMLQQAoAsiLwIA\
+AIQECQAJAIAAgAmsi\\\nB0EPSw0AQQBBADYCyIvAgABBAEEANgLAi8CAACABIABBA3I2AgQgASAAaiIAIAAoAgRBAXI2AgQMAQtBACAHNgLAi8CAAEEAIAEgAmoiBTYCyIvAgAAgBSAHQQFyNgIEIAEgAGogBzYCA\
+CABIAJBA3I2AgQLIAFB\\\nCGoPCyAAQRB2IABB//8DcUEAR2oiB0AAIgBBf0YNAUEAIQEgAEEQdCIFRQ0BIAdBEHQiAEFwaiAAIAVBACAAa0YbIQgLQQBBACgC0IvAgAAgCGoiADYC0IvAgABBAEEAKALUi8CAACI\
+BIAAgASAASxs2AtSLwIAA\\\nAkACQAJAAkACQAJAAkACQAJAAkBBACgCzIvAgAAiAUUNAEGgicCAACEAA0AgBSAAKAIAIgcgACgCBCIGakYNAiAAKAIIIgANAAwDCwtBACgC3IvAgAAiAEUNBSAFIABJDQUMBwsgA\
+SAFTw0AIAcgAUsNACAAKAIM\\\nRQ0BC0EAQQAoAtyLwIAAIgAgBSAAIAVJGzYC3IvAgAAgBSAIaiEHQaCJwIAAIQACQAJAAkACQANAIAAoAgAiBiAHRg0BIAAoAggiAA0ADAILCyAAKAIMRQ0BC0GgicCAACEAA0A\
+CQCAAKAIAIgcgAUsNACABIAcg\\\nACgCBGoiB0kNAwsgACgCCCEADAALCyAAIAU2AgAgACAAKAIEIAhqNgIEIAVBD2pBeHFBeGoiBSACQQNyNgIEIAZBD2pBeHFBeGoiByAFIAJqIgBrIQEgB0EAKALMi8CAAEYNA\
+iAHQQAoAsiLwIAARg0DAkAgBygC\\\nBCICQQNxQQFHDQAgByACQXhxIgIQp4CAgAAgAiABaiEBIAcgAmoiBygCBCECCyAHIAJBfnE2AgQgACABQQFyNgIEIAAgAWogATYCAAJAIAFBgAJJDQAgACABEK2AgIAADAY\
+LAkACQEEAKAK4i8CAACICQQEgAUED\\\ndnQiB3ENAEEAIAIgB3I2AriLwIAAIAFB+AFxQbCJwIAAaiIBIQIMAQsgAUH4AXEiAUGwicCAAGohAiABQbiJwIAAaigCACEBCyACIAA2AgggASAANgIMIAAgAjYCDCAAI\
+AE2AggMBQtBACAFQQ9qQXhxIgBBeGoi\\\nBjYCzIvAgABBACAFIABrIAhBWGoiAGpBCGoiBDYCxIvAgAAgBiAEQQFyNgIEIAUgAGpBKDYCBEEAQYCAgAE2AtiLwIAAIAEgB0FgakF4cUF4aiIAIAAgAUEQakkbIgZ\
+BGzYCBCAGQQhqIgBBAP0AAqCJwIAA/QsC\\\nAEEAIAg2AqSJwIAAQQAgBTYCoInAgABBACAANgKoicCAAEEAQQA2AqyJwIAAIAZBHGohAANAIABBBzYCACAAQQRqIgAgB0kNAAsgBiABRg0GIAYgBigCBEF+cTYCB\
+CABIAYgAWsiAEEBcjYCBCAGIAA2AgACQCAA\\\nQYACSQ0AIAEgABCtgICAAAwHCwJAAkBBACgCuIvAgAAiB0EBIABBA3Z0IgVxDQBBACAHIAVyNgK4i8CAACAAQfgBcUGwicCAAGoiACEHDAELIABB+AFxIgBBsIn\
+AgABqIQcgAEG4icCAAGooAgAhAAsgByABNgII\\\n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\\\nIBAgFriioCIbRAAAAAAAANC/oCIfIB+ioCIpIB8\
+gKaCiICBEAAAAAAAA0D+iZQ0HIANFDQcgICAbRAAAAAAAAPA/oCIfIB+ioEQAAAAAAACwP2UNB0EAIQBEAAAAAAAAAAAhH0QAAAAAAAAAACEgAkADQCAfIB+i\\\nIikgICAgoiIqoCIdRAAAAAAAADBAZA0BIBUgI\
+CAfIB+goqAhICAbICkgKqGgIR8gAyAAQQFqIgBHDQAMCQsLRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAdELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIf\\\nRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgIC\
+AACIfRAAAAAAAAPC/YQ0HIA0gDiAfoqAiICAgnKEgB6L8AyIAIAUgACAFSRsiGiAETw0GDAgLIAZBAEGcg8CAABCLgICAAAALIAAgDEGsg8CAABCLgICAAAALIAAg\\\nCUG8g8CAABCLgICAAAALIBYgBEGMg8CAA\
+BCLgICAAAALIAAgDEGsg8CAABCLgICAAAALIAAgCUG8g8CAABCLgICAAAALIBogBEGMg8CAABCLgICAAAALRAAAAAAAAPC/IR8gBiEaIAQNACAGQQBBnIPAgAAQi4CA\\\ngAAACyAWIBRqIgAgDE8NAiAKIABBAnQ\
+iFmogCyAaQQJ0aigCADYCACAJRQ0AIAAgCU8NAyAIIBZqIB+2OAIACyABQQFqIgEgAkcNAAwECwsgACAMQayDwIAAEIuAgIAAAAsgACAJQbyDwIAAEIuAgIAAAAsgASAC\\\nTw0AIAAoAigiFkUNACAAKAI8IhRBf\
+mohEiAUQX9qIgi4IQ0gACgCRCErIAAoAkghLCAAKAI4IQQgACsDICEOIAArAxghESAAKAIwIQMgACsDCCEPIAArAxAhHSAAKwMAIQcgACgCLCEtIAAoAlQhCiAAKAJQIQsD\\\nQCABIgYgFmwhJyAGuCEQQQAhACA\
+GQQFqIgEgLUkhLgJAAkACQANAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAgACAnaiIaIApPDQAgAEEBaiEJIAsgGkECdCIFaiIMKgIAIS8gAEUNASAvIAxBfGoqAgCTi7tE\\\n7FG4HoXrwT9kRQ0BQQEhDAwCC\
+yAaIApBvILAgAAQi4CAgAAACwJAIAkgFkkNAEEAIQwMAQsgGkEBaiIMIApPDQEgLyALIAxBAnRqKgIAk4u7ROxRuB6F68E/ZCEMCyAGRQ0BAkAgGiAWayIoIApPDQAgLyALIChB\\\nAnRqKgIAk4u7ROxRuB6F68E\
+/ZEUNAkQAAAAAAADQP0QAAAAAAAAAACAMGyEfRAAAAAAAANC/RAAAAAAAANA/IAAgBmpBAXEbISAMAwsgKCAKQdyCwIAAEIuAgIAAAAsgDCAKQcyCwIAAEIuAgIAAAAtBACEoAkAg\\\nLkUNACAaIBZqIiggCk8NA\
+iAvIAsgKEECdGoqAgCTi7tE7FG4HoXrwT9kISgLIAwgKHJBAUcNB0QAAAAAAADQP0QAAAAAAAAAACAMGyEfRAAAAAAAANC/RAAAAAAAANA/IAAgBmpBAXEbRAAAAAAAAAAAICgbISAL\\\nIA8gHSAgIBCgoqEhGyA\
+HIB0gHyAAuCIqoKKgIRVEAAAAAAAA8L8hGEQAAAAAAADwvyEcIA8gHSAQICChoqEiKSApoiIgIAcgHSAqIB+hoqAiF0QAAAAAAADQv6AiHyAfoqAiKiAfICqgoiAgRAAAAAAAANA/omUN\\\nAkQAAAAAAADwvyEcI\
+CAgF0QAAAAAAADwP6AiHyAfoqBEAAAAAAAAsD9lDQIgGyAboiIgIBVEAAAAAAAA0L+gIh8gH6KgIiogHyAqoKIgIEQAAAAAAADQP6JlDQEgICAVRAAAAAAAAPA/oCIfIB+ioEQAAAAAAACw\\\nP2UNAQJAIAMNAEQ\
+AAAAAAADwvyEYDAULICn9FCAb/SIBISEgF/0UIBX9IgEhGUEAIQBEAAAAAAAA8L8hGEEAIQz9DAAAAAAAAAAAAAAAAAAAAAAiIiEjRAAAAAAAAPC/IRwDQAJAICMgI/3yASIkICIgIv3yASIl\\\n/fABIib9DAAAA\
+AAAADBAAAAAAAAAMED9Sv3EASITIAxBf3NxIihFDQACQCAoQQFxRQ0ARAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAm/SEAELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAA\\\nIB9EAAAAAAA\
+AAABkGxCwgICAACEcCwJAIChBAnFFDQBEAAAAAAAAAAAgALhEAAAAAAAA8D+gICb9IQEQsoCAgABEAAAAAAAA4D+iELKAgIAAoSIfIB8gH2IbIh9EAAAAAAAAAAAgH0QAAAAAAAAAAGQbELCAgIAA\\\nIRgLIAwgE\
+3IiDEH/AXFBA0YNBQsgISAjICIgIv3wAf3yAf3wASEjIBkgJSAk/fEB/fABISIgAyAAQQFqIgBHDQAMBAsLICggCkHsgsCAABCLgICAAAALRAAAAAAAAPC/IRwgA0UNAEEAIQBEAAAAAAAAAAAhH0QA\\\nAAAAAAA\
+AACEgAkADQCAfIB+iIiogICAgoiIeoCIcRAAAAAAAADBAZA0BICkgICAfIB+goqAhICAXICogHqGgIR8gAyAAQQFqIgBHDQALRAAAAAAAAPC/IRwMAQtEAAAAAAAAAAAgALhEAAAAAAAA8D+gIBwQsoCA\\\ngABEA\
+AAAAAAA4D+iELKAgIAAoSIfIB8gH2IbIh9EAAAAAAAAAAAgH0QAAAAAAAAAAGQbELCAgIAAIRwLIBsgG6IiICAVRAAAAAAAANC/oCIfIB+ioCIpIB8gKaCiICBEAAAAAAAA0D+iZQ0AIANFDQAgICAVRAAA\\\nAAA\
+AAPA/oCIfIB+ioEQAAAAAAACwP2UNAEEAIQBEAAAAAAAAAAAhH0QAAAAAAAAAACEgAkADQCAfIB+iIikgICAgoiIqoCIeRAAAAAAAADBAZA0BIBsgICAfIB+goqAhICAVICkgKqGgIR8gAyAAQQFqIgBHDQAM\\\nA\
+gsLRAAAAAAAAAAAIAC4RAAAAAAAAPA/oCAeELKAgIAARAAAAAAAAOA/ohCygICAAKEiHyAfIB9iGyIfRAAAAAAAAAAAIB9EAAAAAAAAAABkGxCwgICAACEYCyAcRAAAAAAAAPC/YQ0AIA4gESAcoqAiHyAfnKEg\\\
+\nDaL8AyIAIBIgACASSRsiACAUSQ0BIAAgFEGMg8CAABCLgICAAAALIAghACAUDQAgCEEAQZyDwIAAEIuAgIAAAAsgBCAAQQJ0aigCACEAIAghDAJAIBhEAAAAAAAA8L9hDQAgDiARIBiioCIfIB+coSANovwDIgw\
+g\\\nEiAMIBJJGyIMIBRPDQMLIBogLE8NAyArIAVqIhogAEH/AXEgBCAMQQJ0aigCACIMQf8BcWogGigCACIaQQF0Qf4DcWpBAmpBAnYgGkGAgIB4cXIgAEEQdkH/AXEgDEEQdkH/AXFqIBpBD3ZB/gNxakEOdEGAg\
+AJq\\\nQYCA/AdxciAAQYD+A3FBCHYgDEGA/gNxQQh2aiAaQQd2Qf4DcWpBBnRBgAFqQYD+A3FyNgIACyAJIQAgCSAWRg0DDAALCyAMIBRBjIPAgAAQi4CAgAAACyAaICxB/ILAgAAQi4CAgAAACyABIAJHDQALCwt\
+fAgF/\\\nAX4jgICAgABBIGsiAySAgICAACADIAE2AgwgAyAANgIIIANBgYCAgACtQiCGIgQgA0EIaq2ENwMYIAMgBCADQQxqrYQ3AxBBgIDAgAAgA0EQaiACEI2AgIAAAAsNACABIAAQroCAgAAAC0cBAX8jgICAg\
+ABBIGsi\\\nAySAgICAACADIAE2AhAgAyAANgIMIANBATsBHCADIAI2AhggAyADQQxqNgIUIANBFGoQj4CAgAAAC4gOAg5/B3sgACgCBCECIAAoAgAhAwJAAkAgASgCCCIEQYCAgMABcUUNAAJAAkAgBEGAgICAAXE\
+NAAJAIAJB\\\nEEkNACACIAMgA0EDakF8cSIFayIGaiIHQQNxIQhBACEJQQAhCgJAIAMgBUYNAEEAIQogAyEAA0AgCiAALAAAQb9/SmohCiAAQQFqIQAgBkEBaiIGDQALCwJAIAhFDQAgBSAHQfz///8HcWoiACwAA\
+EG/f0ohCSAI\\\nQQFGDQAgCSAALAABQb9/SmohCSAIQQJGDQAgCSAALAACQb9/SmohCQsgB0ECdiEIIAkgCmohBgNAIAUhCSAIRQ0DIAhBwAEgCEHAAUkbIgdBA3EhCwJAAkAgB0ECdCIMQfAHcSINDQBBACEKDAE\
+LQQAhCiAJIQAC\\\nQCAMQXBqIgVBMEkNACAJIAVBBHZBAWoiDkH8////AXEiD0EEdGohAP0MAAAAAAAAAAAAAAAAAAAAACEQIAkhCiAPIQUDQCAK/QACACIRIAr9AAIQIhL9DQwNDg8cHR4fAAECAwABAgMgCv0AA\
+iAiEyAK/QACMCIU\\\n/Q0AAQIDAAECAwwNDg8cHR4f/Q0AAQIDBAUGBxgZGhscHR4fIhX9TUEH/a0BIBVBBv2tAf1Q/QwBAQEBAQEBAQEBAQEBAQEBIhX9TiARIBL9DQgJCgsYGRobAAECAwABAgMgEyAU/Q0AAQI\
+DAAECAwgJCgsYGRob\\\n/Q0AAQIDBAUGBxgZGhscHR4fIhb9TUEH/a0BIBZBBv2tAf1QIBX9TiARIBL9DQQFBgcUFRYXAAECAwABAgMgEyAU/Q0AAQIDAAECAwQFBgcUFRYX/Q0AAQIDBAUGBxgZGhscHR4fIhb9T\
+UEH/a0BIBZBBv2tAf1Q\\\nIBX9TiARIBL9DQABAgMQERITAAECAwABAgMgEyAU/Q0AAQIDAAECAwABAgMQERIT/Q0AAQIDBAUGBxgZGhscHR4fIhH9TUEH/a0BIBFBBv2tAf1QIBX9TiAQ/a4B/a4B/a4B/a4BIRA\
+gCkHAAGohCiAFQXxqIgUN\\\nAAsgECAQIBH9DQgJCgsMDQ4PAAECAwABAgP9rgEiESARIBH9DQQFBgcAAQIDAAECAwABAgP9rgH9GwAhCiAOIA9GDQELIAkgDWohBQNAIABBCGr9XQIAIhH9TUEH/a0BIBFBBv2tA\
+f1Q/QwBAQEBAQEBAQEBAQEB\\\nAQEBIhH9TiIS/RsBIBL9GwAgAP1dAgAiEv1NQQf9rQEgEkEG/a0B/VAgEf1OIhH9GwEgEf0bACAKampqaiEKIABBEGoiACAFRw0ACwsgCCAHayEIIAkgDGohBSAKQQh2Qf+B/Ad\
+xIApB/4H8B3FqQYGABGxBEHYg\\\nBmohBiALRQ0ACyAJIAdB/AFxQQJ0aiIKKAIAIgBBf3NBB3YgAEEGdnJBgYKECHEhAAJAIAtBAUYNACAKKAIEIgVBf3NBB3YgBUEGdnJBgYKECHEgAGohACALQQJGDQAgCigCC\
+CIKQX9zQQd2IApBBnZyQYGChAhx\\\nIABqIQALIABBCHZB/4EccSAAQf+B/AdxakGBgARsQRB2IAZqIQYMAgsCQCACDQBBACEGDAILIAJBA3EhCkEAIQBBACEGAkAgAkEESQ0AIAJBDHEhBUEAIQZBACEAA0AgBiA\
+DIABq/VwAAP0Mv7+/v7+/v7+/v7+/\\\nv7+/v/0nIhH9GwBBAXFqIBH9hwH9pwEiEf0bAWsgEf0bAmsgEf0bA2shBiAFIABBBGoiAEcNAAsgCkUNAgsgAyAAaiEAA0AgBiAALAAAQb9/SmohBiAAQQFqIQAgCkF/a\
+iIKDQAMAgsLAkACQAJAIAEvAQ4iCA0A\\\nQQAhAgwBCyADIAJqIQZBACECIAMhCiAIIQUDQCAKIgAgBkYNAgJAAkAgACwAACIKQX9MDQAgAEEBaiEKDAELAkAgCkFgTw0AIABBAmohCgwBCyAAQQRBAyAKQW9LG2o\
+hCgsgCiAAayACaiECIAVBf2oiBQ0ACwtB\\\nACEFCyAIIAVrIQYLIAYgAS8BDCIASQ0BCyABKAIAIAMgAiABKAIEKAIMEYCAgIAAgICAgAAPCyAAIAZrIQdBACEAQQAhCQJAAkACQCAEQR12QQNxDgQCAAECAgsgB\
+yEJDAELIAdB/v8DcUEBdiEJCyAEQf///wBx\\\nIQggASgCBCEKIAEoAgAhBQJAAkADQCAAQf//A3EgCUH//wNxTw0BQQEhBiAAQQFqIQAgBSAIIAooAhARgYCAgACAgICAAEUNAAwCCwtBASEGIAUgAyACIAooAgw\
+RgICAgACAgICAAA0AIAcgCWtB//8DcSECQQAh\\\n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\\\nAEEAKALIi8CAAEcNACACKAIEQQNxQQNHDQFBACA\
+BNgLAi8CAACACIAIoAgRBfnE2AgQgACABQQFyNgIEIAIgATYCAA8LIAAgAxCngICAAAsCQAJAAkAgAigCBCIDQQJxDQAgAkEAKALMi8CAAEYNAiACQQAoAsiL\\\nwIAARg0EIAIgA0F4cSIDEKeAgIAAIAAgAyABa\
+iIBQQFyNgIEIAAgAWogATYCACAAQQAoAsiLwIAARw0BQQAgATYCwIvAgAAPCyACIANBfnE2AgQgACABQQFyNgIEIAAgAWogATYCAAsCQCABQYACSQ0AQR8hAiAB\\\nQYCAgAhJDQQMBQsCQAJAQQAoAriLwIAAIgJ\
+BASABQQN2dCIDcQ0AQQAgAiADcjYCuIvAgAAgAUH4AXFBsInAgABqIgEhAgwBCyABQfgBcSIBQbCJwIAAaiECIAFBuInAgABqKAIAIQELIAIgADYCCCABIAA2Agwg\\\nACACNgIMIAAgATYCCA8LQQAgADYCzIvAg\
+ABBAEEAKALEi8CAACABaiIBNgLEi8CAACAAIAFBAXI2AgQgAEEAKALIi8CAAEcNAEEAQQA2AsCLwIAAQQBBADYCyIvAgAALDwtBACAANgLIi8CAAEEAQQAoAsCLwIAA\\\nIAFqIgE2AsCLwIAAIAAgAUEBcjYCBCA\
+AIAFqIAE2AgAPCyABQSYgAUEIdmciAmt2QQFxIAJBAXRyQT5zIQILIABCADcCECAAIAI2AhwgAkECdEGgiMCAAGohAwJAQQAoAryLwIAAQQEgAnQiBHENACADIAA2AgAg\\\nACADNgIYIAAgADYCDCAAIAA2AghBA\
+EEAKAK8i8CAACAEcjYCvIvAgAAPCwJAAkACQCADKAIAIgQoAgRBeHEgAUcNACAEIQIMAQsgAUEAQRkgAkEBdmsgAkEfRht0IQMDQCAEIANBHXZBBHFqIgUoAhAiAkUNAiAD\\\nQQF0IQMgAiEEIAIoAgRBeHEgAUc\
+NAAsLIAIoAggiASAANgIMIAIgADYCCCAAQQA2AhggACACNgIMIAAgATYCCA8LIAVBEGogADYCACAAIAQ2AhggACAANgIMIAAgADYCCAskACABKAIAIAAoAgAgACgCBCABKAIE\\\nKAIMEYCAgIAAgICAgAALTAECf\
+yABKAIEIQIgASgCACEDAkBBCBCCgICAACIBDQBBBEEIEIWAgIAAAAsgASACNgIEIAEgAzYCACAAQYCIwIAANgIEIAAgATYCAAsUACAAQYCIwIAANgIEIAAgATYCAAsMACAAIAEp\\\nAgA3AwALwwIBBH9BHyECAkA\
+gAUGAgIAITw0AIAFBJiABQQh2ZyICa3ZBAXEgAkEBdHJBPnMhAgsgAEIANwIQIAAgAjYCHCACQQJ0QaCIwIAAaiEDAkBBACgCvIvAgABBASACdCIEcQ0AIAMgADYCACAAIAM2Ahgg\\\nACAANgIMIAAgADYCCEEAQ\
+QAoAryLwIAAIARyNgK8i8CAAA8LAkACQAJAIAMoAgAiBCgCBEF4cSABRw0AIAQhAgwBCyABQQBBGSACQQF2ayACQR9GG3QhAwNAIAQgA0EddkEEcWoiBSgCECICRQ0CIANBAXQhAyAC\\\nIQQgAigCBEF4cSABRw0\
+ACwsgAigCCCIDIAA2AgwgAiAANgIIIABBADYCGCAAIAI2AgwgACADNgIIDwsgBUEQaiAANgIAIAAgBDYCGCAAIAA2AgwgACAANgIICw0AIAAgARCZgICAAAALqQQEAX8BfgF/A3wjgICA\\\ngABBEGshAQJAAkACQ\
+AJAAkACQAJAIAC9IgJC/////5/PoO0/VQ0AIAJC//////////e/f1YNAyACQiCIpyIDQQF0QYCAgMoHTw0BIANBgIDA/wdxRQ0EIAAPCyACQv/////////3/wBYDQEgAA8LRAAAAAAAAAAA\\\nIQQgAkL/////z9i\
+v6b9/Vg0ARAAAAAAAAAAAIQUMBAsgAEQAAAAAAADwP6AiBb0iAkIgiKdB4r4laiIBQRR2QYF4aiEDRAAAAAAAAAAAIQQCQCABQYCAwJoETw0AIAAgBaFEAAAAAAAA8D+gIAAgBUQAAAAAAADw\\\nv6ChIAFB//+/g\
+ARLGyAFoyEECyABQf//P3FBnsGa/wNqrUIghiACQv////8Pg4S/RAAAAAAAAPC/oCEAIAO3IQUMAwsgAEQAAAAAAADwv2INAUQAAAAAAADw/w8LIAEgALY4AgwgASoCDBogAA8LIAAgAKFEAAAA\\\nAAAAAACjDws\
+gBUQAAOD+Qi7mP6IgACAEIAVEdjx5Ne856j2ioCAAIABEAAAAAAAAAECgoyIFIAAgAEQAAAAAAADgP6KiIgYgBSAFoiIEIASiIgUgBSAFRJ/GeNAJmsM/okSveI4dxXHMP6CiRAT6l5mZmdk/oKIg\\\nBCAFIAUgB\
+UREUj7fEvHCP6JE3gPLlmRGxz+gokRZkyKUJEnSP6CiRJNVVVVVVeU/oKKgoKKgIAahoKALCgAgABCvgICAAAvOAwUBfgF/AX4BfwV8AkACQAJAAkAgAL0iAUKAgICAgICACFMNACABQv/////////3\\\n/wBWDQN\
+BgXghAgJAIAFCIIgiA0KAgMD/A1ENACADpyEEDAILQYCAwP8DIQQgAacNAUQAAAAAAAAAAA8LAkAgAEQAAAAAAAAAAGINAEQAAAAAAADw/w8LIAFCAFMNASAARAAAAAAAAFBDor0iAUIgiKchBEHLdyEC\\\nCyAEQ\
+eK+JWoiBEH//z9xQZ7Bmv8Daq1CIIYgAUL/////D4OEv0QAAAAAAADwv6AiACAAIABEAAAAAAAA4D+ioiIFob1CgICAgHCDvyIGRAAAIGVHFfc/oiIHIARBFHYgAmq3IgigIgkgByAIIAmhoCAAIAahIAWh\\\nIAA\
+gAEQAAAAAAAAAQKCjIgAgBSAAIACiIgcgB6IiACAAIABEn8Z40Amawz+iRK94jh3Fccw/oKJEBPqXmZmZ2T+goiAHIAAgACAARERSPt8S8cI/okTeA8uWZEbHP6CiRFmTIpQkSdI/oKJEk1VVVVVV5T+goqCg\\\no\
+qAiAEQAACBlRxX3P6IgACAGoEQAou8u/AXnPaKgoKAPCyAAIAChRAAAAAAAAAAAoyEACyAACwoAIAAQsYCAgAALC/8LAgBBgIDAAAugCCBpbmRleCBvdXQgb2YgYm91bmRzOiB0aGUgbGVuIGlzIMASIGJ1dCB0\\\
+\naGUgaW5kZXggaXMgwABuYXRpdmUvbWFuZGVsYnJvdC5ycwAvcnVzdGMvMjBkZGQwMTcxNmE4N2MwZmNmMDZhZTQ3NTJkODVhNGFiYzE1YmNkZi9saWJyYXJ5L3N0ZC9zcmMvc3lzL3N5bmMvcndsb2NrL25vX3R\
+o\\\ncmVhZHMucnMAL3J1c3RjLzIwZGRkMDE3MTZhODdjMGZjZjA2YWU0NzUyZDg1YTRhYmMxNWJjZGYvbGlicmFyeS9hbGxvYy9zcmMvcmF3X3ZlYy9tb2QucnMAL2NhcmdvL3JlZ2lzdHJ5LzI1Y2RkNTdmYWU5Z\
+jA0\\\nNjIvZGxtYWxsb2MtMC4yLjE0L3NyYy9kbG1hbGxvYy5ycwA3ABAAFAAAAIsAAAAmAAAANwAQABQAAACNAAAATAAAADcAEAAUAAAAjgAAAEQAAAA3ABAAFAAAAI8AAABKAAAANwAQABQAAAChAAAALQAAADc\
+AEAAU\\\nAAAAZwAAABQAAAA3ABAAFAAAAGMAAAAfAAAANwAQABQAAABsAAAAFAAAADcAEAAUAAAAbgAAABcAAABjYXBhY2l0eSBvdmVyZmxvdwAAAKoAEABQAAAAHQAAAAUAAAAwMDAxMDIwMzA0MDUwNjA3MDgwO\
+TEwMTEx\\\nMjEzMTQxNTE2MTcxODE5MjAyMTIyMjMyNDI1MjYyNzI4MjkzMDMxMzIzMzM0MzUzNjM3MzgzOTQwNDE0MjQzNDQ0NTQ2NDc0ODQ5NTA1MTUyNTM1NDU1NTY1NzU4NTk2MDYxNjI2MzY0NjU2NjY3Njg\
+2OTcwNzE3\\\nMjczNzQ3NTc2Nzc3ODc5ODA4MTgyODM4NDg1ODY4Nzg4ODk5MDkxOTI5Mzk0OTU5Njk3OTg5OWF0dGVtcHQgdG8gZGl2aWRlIGJ5IHplcm8AAAADAAAADAAAAAQAAAAEAAAABQAAAAYAAAAAAAAAC\
+AAAAAQAAAAH\\\nAAAACAAAAAkAAAAKAAAACwAAABAAAAAEAAAADAAAAA0AAAAOAAAADwAAAFz26V/cAva58cFwbPJhwSSk2D2qiUWnWu5qjyYky4i1YXNzZXJ0aW9uIGZhaWxlZDogcHNpemUgPj0gc2l6ZSArIG1\
+pbl9vdmVyaGVh\\\nZAAA+wAQAEAAAADpBAAACQAAAGFzc2VydGlvbiBmYWlsZWQ6IHBzaXplIDw9IHNpemUgKyBtYXhfb3ZlcmhlYWQAAPsAEABAAAAA7wQAAA0AAAD7ABAAQAAAAE0FAAAeAAAAcndsb2NrIG92Z\
+XJmbG93ZWQgcmVh\\\nZCBsb2Nrc0wAEABdAAAAGAAAACwAAAAAAAAACAAAAAQAAAAQAAAAAwAAAAwAAAAEAAAAEQAAAABBoIjAAAvMAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
+AAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
+AAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
+AAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\
+AAAAAAAAAAAAAAAAAAAAAAA\\\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAP8PAAA=";var current;var ready;var kernel;self.onmessage=async({data:job})=>{curre\
+nt=job;if(!job)return;try{if((!job.name||job.name==="mandelbrot")&&job.view.level<deepMandelbrotLevel&&\ntypeof WebAssembly!=="undefined"){ready??=fetch(mandelbr\
+otWasmUrl).then(response=>{if(!response.ok)throw new Error("WebAssembly unavailable");return response.arrayBuffer()}).\nthen(bytes=>WebAssembly.instantiate(bytes\
+)).then(({instance})=>{kernel=instance.exports}).catch(()=>{});if(!kernel&&!job.preview){await Promise.race([ready,new Promise(\nresolve=>setTimeout(resolve,24))\
+]);if(current!==job)return}}const isCurrent=()=>current===job;const result=await renderRaster(job,isCurrent,kernel,()=>{kernel=void 0});\nconst measures=result&&\
+await measureRasterJob(job,isCurrent);if(result&&current===job)self.postMessage({id:job.id,result,measures},[result])}catch{if(current===\njob)self.postMessage({\
+id:job.id})}};})();'],{type:"text/javascript"}));try{return new Worker(url)}finally{URL.revokeObjectURL(url)}}function createRasterRenderer(present,onError){let worker;let pending;let active;let nextId=0;function finish(id2,result,measures){if(active?.id!==id2)return;const job=active;
 active=void 0;try{if(!result)throw new Error("Raster rendering failed");present(job,new ImageData(new Uint8ClampedArray(result),job.width,job.height),measures);
 if(pending)send(pending)}catch(error){pending=void 0;onError(error)}}function send(job){active=job;pending=void 0;if(worker){worker.postMessage(job)}else{const isCurrent=()=>active===
 job;renderRaster(job,isCurrent).then(async result=>{const measures=result&&await measureRasterJob(job,isCurrent);finish(job.id,result,measures)},()=>finish(job.
