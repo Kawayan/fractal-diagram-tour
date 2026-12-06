@@ -37,7 +37,7 @@ jobs:
   browser:
     name: Chrome smoke test (${{ matrix.edition }})
     runs-on: windows-2025
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -52,15 +52,21 @@ jobs:
           package-manager-cache: false
       - name: Install standalone build dependencies
         run: npm ci
-      - name: Check the desktop layout in Chrome
+      - name: Open every exhibit in the desktop layout
         env:
           EDITION: ${{ matrix.edition }}
         run: |
           $chrome = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe').'(default)'
-          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5',
-            '--diagram', 'gosper', '--diagram', 'penrose', '--diagram', 'tetra', '--diagram', 'bulb', '--diagram', 'quatjulia',
-            '--diagram', 'kleinian', '--diagram', 'maskit', '--diagram', 'hyperbolic', '--diagram', 'seigaiha', '--diagram', 'asanoha', '--diagram', 'kikko', '--diagram', 'turing',
-            '--diagram', 'ammannBeenker', '--diagram', 'takagi', '--diagram', 'gumowskiMira', '--diagram', 'lorenz',
-            '--diagram', 'logisticBifurcation', '--diagram', 'julia')
+          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5')
+          if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }
+          node scripts/benchmark-input.mjs @smokeArgs
+      - name: Check the mobile layout and pinch zoom
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          $chrome = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe').'(default)'
+          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5', '--viewport', 'mobile',
+            '--diagram', 'julia', '--diagram', 'koch', '--diagram', 'seigaiha', '--diagram', 'logisticBifurcation',
+            '--diagram', 'lorenz', '--diagram', 'dla')
           if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }
           node scripts/benchmark-input.mjs @smokeArgs
