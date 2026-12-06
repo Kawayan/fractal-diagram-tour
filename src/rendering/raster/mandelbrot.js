@@ -252,9 +252,28 @@ function createShipSampler(view, scale, width, height, iterations) {
   };
 }
 
+// The quadratic variants that differ from the Mandelbrot set in one step of the loop:
+//   multibrot   z ↦ z^power + c
+//   tricorn     z ↦ conj(z)² + c
+//   phoenix     z ↦ z² + 0.5667 − 0.5 z₋₁, started from the pixel
+//   celtic      z ↦ |Re z²| + i Im z² + c
+//   buffalo     z ↦ |Re z²| − i |Im z²| + c, reflected like the Burning Ship
+//   lambda      z ↦ λ z (1 − z), with λ the pixel and z started at the critical point 1/2
 function createComplexVariant(name, view, scale, width, height, iterations, options) {
   const { left, top, step } = shallowViewport(view, scale, width, height);
   const power = options?.power ?? 2;
+  if (name === 'lambda') return (column, row, dx = 0, dy = 0) => {
+    const lx = left + (column + dx / 4) * step;
+    const ly = top - (row + dy / 4) * step;
+    let x = 0.5, y = 0;
+    for (let i = 0; i < iterations; i++) {
+      const magnitude = x * x + y * y;
+      if (magnitude > 16) return smoothEscape(i, magnitude);
+      const re = x - x * x + y * y, im = y - 2 * x * y;
+      [x, y] = [lx * re - ly * im, lx * im + ly * re];
+    }
+    return null;
+  };
   return (column, row, dx = 0, dy = 0) => {
     const px = left + (column + dx / 4) * step;
     const py = top - (row + dy / 4) * step;
@@ -270,8 +289,8 @@ function createComplexVariant(name, view, scale, width, height, iterations, opti
       if (name === 'phoenix') {
         [x, y, previousX, previousY] = [re + 0.5667 - 0.5 * previousX, im - 0.5 * previousY, x, y];
       } else {
-        x = re + px;
-        y = (name === 'tricorn' ? -im : im) + py;
+        x = (name === 'celtic' || name === 'buffalo' ? Math.abs(re) : re) + px;
+        y = (name === 'tricorn' ? -im : name === 'buffalo' ? -Math.abs(im) : im) + py;
       }
     }
     return null;
@@ -399,6 +418,9 @@ const samplers = {
   multibrot: variantSampler,
   tricorn: variantSampler,
   phoenix: variantSampler,
+  celtic: variantSampler,
+  buffalo: variantSampler,
+  lambda: variantSampler,
 };
 
 // Renders an exhibit that colors each point by how fast its orbit escapes or converges.
