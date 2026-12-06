@@ -39,6 +39,10 @@ const juliaPresets = [
 // Raster exhibits that are drawn at the canvas resolution, during input too.
 const nativePixels = [Infinity, Infinity];
 
+// Each exhibit lists two highlights, the views its 見どころ buttons move to:
+//   label            the button text
+//   x, y             the center, in world units (y may depend on the exhibit options)
+//   zoom             the zoom level as a power of two
 // Besides its texts and view, an exhibit describes how the explorer draws it:
 //   pattern          index of a screen pattern; drawn by the pattern renderers
 //   raster           computed as pixels, in the worker
@@ -54,90 +58,90 @@ const nativePixels = [Infinity, Infinity];
 export const diagrams = {
   bloom: {
     group: 'patterns', pattern: 0, label: 'オーロラ模様', english: 'Aurora Pattern', detail: '異なる尺度の模様が重なり、拡大すると細部が現れます。',
-    highlights: [['光の分岐', 0.19, -0.12, 4], ['色の波', -0.48, 0.37, 5]],
+    highlights: [{ label: '光の分岐', x: 0.19, y: -0.12, zoom: 4 }, { label: '色の波', x: -0.48, y: 0.37, zoom: 5 }],
   },
   rosette: {
     group: 'patterns', pattern: 1, label: '星紋', english: 'Star Rosettes', detail: '八つの花弁と輪が重なり、拡大するたびに小さな星紋が現れます。',
-    highlights: [['花弁の交点', 0, 0, 4], ['小さな星紋', 0.38, 0.21, 6]],
+    highlights: [{ label: '花弁の交点', x: 0, y: 0, zoom: 4 }, { label: '小さな星紋', x: 0.38, y: 0.21, zoom: 6 }],
   },
   labyrinth: {
     group: 'patterns', pattern: 2, label: '格子回廊', english: 'Lattice Labyrinth', detail: '直角に曲がる回廊と斜めの道が、さまざまな大きさで交差します。',
-    highlights: [['回廊の角', 0.25, -0.25, 4], ['斜めの交差点', -0.62, 0.44, 5]],
+    highlights: [{ label: '回廊の角', x: 0.25, y: -0.25, zoom: 4 }, { label: '斜めの交差点', x: -0.62, y: 0.44, zoom: 5 }],
   },
   ripples: {
     group: 'patterns', pattern: 3, label: '波紋', english: 'Interference Ripples', detail: '複数の点から広がる波が重なり、明るい筋と暗い筋を作ります。',
-    highlights: [['波の重なり', 0, 0, 4], ['波紋のしま', -0.29, 0.53, 5]],
+    highlights: [{ label: '波の重なり', x: 0, y: 0, zoom: 4 }, { label: '波紋のしま', x: -0.29, y: 0.53, zoom: 5 }],
   },
   shippo: {
     group: 'patterns', pattern: 4, label: '七宝つなぎ', english: 'Shippō Circles', detail: '同じ大きさの円を半径ずつずらして重ね、重なりがレンズ形の花弁になります。',
-    highlights: [['四枚の花弁', 0.5, 0.5, 4], ['レンズ形の重なり', 0.1015625, 0.0703125, 5]],
+    highlights: [{ label: '四枚の花弁', x: 0.5, y: 0.5, zoom: 4 }, { label: 'レンズ形の重なり', x: 0.1015625, y: 0.0703125, zoom: 5 }],
   },
   seigaiha: {
     group: 'patterns', pattern: 5, label: '青海波', english: 'Seigaiha Waves', detail: '同心円の扇を半分ずつずらして段に重ね、波の鱗が並びます。',
-    highlights: [['扇の中心', 0.5, 0.25, 4], ['扇の重なり', 0.1640625, 0.1, 5]],
+    highlights: [{ label: '扇の中心', x: 0.5, y: 0.25, zoom: 4 }, { label: '扇の重なり', x: 0.1640625, y: 0.1, zoom: 5 }],
   },
   // On the asanoha and kikkō lattice the origin is a vertex (a hexagon center), and a point
   // 2.5/7 across and 1/24 up a tile is the center of a triangle (a corner of three hexagons).
   asanoha: {
     group: 'patterns', pattern: 6, label: '麻の葉', english: 'Asanoha Leaves', detail: '正三角形の格子を中心から頂点への線で分け、六つの菱形が麻の葉の形に集まります。',
-    highlights: [['麻の葉の中心', 0, 0, 4], ['三角形の中心', (5 + 2.5 / 7) / 32, (3 + 1 / 24) / 32, 5]],
+    highlights: [{ label: '麻の葉の中心', x: 0, y: 0, zoom: 4 }, { label: '三角形の中心', x: (5 + 2.5 / 7) / 32, y: (3 + 1 / 24) / 32, zoom: 5 }],
   },
   kikko: {
     group: 'patterns', pattern: 7, label: '亀甲', english: 'Kikkō Hexagons', detail: '二重の輪郭を持つ正六角形が、亀の甲羅のようにすき間なく並びます。',
-    highlights: [['亀甲の中心', 0, 0, 4], ['三つの亀甲が接する角', (3 + 2.5 / 7) / 32, (5 + 1 / 24) / 32, 5]],
+    highlights: [{ label: '亀甲の中心', x: 0, y: 0, zoom: 4 }, { label: '三つの亀甲が接する角', x: (3 + 2.5 / 7) / 32, y: (5 + 1 / 24) / 32, zoom: 5 }],
   },
   turing: {
     group: 'patterns', pattern: turingPattern, label: 'チューリング模様', english: 'Turing Patterns', detail: '反応拡散方程式が作る斑点や迷路が、大きさを変えて重なります。',
-    highlights: [['鏡映の交点', 0.5, 0.5, 4], ['大小の模様の重なり', -0.3, 0.1, 6]],
+    highlights: [{ label: '鏡映の交点', x: 0.5, y: 0.5, zoom: 4 }, { label: '大小の模様の重なり', x: -0.3, y: 0.1, zoom: 6 }],
     options: { kind: { initial: 0, choices: Object.fromEntries(turingKinds.map(({ label }, index) => [index, label])) } },
   },
   koch: {
     group: 'geometry', label: 'コッホ雪片', english: 'Koch Snowflake', detail: '正三角形の各辺を三等分し、中央に外向きの正三角形を加え続けます。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [-viewUnit / 6n, -viewUnit / 3n],
-    highlights: [['雪片の枝先', 0, 2 / 3, 4], ['下辺の枝', 0, -2 / 3, 5]],
+    highlights: [{ label: '雪片の枝先', x: 0, y: 2 / 3, zoom: 4 }, { label: '下辺の枝', x: 0, y: -2 / 3, zoom: 5 }],
   },
   triangle: {
     group: 'geometry', label: 'シェルピンスキーのギャスケット', english: 'Sierpiński Triangle', detail: '正三角形を4つに分け、中央を除いた3つの三角形で同じ操作を繰り返します。', span: 1.5, yScale: Math.sqrt(3) / 2, focus: [viewUnit / 8n, viewUnit / 4n],
-    highlights: [['中央の空洞', 0, 0, 2], ['空洞が重なる角', 1 / 8, 1 / 4, 5]],
+    highlights: [{ label: '中央の空洞', x: 0, y: 0, zoom: 2 }, { label: '空洞が重なる角', x: 1 / 8, y: 1 / 4, zoom: 5 }],
   },
   carpet: {
     group: 'geometry', label: 'シェルピンスキーのカーペット', english: 'Sierpiński Carpet', detail: '正方形を9つに分け、中央を除いた8つの正方形で同じ操作を繰り返します。', span: 1.45, yScale: 1, focus: [viewUnit / 6n, viewUnit / 6n],
-    highlights: [['中央の窓', 0, 0, 1.5], ['窓の角', 1 / 6, 1 / 6, 5]],
+    highlights: [{ label: '中央の窓', x: 0, y: 0, zoom: 1.5 }, { label: '窓の角', x: 1 / 6, y: 1 / 6, zoom: 5 }],
   },
   mandelbrot: {
     group: 'complex', raster: true, label: 'マンデルブロ集合', english: 'Mandelbrot Set', detail: '複素数 c ごとに z² + c を繰り返し、発散までの速さを色で示します。', span: 3.45, yScale: 1, focus: [0n, viewUnit],
-    highlights: [['渦の入口', -0.74331, 0.13118, 10.5], ['タツノオトシゴの谷', -0.75, 0.1, 6]],
+    highlights: [{ label: '渦の入口', x: -0.74331, y: 0.13118, zoom: 10.5 }, { label: 'タツノオトシゴの谷', x: -0.75, y: 0.1, zoom: 6 }],
     centerX: toViewFixed(-0.58), narrowAspect: 0.92,
   },
   julia: {
     group: 'complex', raster: true, label: 'ジュリア集合', english: 'Julia Set', detail: '複素数 c を固定し、点ごとに異なる初期値から z² + c を繰り返します。', span: 3.5, yScale: 1, focus: [viewUnit, 0n],
-    highlights: [['中心の枝分かれ', 0, 0, 1.1], ['右側の輪郭', 0.65, 0.35, 1.8]],
+    highlights: [{ label: '中心の枝分かれ', x: 0, y: 0, zoom: 1.1 }, { label: '右側の輪郭', x: 0.65, y: 0.35, zoom: 1.8 }],
     presets: juliaPresets,
   },
   ship: {
     group: 'complex', raster: true, maxLevel: 39n, label: 'バーニングシップ', english: 'Burning Ship', detail: '複素数の実部と虚部に絶対値を使うと、船影のような輪郭が現れます。', span: 3.45, yScale: 1, focus: [toViewFixed(-1.755), toViewFixed(0.028)],
-    highlights: [['大きな船影', -0.55, 0.28, 0.8], ['小さな船影', -1.755, 0.028, 7]],
+    highlights: [{ label: '大きな船影', x: -0.55, y: 0.28, zoom: 0.8 }, { label: '小さな船影', x: -1.755, y: 0.028, zoom: 7 }],
     centerX: toViewFixed(-0.55),
   },
   newton: {
     group: 'complex', raster: true, maxLevel: 39n, label: 'ニュートン・フラクタル', english: 'Newton Fractal', detail: '方程式のどの根に収束するかを色で示します。暗い部分は反復上限内に収束しなかった点です。', span: 3.5, yScale: 1, focus: [0n, 0n],
-    highlights: [['実軸上の根', 1, 0, 1.4], ['3色の境界', 0.035, 0.02, 4]],
+    highlights: [{ label: '実軸上の根', x: 1, y: 0, zoom: 1.4 }, { label: '3色の境界', x: 0.035, y: 0.02, zoom: 4 }],
     options: { degree: { ...iterationDegree, legacy: 3 } },
   },
   apollonian: {
     group: 'geometry', coarsePreview: true, maxLevel: 10n, label: 'アポロニウスの円充填', english: 'Apollonian Gasket', detail: '円どうしのすき間へ、周囲の3つの円に接する円を加えます。', span: 2.6, yScale: 1, focus: [0n, 0n],
-    highlights: [['中央の接点', 0, 0.03, 3], ['上の円のすき間', 0.225, 0.43, 3.5]],
+    highlights: [{ label: '中央の接点', x: 0, y: 0.03, zoom: 3 }, { label: '上の円のすき間', x: 0.225, y: 0.43, zoom: 3.5 }],
   },
   inversion: {
     group: 'geometry', maxLevel: 8n, label: '円反転フラクタル', english: 'Circle Inversion Fractal',
     detail: '交わらない3つの円を鏡にし、別の鏡へ反転を繰り返すと、それぞれの円の内側に小さな円が現れます。',
     span: 3.65, narrowAspect: 1.02, yScale: 1, focus: [toViewFixed(0.43), 0n],
-    highlights: [['3円の全体', 0, 0, 0], ['小円が集まるすき間', 0.43, 0, 3.5]],
+    highlights: [{ label: '3円の全体', x: 0, y: 0, zoom: 0 }, { label: '小円が集まるすき間', x: 0.43, y: 0, zoom: 3.5 }],
   },
   kleinian: {
     group: 'geometry', coarsePreview: true, maxLevel: 8n, label: 'クライン群の極限集合', english: 'Kleinian Limit Set',
     detail: '2つのメビウス変換から作る群で、変換を繰り返しても点が集まる先の集合です。生成元を並べた語をたどり、その曲線を描きます。',
     span: 4.9, narrowAspect: 0.5, yScale: 1, focus: [toViewFixed(-0.3), toViewFixed(1.5)],
-    highlights: [['集合の全体', 0, 0, 0], ['らせんの重なり', -0.3, 1.5, 2.5]],
+    highlights: [{ label: '集合の全体', x: 0, y: 0, zoom: 0 }, { label: 'らせんの重なり', x: -0.3, y: 1.5, zoom: 2.5 }],
     options: {
       preset: { initial: 0, choices: Object.fromEntries([...kleinianPresets.map(({ label }) => label), 'スライスで選んだ点']
         .map((label, index) => [index, label])) },
@@ -150,43 +154,43 @@ export const diagrams = {
     group: 'geometry', maxLevel: 10n, label: 'マスキット・スライス', english: 'Maskit Slice',
     detail: '複素数 μ ごとに a(z) = μ + 1/z と b(z) = z + 2 で群を作り、その極限集合がつながった曲線になる μ を塗ります。境界は分数 p/q ごとのカスプを順につないだ曲線で、点を選ぶとその μ の極限集合を開けます。',
     span: 3, narrowAspect: 1.3, yScale: 1, focus: [toViewFixed(-0.70459), toViewFixed(1.6176 - maskitCenter)],
-    highlights: [['スライスの全体', 0, 0, 0], ['黄金比のカスプ', -0.70459, 1.6176 - maskitCenter, 4]],
+    highlights: [{ label: 'スライスの全体', x: 0, y: 0, zoom: 0 }, { label: '黄金比のカスプ', x: -0.70459, y: 1.6176 - maskitCenter, zoom: 4 }],
   },
   hyperbolic: {
     group: 'geometry', raster: true, maxLevel: 36n, label: '双曲タイリング', english: 'Hyperbolic Tiling',
     detail: 'ポアンカレ円板では、縁に近いほど長さが縮んで見えます。同じ大きさの正多角形が円の縁へ向かって無限に並び、拡大しても小さなタイルが続きます。',
     span: 2.2, yScale: 1, focus: [toViewFixed(0.6), toViewFixed(0.8)],
-    highlights: [['円板の全体', 0, 0, 0], ['縁に近づくタイル', 0.57, 0.76, 4]],
+    highlights: [{ label: '円板の全体', x: 0, y: 0, zoom: 0 }, { label: '縁に近づくタイル', x: 0.57, y: 0.76, zoom: 4 }],
     options: { tiling: { initial: 0, choices: Object.fromEntries(hyperbolicTilings.map(({ label }, index) => [index, label])) } },
   },
   dragon: {
     group: 'geometry', maxLevel: 7n, label: 'ヘイウェイのドラゴン曲線', english: 'Heighway Dragon', detail: '紙を折って開くような規則で、右と左へ折れ曲がる線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['折り目の重なり', -0.25, 0.05, 2], ['端の連なり', 0.25, 0.25, 2.5]],
+    highlights: [{ label: '折り目の重なり', x: -0.25, y: 0.05, zoom: 2 }, { label: '端の連なり', x: 0.25, y: 0.25, zoom: 2.5 }],
     options: curveOptions(11, 3, 13),
   },
   pythagoras: {
     group: 'geometry', coarsePreview: true, maxLevel: 8n, label: 'ピタゴラスの木', english: 'Pythagoras Tree', detail: '正方形の上の直角三角形から、2つの小さな正方形が枝分かれします。', span: 2.7, yScale: 1, focus: [0n, viewUnit / 2n],
-    highlights: [['幹の分岐', 0, -0.52, 1.6], ['右の枝先', 0.45, 0.02, 2.3]],
+    highlights: [{ label: '幹の分岐', x: 0, y: -0.52, zoom: 1.6 }, { label: '右の枝先', x: 0.45, y: 0.02, zoom: 2.3 }],
     options: { angle: { initial: 45, min: 25, max: 65, integer: true } },
   },
   gosper: {
     group: 'geometry', maxLevel: 6n, label: 'ゴスパー曲線', english: 'Gosper Curve', detail: '60度ずつ向きを変える一本の線が、領域を埋めるように伸びます。', span: 2.65, yScale: 1, focus: [0n, 0n],
-    highlights: [['六角形の折り返し', 0.1, 0.1, 2], ['曲線の細部', -0.28, 0.15, 3]],
+    highlights: [{ label: '六角形の折り返し', x: 0.1, y: 0.1, zoom: 2 }, { label: '曲線の細部', x: -0.28, y: 0.15, zoom: 3 }],
     options: curveOptions(5, 1, 5, 5),
   },
   fern: {
     group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'バーンズリーのシダ', english: 'Barnsley Fern', detail: '4種類の変換で点を移動させると、株と似た形の小葉が集まります。', span: 2.85, yScale: 1, focus: [toViewFixed(0.39), toViewFixed(0.65)],
-    highlights: [['株の全体', 0.05, 0, 0], ['小葉の繰り返し', 0.3, 0.55, 2.2]],
+    highlights: [{ label: '株の全体', x: 0.05, y: 0, zoom: 0 }, { label: '小葉の繰り返し', x: 0.3, y: 0.55, zoom: 2.2 }],
   },
   rauzy: {
     group: 'growth', raster: true, drawOnInput: 'wheel', previewOnSelect: true, pixelBudget: nativePixels, rasterPalette: 'geometry', maxLevel: 3n, label: 'ロージー・フラクタル', english: 'Tribonacci Rauzy Fractal',
     detail: '0→01、1→02、2→0 の置換を繰り返し、文字の累積出現数を平面に写します。次の文字に応じて3領域を色分けします。',
     span: 2.65, narrowAspect: 1.12, yScale: 1, centerX: toViewFixed(0.30), focus: [toViewFixed(0.52), toViewFixed(0.23)],
-    highlights: [['3領域の全体', 0.30, 0, 0], ['3色が集まる境界', 0.52, 0.23, 2.2]],
+    highlights: [{ label: '3領域の全体', x: 0.30, y: 0, zoom: 0 }, { label: '3色が集まる境界', x: 0.52, y: 0.23, zoom: 2.2 }],
   },
   dla: {
     group: 'growth', raster: true, pixelBudget: nativePixels, maxLevel: 6n, label: '拡散律速凝集', english: 'Diffusion-Limited Aggregation', detail: 'ランダムに移動する粒子が結晶に触れると付着し、枝を伸ばします。誘電破壊モデルに切り替えると、電位の分布に従って稲妻のように伸びます。', span: 3.25, yScale: 1, focus: [0n, 0n],
-    highlights: [['結晶の核', 0, 0, 2], ['枝の分岐', 0.18, 0.18, 2.6]],
+    highlights: [{ label: '結晶の核', x: 0, y: 0, zoom: 2 }, { label: '枝の分岐', x: 0.18, y: 0.18, zoom: 2.6 }],
     options: {
       seed: { initial: 103, min: 0, max: 4294967295, integer: true },
       particles: { initial: 850, min: 1, max: 100000, integer: true },
@@ -202,201 +206,201 @@ export const diagrams = {
   },
   flame: {
     group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'フラクタルフレーム', english: 'Fractal Flame', detail: '点を回転させたり曲げたりして、よく通る場所を明るく描きます。', span: 3, yScale: 1, focus: [toViewFixed(0.35), toViewFixed(0.25)],
-    highlights: [['光の重なり', 0, 0, 1], ['輪郭の細い帯', 0.38, 0.3, 2.1]],
+    highlights: [{ label: '光の重なり', x: 0, y: 0, zoom: 1 }, { label: '輪郭の細い帯', x: 0.38, y: 0.3, zoom: 2.1 }],
     options: { preset: { initial: 0, choices: { 0: '炎', 1: '花弁' } } },
   },
   butterfly: {
     group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'ホフスタッターの蝶', english: 'Hofstadter Butterfly', detail: '磁束に対するエネルギー帯を描きます。磁束 p/q は停止後に分母64まで、操作中は27まで計算します。', span: 9.6, yScale: 1, focus: [-viewUnit, 0n],
-    highlights: [['蝶の全体', 0, 0, 0], ['小さな翼', -1.17, 0.7, 2.3]],
+    highlights: [{ label: '蝶の全体', x: 0, y: 0, zoom: 0 }, { label: '小さな翼', x: -1.17, y: 0.7, zoom: 2.3 }],
   },
   takagi: {
     group: 'growth', drawOnInput: 'always', ownLayer: true, maxLevel: 13n, label: '高木曲線', english: 'Takagi Curve',
     detail: '幅と高さが半分ずつの三角波を足すと、細かい折れが現れます。項数を増やすと、連続でどこでも微分できない高木関数に近づきます。',
     span: 1.02, narrowAspect: 1.18, yScale: 1, focus: [0n, toViewFixed(0.5 - takagiCenter[1])],
-    highlights: [['曲線の全体', 0, 0, 0], ['x = 1/3 付近の折れ', 1 / 3 - takagiCenter[0], ({ terms }) => takagiAt(1 / 3, terms) - takagiCenter[1], 3]],
+    highlights: [{ label: '曲線の全体', x: 0, y: 0, zoom: 0 }, { label: 'x = 1/3 付近の折れ', x: 1 / 3 - takagiCenter[0], y: ({ terms }) => takagiAt(1 / 3, terms) - takagiCenter[1], zoom: 3 }],
     options: { terms: { initial: 8, min: 1, max: 14, integer: true } },
   },
   menger: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'メンガーのスポンジ', english: 'Menger Sponge', detail: '立方体を27個に分け、中央と各面の中央をくり抜きます。ドラッグで回転し、内部にも入れます。', span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [['外から立方体を見る', 0, 0, 0], ['穴の内側を見る', 0, 0, 0.6]],
+    highlights: [{ label: '外から立方体を見る', x: 0, y: 0, zoom: 0 }, { label: '穴の内側を見る', x: 0, y: 0, zoom: 0.6 }],
     options: { ...solidOptions, inside: { initial: 0, min: 0, max: 1, integer: true } },
     validOptions: ({ inside, depth }) => !inside || depth !== 0,
   },
   hilbert: {
     group: 'geometry', maxLevel: 7n, label: 'ヒルベルト曲線', english: 'Hilbert Curve', detail: '正方形を4区画に分け、向きを変えた曲線を一本につなぎます。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['四つの区画', 0, 0, 0], ['折り返しの連なり', -0.55, 0.55, 2]],
+    highlights: [{ label: '四つの区画', x: 0, y: 0, zoom: 0 }, { label: '折り返しの連なり', x: -0.55, y: 0.55, zoom: 2 }],
     options: curveOptions(5, 1, 7),
   },
   moore: {
     group: 'geometry', maxLevel: 7n, label: 'ムーア曲線', english: 'Moore Curve', detail: '4つの曲線をつなぎ、始点へ戻る閉じた経路で正方形を埋めます。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['閉じた経路', 0, 0, 0], ['区画をつなぐ線', 0, 0.53, 2]],
+    highlights: [{ label: '閉じた経路', x: 0, y: 0, zoom: 0 }, { label: '区画をつなぐ線', x: 0, y: 0.53, zoom: 2 }],
     options: curveOptions(5, 1, 7),
   },
   peano: {
     group: 'geometry', maxLevel: 6n, label: 'ペアノ曲線', english: 'Peano Curve', detail: '正方形を3×3に分け、折り返しながら各区画をたどります。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['九つの区画', 0, 0, 0], ['中央の折り返し', 0, 0, 2.5]],
+    highlights: [{ label: '九つの区画', x: 0, y: 0, zoom: 0 }, { label: '中央の折り返し', x: 0, y: 0, zoom: 2.5 }],
     options: curveOptions(3, 1, 4),
   },
   levy: {
     group: 'geometry', maxLevel: 7n, label: 'レヴィのC曲線', english: 'Lévy C Curve', detail: '各線分を直角に折れる2本の線分に置き換え続けます。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['C字の輪郭', 0, 0, 0], ['輪郭の細部', 0.45, 0.20, 1.9]],
+    highlights: [{ label: 'C字の輪郭', x: 0, y: 0, zoom: 0 }, { label: '輪郭の細部', x: 0.45, y: 0.20, zoom: 1.9 }],
     options: curveOptions(10, 1, 13),
   },
   kochline: {
     group: 'geometry', maxLevel: 7n, label: 'コッホ曲線', english: 'Koch Curve', detail: '一本の線を三等分し、中央を山形に置き換え続けます。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['曲線の全体', 0, 0, 0], ['中央の山', 0, 0.24, 2]],
+    highlights: [{ label: '曲線の全体', x: 0, y: 0, zoom: 0 }, { label: '中央の山', x: 0, y: 0.24, zoom: 2 }],
     options: curveOptions(4, 1, 7),
   },
   terdragon: {
     group: 'geometry', maxLevel: 7n, label: 'ター・ドラゴン曲線', english: 'Terdragon', detail: '各線分を120度で折り返す3本の線分に置き換えます。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['曲線の全体', 0, 0, 0], ['折り目のまとまり', 0, 0, 2]],
+    highlights: [{ label: '曲線の全体', x: 0, y: 0, zoom: 0 }, { label: '折り目のまとまり', x: 0, y: 0, zoom: 2 }],
     options: curveOptions(6, 1, 8),
   },
   arrowhead: {
     group: 'geometry', maxLevel: 7n, label: 'シェルピンスキーの矢じり曲線', english: 'Sierpiński Arrowhead', detail: '60度の折り返しを重ねて、三角形のすき間を残す線を描きます。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['曲線の全体', 0, 0, 0], ['左の三角形', -0.49, -0.2, 2]],
+    highlights: [{ label: '曲線の全体', x: 0, y: 0, zoom: 0 }, { label: '左の三角形', x: -0.49, y: -0.2, zoom: 2 }],
     options: curveOptions(6, 1, 8),
   },
   minkowski: {
     group: 'geometry', maxLevel: 7n, label: 'ミンコフスキー曲線', english: 'Minkowski Sausage', detail: '直角に折れる8本の線分で、線の両側に細かい凹凸を作ります。', span: 2.55, yScale: 1, focus: [0n, 0n],
-    highlights: [['曲線の全体', 0, 0, 0], ['中央の凹凸', 0, 0, 2]],
+    highlights: [{ label: '曲線の全体', x: 0, y: 0, zoom: 0 }, { label: '中央の凹凸', x: 0, y: 0, zoom: 2 }],
     options: curveOptions(3, 1, 4),
   },
   kochisland: {
     group: 'geometry', maxLevel: 7n, label: '二次コッホ島', english: 'Quadratic Koch Island', detail: '正方形の各辺を直角に折りながら、閉じた海岸線を描きます。', span: 2.65, yScale: 1, focus: [0n, 0n],
-    highlights: [['島の全体', 0, 0, 0], ['海岸線の角', -0.38, 0.37, 1.8]],
+    highlights: [{ label: '島の全体', x: 0, y: 0, zoom: 0 }, { label: '海岸線の角', x: -0.38, y: 0.37, zoom: 1.8 }],
     options: curveOptions(3, 1, 4),
   },
   cantor: {
     group: 'geometry', maxLevel: 13n, label: 'カントール・ダスト', english: 'Cantor Dust', detail: '正方形を3×3に分け、四隅の正方形だけを残す操作を繰り返します。', span: 2.55, yScale: 1, focus: [toViewFixed(-0.9), toViewFixed(0.9)],
-    highlights: [['四隅の島', 0, 0, 0], ['左上の小さな島', -0.91, 0.91, 3.2]],
+    highlights: [{ label: '四隅の島', x: 0, y: 0, zoom: 0 }, { label: '左上の小さな島', x: -0.91, y: 0.91, zoom: 3.2 }],
   },
   ford: {
     group: 'geometry', maxLevel: 13n, label: 'フォード円', english: 'Ford Circles', detail: '既約分数の分母が大きいほど円が小さくなり、隣り合う分数の円が接します。', span: 3.3, yScale: 1, focus: [0n, toViewFixed(-0.75)],
-    highlights: [['1/2の接点', 0, -0.75, 2.5], ['2/5の接点', -0.2, -0.75, 5]],
+    highlights: [{ label: '1/2の接点', x: 0, y: -0.75, zoom: 2.5 }, { label: '2/5の接点', x: -0.2, y: -0.75, zoom: 5 }],
     fraction: { numerator: 2, denominator: 5, maxDenominator: 64 },
   },
   multibrot: {
     group: 'complex', raster: true, maxLevel: 35n, label: 'マルチブロ集合', english: 'Multibrot Set', detail: 'zの累乗を3〜5次に変え、境界の対称性を見比べます。', span: 3.8, yScale: 1, focus: [viewUnit, 0n],
-    highlights: [['集合の全体', 0, 0, 0], ['右側の境界', 0.65, 0.05, 1.8]],
+    highlights: [{ label: '集合の全体', x: 0, y: 0, zoom: 0 }, { label: '右側の境界', x: 0.65, y: 0.05, zoom: 1.8 }],
     options: { power: iterationDegree },
   },
   tricorn: {
     group: 'complex', raster: true, maxLevel: 35n, label: 'トライコーン', english: 'Tricorn', detail: '複素共役を取ってから二乗すると、3本の角を持つ形が現れます。', span: 3.9, yScale: 1, focus: [-viewUnit, 0n],
-    highlights: [['三つの角', -0.25, 0, 0], ['左の角の先端', -1.7, 0, 2]],
+    highlights: [{ label: '三つの角', x: -0.25, y: 0, zoom: 0 }, { label: '左の角の先端', x: -1.7, y: 0, zoom: 2 }],
   },
   phoenix: {
     group: 'complex', raster: true, maxLevel: 35n, label: 'フェニックス', english: 'Phoenix Fractal', detail: '二乗した値に一つ前の値を混ぜて、羽根のように重なる境界を描きます。', span: 3.45, yScale: 1, focus: [0n, 0n],
-    highlights: [['羽根の全体', 0, 0, 0], ['羽根の境界', 0.36, 0.35, 1.6]],
+    highlights: [{ label: '羽根の全体', x: 0, y: 0, zoom: 0 }, { label: '羽根の境界', x: 0.36, y: 0.35, zoom: 1.6 }],
   },
   nova: {
     group: 'complex', raster: true, maxLevel: 35n, label: 'Novaフラクタル', english: 'Nova Fractal',
     detail: 'z³ = 1 を解くニュートン法の1歩ごとに複素数 c を加えます。収束するまでの回数で色を付け、収束しない点を暗く描きます。',
     span: 3, yScale: 1, focus: [toViewFixed(-0.657), 0n],
-    highlights: [['馬蹄形の縁', -0.32, 0, 2], ['アンテナ上の小さな集合', -0.657, 0, 6.5]],
+    highlights: [{ label: '馬蹄形の縁', x: -0.32, y: 0, zoom: 2 }, { label: 'アンテナ上の小さな集合', x: -0.657, y: 0, zoom: 6.5 }],
   },
   magnet: {
     group: 'complex', raster: true, maxLevel: 35n, label: 'Magnetフラクタル', english: 'Magnet Fractal',
     detail: '磁性体のモデルから生まれた有理関数の反復です。発散する点を色分けし、z = 1 に収束する点を暗く描きます。',
     span: 5.6, yScale: 1, centerX: toViewFixed(1.35), focus: [toViewFixed(1.72), 0n],
-    highlights: [['泡の連なり', 1.35, 0, 0], ['大きな円の縁', 1.72, 0, 3]],
+    highlights: [{ label: '泡の連なり', x: 1.35, y: 0, zoom: 0 }, { label: '大きな円の縁', x: 1.72, y: 0, zoom: 3 }],
   },
   buddha: {
     group: 'complex', raster: true, maxLevel: 4n, label: 'ブッダブロ', english: 'Buddhabrot', detail: '発散する軌道が通った位置を数え、光の密度で表示します。', span: 3.8, yScale: 1, focus: [0n, 0n],
-    highlights: [['軌道の全体', 0, 0, 0], ['光が集まる中心', 0, -0.3, 1.65]],
+    highlights: [{ label: '軌道の全体', x: 0, y: 0, zoom: 0 }, { label: '光が集まる中心', x: 0, y: -0.3, zoom: 1.65 }],
     options: { samples: { initial: 36000, min: 2000, max: 144000, integer: true } },
   },
   lyapunov: {
     group: 'growth', raster: true, previewOnSelect: true, pixelBudget: [18000, 240000], maxLevel: 8n, label: 'Markus–Lyapunovフラクタル', english: 'Markus–Lyapunov Fractal',
     detail: '横軸の係数Aと縦軸の係数Bを交互に使い、ロジスティック写像の安定域を明るく、カオス域を暗く描きます。',
     span: 1.55, yScale: 1, focus: [toViewFixed(3.22), toViewFixed(3.22)], narrowAspect: 0.9,
-    highlights: [['安定域とカオス域', 3.22, 3.22, 0], ['帯が交わる境界', 3.52, 3.57, 2.6]],
+    highlights: [{ label: '安定域とカオス域', x: 3.22, y: 3.22, zoom: 0 }, { label: '帯が交わる境界', x: 3.52, y: 3.57, zoom: 2.6 }],
   },
   logisticBifurcation: {
     group: 'growth', raster: true, drawOnInput: 'wheel', ownLayer: true, pixelBudget: [36000, Infinity], maxLevel: 10n, label: 'ロジスティック写像の分岐図', english: 'Logistic Map Bifurcation Diagram',
     detail: '横軸は係数 r、縦軸は x です。x を r × x × (1 − x) で繰り返し更新し、最初の反復を除いた値を描きます。枝が倍に増え、カオスの帯の中にも周期が現れます。',
     span: 1.7, narrowAspect: 1, yScale: 1, centerX: toViewFixed(3.25), centerY: toViewFixed(0.5),
     focus: [toViewFixed(3.55), toViewFixed(0.63)],
-    highlights: [['周期倍分岐', 3.26, 0.66, 1.1], ['周期3の窓・中央の枝', 3.838, 0.51, 5.1]],
+    highlights: [{ label: '周期倍分岐', x: 3.26, y: 0.66, zoom: 1.1 }, { label: '周期3の窓・中央の枝', x: 3.838, y: 0.51, zoom: 5.1 }],
   },
   dejong: {
     group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'ピーター・デ・ヨング', english: 'Peter de Jong Attractor', detail: '正弦と余弦で点を移動し、軌道が集まる領域を明るく描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
-    highlights: [['重なる軌道', 0, 0, 0], ['密度の高い帯', 0.42, 0.38, 1.6]],
+    highlights: [{ label: '重なる軌道', x: 0, y: 0, zoom: 0 }, { label: '密度の高い帯', x: 0.42, y: 0.38, zoom: 1.6 }],
   },
   clifford: {
     group: 'growth', raster: true, previewOnSelect: true, maxLevel: 5n, label: 'Cliffordアトラクター', english: 'Clifford Attractor', detail: '二つの座標を繰り返し変換し、軌道の密度で輪郭を描きます。', span: 2.9, yScale: 1, focus: [0n, 0n],
-    highlights: [['軌道の輪郭', 0, 0, 0], ['中心の折り返し', 0.05, -0.2, 1.6]],
+    highlights: [{ label: '軌道の輪郭', x: 0, y: 0, zoom: 0 }, { label: '中心の折り返し', x: 0.05, y: -0.2, zoom: 1.6 }],
   },
   gumowskiMira: {
     group: 'growth', raster: true, drawOnInput: 'wheel', ownLayer: true, previewOnSelect: true, pixelBudget: nativePixels, maxLevel: 5n, label: 'Gumowski–Mira 写像', english: 'Gumowski–Mira Map',
     detail: '点の座標を繰り返し更新し、よく通る場所を明るく描きます。係数 μ を切り替えると、軌道の帯の形が変わります。',
     span: 3.4, narrowAspect: 1, yScale: 1, focus: [toViewFixed(-0.55), toViewFixed(-0.25)],
-    highlights: [['軌道の全体', 0, 0, 0], ['帯の折り返し', -0.55, -0.25, 1.6]],
+    highlights: [{ label: '軌道の全体', x: 0, y: 0, zoom: 0 }, { label: '帯の折り返し', x: -0.55, y: -0.25, zoom: 1.6 }],
     options: { mu: { initial: gumowskiMiraParameters[0], choices: Object.fromEntries(gumowskiMiraParameters.map((mu) => [mu, mu.toFixed(2).replace('-', '−')])) } },
   },
   plant: {
     group: 'growth', maxLevel: 7n, label: 'Lシステムの植物', english: 'L-System Plants', detail: '文字の置換規則で枝を伸ばし、低木・草・海藻を描き分けます。', span: 2.7, yScale: 1, focus: [0n, 0n],
-    highlights: [['株の全体', 0, 0, 0], ['枝の分かれ目', 0, 0.1, 1.6]],
+    highlights: [{ label: '株の全体', x: 0, y: 0, zoom: 0 }, { label: '枝の分かれ目', x: 0, y: 0.1, zoom: 1.6 }],
     options: { preset: { initial: 0, choices: { 0: '低木', 1: '草', 2: '海藻' } } },
   },
   automaton: {
     group: 'growth', raster: true, maxLevel: 7n, label: 'セル・オートマトン', english: 'Cellular Automaton', detail: '一つの点から始め、隣り合う3マスの状態で次の行を決めます。', span: 4.9, yScale: 1, focus: [0n, 0n],
-    highlights: [['256世代の変化', 0, 0, 0], ['三角形の細部', 0, -0.53, 2.15]],
+    highlights: [{ label: '256世代の変化', x: 0, y: 0, zoom: 0 }, { label: '三角形の細部', x: 0, y: -0.53, zoom: 2.15 }],
     options: { rule: { initial: 90, choices: { 90: 'ルール90', 150: 'ルール150' } } },
   },
   penrose: {
     group: 'geometry', maxLevel: 7n, label: 'ペンローズ・タイル', english: 'Penrose Tiling', detail: 'ひし形、または凧と矢の組で、同じ並びが平行移動では繰り返さない模様を作ります。', span: 5.4, yScale: 1, focus: [0n, 0n],
-    highlights: [['模様の全体', 0, 0, 0], ['タイルの接点', 0.3, -0.25, 2]],
+    highlights: [{ label: '模様の全体', x: 0, y: 0, zoom: 0 }, { label: 'タイルの接点', x: 0.3, y: -0.25, zoom: 2 }],
     options: { mode: { initial: 0, choices: { 0: 'ひし形', 1: '凧と矢' } } },
   },
   pinwheel: {
     group: 'geometry', maxLevel: 5n, label: 'ピンホイール・タイリング', english: 'Pinwheel Tiling',
     detail: '1対2の直角三角形を5枚の相似な三角形に分ける操作を繰り返します。色で三角形の向きを見比べられます。',
     span: 4.2, narrowAspect: 1.25, yScale: 1, focus: [toViewFixed(0.85), toViewFixed(-0.4)],
-    highlights: [['三角形の全体', 0, 0, 0], ['向きが混ざる部分', 0.85, -0.4, 2]],
+    highlights: [{ label: '三角形の全体', x: 0, y: 0, zoom: 0 }, { label: '向きが混ざる部分', x: 0.85, y: -0.4, zoom: 2 }],
   },
   ammannBeenker: {
     group: 'geometry', drawOnInput: 'always', ownLayer: true, maxLevel: 6n, label: 'アンマン–ビーンカー・タイリング', english: 'Ammann–Beenker Tiling',
     detail: '正方形と鋭角が45°のひし形で、周期を持たない敷き詰めを作ります。中央にはひし形が8枚集まり、星形になります。',
     span: 3.55, narrowAspect: 1, yScale: 1, focus: [0n, 0n],
-    highlights: [['8方向に広がる星形', 0, 0, 2], ['正方形とひし形の接点', 0.0710678119, 0, 4]],
+    highlights: [{ label: '8方向に広がる星形', x: 0, y: 0, zoom: 2 }, { label: '正方形とひし形の接点', x: 0.0710678119, y: 0, zoom: 4 }],
   },
   tetra: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'シェルピンスキーの四面体', english: 'Sierpiński Tetrahedron', detail: '四面体を分割し、4つの頂点に接する小さな四面体を残します。', span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [['四面体の全体', 0, 0, 0], ['頂点まわりの穴', 0, 0, 1.25]],
+    highlights: [{ label: '四面体の全体', x: 0, y: 0, zoom: 0 }, { label: '頂点まわりの穴', x: 0, y: 0, zoom: 1.25 }],
     options: solidOptions,
   },
   bulb: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'マンデルバルブ', english: 'Mandelbulb', detail: '球座標の半径と角度に8次の反復を使い、立体の細かい隆起を描きます。', span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [['正面の隆起', 0, 0, 0], ['側面の細部', 0, 0, 1.15]],
+    highlights: [{ label: '正面の隆起', x: 0, y: 0, zoom: 0 }, { label: '側面の細部', x: 0, y: 0, zoom: 1.15 }],
     options: solidOptions, ...iterationDepth(5),
   },
   box: {
     group: 'solid', solid: true, maxLevel: 4n, label: 'マンデルボックス', english: 'Mandelbox',
     detail: '空間を箱の面で折り返し、球の内側を反転してから2倍に広げる操作を繰り返します。立方体の表面に穴と凹凸が現れます。',
     span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [['立方体の全体', 0, 0, 0], ['面の凹凸', 0, 0, 1.3]],
+    highlights: [{ label: '立方体の全体', x: 0, y: 0, zoom: 0 }, { label: '面の凹凸', x: 0, y: 0, zoom: 1.3 }],
     options: solidOptions, ...iterationDepth(8),
   },
   quatjulia: {
     group: 'solid', solid: true, maxLevel: 4n, label: '四元数ジュリア集合の断面', english: 'Quaternion Julia Slice',
     detail: '四元数 q に q² + c を繰り返す4次元のジュリア集合を、3次元の断面で切り出します。断面の位置を動かすと形が変わります。',
     span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [['断面の全体', 0, 0, 0], ['くびれた部分', 0, 0, 1.2]],
+    highlights: [{ label: '断面の全体', x: 0, y: 0, zoom: 0 }, { label: 'くびれた部分', x: 0, y: 0, zoom: 1.2 }],
     options: { ...solidOptions, slice: { initial: 0, min: -60, max: 60, integer: true } }, ...iterationDepth(6),
   },
   kifs: {
     group: 'solid', solid: true, maxLevel: 4n, label: '万華鏡IFS', english: 'Kaleidoscopic IFS',
     detail: '空間を立方体の鏡で折り返して1つの区画に集め、少し回してから角を中心に3倍に広げます。メンガーのスポンジと同じ手順に回転を加えたもので、繰り返すたびに向きの違う面が結晶のように増えます。',
     span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [['結晶の全体', 0, 0, 0], ['面の重なり', 0, 0, 1.2]],
+    highlights: [{ label: '結晶の全体', x: 0, y: 0, zoom: 0 }, { label: '面の重なり', x: 0, y: 0, zoom: 1.2 }],
     options: solidOptions, depthLabel: '反復数の設定', depthValue: (depth) => 1 + depth,
   },
   lorenz: {
     group: 'solid', solid: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
     detail: 'ローレンツ方程式に従って動く点の軌道です。二つの翼の間を移る様子を再生し、回転して奥行きを見られます。',
     span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [['左右の翼', 0, 0, 0], ['横から見た奥行き', 0, 0, 0.4]],
+    highlights: [{ label: '左右の翼', x: 0, y: 0, zoom: 0 }, { label: '横から見た奥行き', x: 0, y: 0, zoom: 0.4 }],
     options: { yaw: { ...solidOptions.yaw, initial: 0.12 }, pitch: { ...solidOptions.pitch, initial: 0.08 }, progress: curveProgress },
   },
 };

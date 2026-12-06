@@ -45,10 +45,10 @@
     .recording-controls p:empty { display: none; }
     button { border: 1px solid #3a3d57; border-radius: 10px; background: #151827; padding: 9px 13px; min-height: 42px; color: #e8eaf8; }
     button:hover { background: #23283c; border-color: #848bac; }
-    select, input[type="number"] { min-height: 42px; border: 1px solid #3a3d57; border-radius: 10px; background-color: #151827; color: #e8eaf8; font: inherit; font-size: .9rem; }
+    select, input[type="number"], input[type="search"] { min-height: 42px; border: 1px solid #3a3d57; border-radius: 10px; background-color: #151827; color: #e8eaf8; font: inherit; font-size: .9rem; }
     select { appearance: none; padding: 8px 34px 8px 11px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, #a5abc1 50%), linear-gradient(135deg, #a5abc1 50%, transparent 50%); background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat; }
-    input[type="number"] { padding: 8px 10px; }
-    select:hover, input[type="number"]:hover { border-color: #848bac; }
+    input[type="number"], input[type="search"] { padding: 8px 10px; }
+    select:hover, input[type="number"]:hover, input[type="search"]:hover { border-color: #848bac; }
     select:disabled, input[type="number"]:disabled { opacity: 0.5; cursor: default; }
     option { background: #151827; color: #e8eaf8; }
     button[aria-pressed="true"], button.moving { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
@@ -59,6 +59,8 @@
     .panel-toggle { display: none; }
     .diagram-picker summary { cursor: pointer; border: 1px solid #40465e; background: #171b2a; border-radius: 10px; padding: 11px 12px; }
     .diagram-filter { display: grid; gap: 5px; margin: 8px 0 0; }
+    .diagram-empty { margin: 8px 0 0; }
+    .diagram-empty:empty { display: none; }
     .diagram-list { overscroll-behavior: contain; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; max-height: min(56svh, 480px); overflow-y: auto; }
     .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
     .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
@@ -116,7 +118,7 @@
   <main class="shell">
     <header>
       <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.5.18</span></div>
+        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.6.0</span></div>
         <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
       </div>
       <div class="zoom-readout">
@@ -148,13 +150,18 @@
         <div class="diagram-bar">
           <details class="diagram-picker" id="diagram-picker" open>
             <summary>図形を選ぶ</summary>
+            <label class="group-label diagram-filter">名前で探す
+              <input type="search" id="diagram-search" placeholder="例：コッホ、julia" autocomplete="off" spellcheck="false">
+            </label>
             <label class="group-label diagram-filter">系統で絞り込む
               <select id="diagram-filter">
-                <option value="all">すべて</option><option value="patterns">画面模様</option>
+                <option value="all">すべて</option><option value="recent">最近見た図形</option>
+                <option value="patterns">画面模様</option>
                 <option value="complex">複素平面</option><option value="geometry">線・円・平面図形</option>
                 <option value="growth">成長・数理</option><option value="solid">立体</option>
               </select>
             </label>
+            <p class="dla-note diagram-empty" id="diagram-empty" role="status"></p>
             <div class="diagram-list" role="group" aria-label="図形"></div>
           </details>
           <div class="diagram-info" aria-live="polite">
@@ -167,6 +174,13 @@
             <button type="button" data-highlight disabled>光の分岐</button>
             <button type="button" data-highlight disabled>色の波</button>
             <button type="button" data-action="tour" hidden disabled>一時停止</button>
+          </div>
+          <div class="group" id="grand-tour" role="group" aria-labelledby="grand-tour-label">
+            <span class="group-label" id="grand-tour-label">見どころめぐり</span>
+            <button type="button" data-action="grand-tour" aria-pressed="false" disabled>めぐりを始める</button>
+            <button type="button" data-action="grand-tour-pause" hidden>一時停止</button>
+            <button type="button" data-action="grand-tour-skip" hidden>次の見どころへ</button>
+            <p class="dla-note" id="grand-tour-status" role="status">系統を切り替えながら、全図形の見どころを順に自動で巡ります。</p>
           </div>
           <div id="exhibit-controls">
             <div id="julia-source" class="group" hidden>

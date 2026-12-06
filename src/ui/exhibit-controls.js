@@ -225,7 +225,7 @@ export function setupExhibitControls(root, juliaHint, {
     p /= a;
     q /= a;
     const { x } = fordCircle(p, q);
-    moveToLandmark([`${p}/${q}`, x, -0.75, Math.max(1, Math.log2(q ** 2 / 2))]);
+    moveToLandmark({ label: `${p}/${q}`, x, y: -0.75, zoom: Math.max(1, Math.log2(q ** 2 / 2)) });
   };
   fordOptions.oninput = () => fordNumerator.setCustomValidity('');
 

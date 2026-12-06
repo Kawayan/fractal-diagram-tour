@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { diagrams as diagramCatalog } from '../src/diagrams/diagram-catalog.js';
+import { planGrandTour } from '../src/ui/grand-tour.js';
 
 export const exhibitNames = Object.keys(diagramCatalog);
 export const isSolidExhibit = (name) => Boolean(diagramCatalog[name]?.solid);
@@ -189,6 +190,55 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       };
       assert(zoom(await share()) > zoom(original), 'Pinching did not change the magnification');
     }
+  }
+
+  if (diagrams.includes('koch')) {
+    // Search by name; Enter opens the only match. Picked exhibits are listed newest first.
+    const search = (query) => evaluate(`(() => {
+      const input = document.querySelector('#diagram-search');
+      input.value = ${JSON.stringify(query)};
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return [...document.querySelectorAll('[data-diagram]')].filter((button) => !button.hidden)
+        .toSorted((a, b) => Number(a.style.order) - Number(b.style.order)).map((button) => button.dataset.diagram);
+    })()`);
+    assert.deepEqual(await search('こっほ'), ['koch', 'kochline', 'kochisland']);
+    assert.deepEqual(await search('zzz'), []);
+    assert.equal(await evaluate('document.querySelector("#diagram-empty").textContent'), '該当する図形はありません。');
+    assert.deepEqual(await search('コッホ 曲線'), ['kochline']);
+    await afterPaint('kochline', () => evaluate(`document.querySelector('#diagram-search')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`));
+    await search('');
+    await afterPaint('koch', () => select('koch'));
+    await change('#diagram-filter', 'recent');
+    // Earlier checks may have picked other exhibits before these two.
+    assert.deepEqual((await search('')).slice(0, 2), ['koch', 'kochline']);
+    await change('#diagram-filter', 'all');
+  }
+
+  if (diagrams.includes('koch')) {
+    // The grand tour starts at the shown exhibit, then moves on to the next group.
+    const stops = planGrandTour();
+    const shown = await evaluate('document.querySelector("[data-diagram][aria-pressed=true]").dataset.diagram');
+    const first = Math.max(0, stops.findIndex((stop) => stop.diagram === shown));
+    const status = 'document.querySelector("#grand-tour-status").textContent';
+    const pressed = 'document.querySelector("[data-diagram][aria-pressed=true]").dataset.diagram';
+    await click('[data-action=grand-tour]');
+    await waitFor(`${status}.startsWith(${JSON.stringify(`${first + 1} / ${stops.length}`)})`);
+    assert.equal(await evaluate(pressed), stops[first].diagram);
+    assert(await evaluate('document.querySelector("[data-action=tour]").hidden'), 'The grand tour shows its own pause button');
+    await click('[data-action=grand-tour-skip]');
+    await waitFor(`${status}.startsWith(${JSON.stringify(`${first + 2} / `)}) && ${pressed} === ${JSON.stringify(stops[first + 1].diagram)}`);
+    await click('[data-action=grand-tour-pause]');
+    assert(await evaluate(`${status}.endsWith('（一時停止中）')`));
+    const pausedView = await share();
+    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))');
+    assert.equal(await share(), pausedView, 'The camera moved while the grand tour was paused');
+    await click('[data-action=grand-tour-pause]');
+    assert(!(await evaluate(`${status}.endsWith('（一時停止中）')`)));
+    await displayStage();
+    await drive('drag');
+    assert.equal(await evaluate('document.querySelector("[data-action=grand-tour]").ariaPressed'), 'false',
+      'Dragging did not end the grand tour');
   }
 
   for (const diagram of diagrams) {
