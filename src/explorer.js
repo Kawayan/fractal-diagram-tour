@@ -13,6 +13,7 @@ import { setupDiagramPicker } from './ui/diagram-picker.js';
 import { setupFullscreen } from './ui/fullscreen.js';
 import { setupSharing } from './ui/sharing.js';
 import { planTour, smoothMotion } from './view/camera-motion.js';
+import { createGrandTour, planGrandTour } from './ui/grand-tour.js';
 import { kleinianScale, kleinianSliceChoice } from './diagrams/kleinian.js';
 import { insideMaskitSlice, maskitCenter } from './diagrams/maskit.js';
 
@@ -37,8 +38,15 @@ if (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) {
 const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
 const recordButton = document.querySelector('[data-action="record"]');
 const exhibitPanel = document.querySelector('#exhibit-controls');
+const grandTourPanel = document.querySelector('#grand-tour');
+const grandTourButton = grandTourPanel.querySelector('[data-action="grand-tour"]');
+const grandTourPauseButton = grandTourPanel.querySelector('[data-action="grand-tour-pause"]');
+const grandTourSkipButton = grandTourPanel.querySelector('[data-action="grand-tour-skip"]');
+const grandTourStatus = document.querySelector('#grand-tour-status');
+const grandTourIntro = grandTourStatus.textContent;
+// The grand tour buttons stay usable while a stop fails to draw, so the tour can be ended.
 const buttons = [...document.querySelectorAll('button[disabled]')]
-  .filter((button) => button !== recordButton && !exhibitPanel.contains(button));
+  .filter((button) => button !== recordButton && !exhibitPanel.contains(button) && !grandTourPanel.contains(button));
 
 async function start() {
   let renderer;
@@ -112,6 +120,7 @@ async function start() {
         // This frame draws the arrival view at full resolution.
         tour = undefined;
         updateTourControls();
+        grandTour.arrived();
       }
     }
     if (zoomAnimation) {
@@ -249,7 +258,7 @@ async function start() {
     },
     moveToLandmark: (landmark) => startTour(null, landmark),
     prepareJuliaPicking() {
-      takeControl();
+      userTakesControl();
       clearPointers();
     },
     openJulia,
@@ -327,7 +336,7 @@ async function start() {
   const autoButton = document.querySelector('[data-action="auto"]');
   function setAuto(value) {
     // Only one of the tour, automatic zoom, and manual input moves the camera.
-    if (value) takeControl();
+    if (value) userTakesControl();
     automatic = value;
     lastTime = 0;
     autoFocus = undefined;
@@ -354,6 +363,7 @@ async function start() {
   }
 
   function resetCamera() {
+    grandTour.stop();
     if (isSolid()) exhibitControls.resetSolidOrientation();
     reset();
   }
@@ -364,7 +374,8 @@ async function start() {
       button.setAttribute('aria-pressed', String(tour?.index === index));
     }
     if (!tour && document.activeElement === tourButton) highlightButtons[0].focus();
-    tourButton.hidden = !tour;
+    // During the grand tour its own pause button holds the camera move too.
+    tourButton.hidden = !tour || grandTour.active;
     tourButton.textContent = tour?.paused ? '移動を再開' : '一時停止';
   }
 
@@ -402,14 +413,62 @@ async function start() {
     stopTour();
   }
 
-  function manualZoom(delta, [anchorX, anchorY] = [0, 0]) {
+  // Input from the person also ends the grand tour, which moves the camera itself.
+  function userTakesControl() {
+    grandTour.stop();
     takeControl();
+  }
+
+  async function visitGrandTourStop(stop) {
+    if (stop.diagram !== diagram) await selectDiagram(stop.diagram);
+    if (grandTour.current !== stop) return;
+    if (unavailable) {
+      // Show the failure for a while, then go on to the next stop.
+      grandTour.arrived();
+      return;
+    }
+    startTour(stop.index);
+    if (grandTour.paused && tour) tour.paused = true;
+  }
+
+  function updateGrandTourControls() {
+    const { active, paused, current } = grandTour;
+    grandTourButton.setAttribute('aria-pressed', String(active));
+    grandTourButton.textContent = active ? 'めぐりを終える' : 'めぐりを始める';
+    grandTourPauseButton.hidden = !active;
+    grandTourSkipButton.hidden = !active;
+    grandTourPauseButton.textContent = paused ? '再開' : '一時停止';
+    if (!active && grandTourPanel.contains(document.activeElement) && document.activeElement.hidden) grandTourButton.focus();
+    if (active) {
+      const exhibit = diagrams[current.diagram];
+      const place = `${exhibit.label}：${exhibit.highlights[current.index].label}`;
+      grandTourStatus.textContent = `${grandTour.position + 1} / ${grandTour.total}　${place}${paused ? '（一時停止中）' : ''}`;
+    } else grandTourStatus.textContent = grandTourIntro;
+    if (active && tour && tour.paused !== paused) {
+      tour.paused = paused;
+      tour.start = undefined;
+      if (paused && !isPattern()) classicRenderer.cancel();
+      requestDraw();
+    }
+    updateTourControls();
+  }
+
+  const grandTour = createGrandTour({ stops: planGrandTour(), visit: visitGrandTourStop, onChange: updateGrandTourControls });
+  grandTourButton.onclick = () => {
+    if (grandTour.active) grandTour.stop();
+    else grandTour.start(diagram);
+  };
+  grandTourPauseButton.onclick = () => grandTour.togglePause();
+  grandTourSkipButton.onclick = () => grandTour.skip();
+
+  function manualZoom(delta, [anchorX, anchorY] = [0, 0]) {
+    userTakesControl();
     zoomAt(delta, anchorX, anchorY);
   }
 
   function animateZoom(delta) {
     const remaining = zoomAnimation ? zoomAnimation.delta - zoomAnimation.applied : 0;
-    takeControl();
+    userTakesControl();
     if (reducedMotion?.matches) zoomAt(delta + remaining, 0, 0);
     else {
       zoomAnimation = { delta: delta + remaining, applied: 0 };
@@ -449,7 +508,7 @@ async function start() {
   stage.addEventListener('pointerdown', (event) => {
     if (event.target !== canvas || event.button !== 0 || pointers.size >= 2 || unavailable) return;
     if (exhibitControls.pickingJulia) return;
-    takeControl();
+    userTakesControl();
     pointers.set(event.pointerId, event);
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('dragging');
@@ -491,7 +550,7 @@ async function start() {
     }
     const direction = { ArrowLeft: [-0.09, 0], ArrowRight: [0.09, 0], ArrowUp: [0, 0.09], ArrowDown: [0, -0.09] }[event.key];
     if (Array.isArray(direction)) {
-      takeControl();
+      userTakesControl();
       moveBy(...direction);
     } else if (event.key === '+' || event.key === '=') manualZoom(0.5);
     else if (event.key === '-') manualZoom(-0.5);
@@ -509,7 +568,12 @@ async function start() {
     autoSpeedReadout.textContent = `${speed}×`;
     autoSpeedInput.setAttribute('aria-valuetext', `標準速度の${speed}倍`);
   };
-  for (const [index, button] of highlightButtons.entries()) button.onclick = () => startTour(index);
+  for (const [index, button] of highlightButtons.entries()) {
+    button.onclick = () => {
+      grandTour.stop();
+      startTour(index);
+    };
+  }
   tourButton.onclick = () => {
     if (!tour) return;
     tour.paused = !tour.paused;
@@ -547,6 +611,7 @@ async function start() {
   }
 
   const diagramButtons = setupDiagramPicker(diagramPicker, document.querySelector('#diagram-filter'), diagram, (name) => {
+    grandTour.stop();
     if (name !== diagram) selectDiagram(name);
   });
 
@@ -675,12 +740,14 @@ async function start() {
   function restoreSharedView() {
     const shared = decodeSharedView(location.hash, diagrams, palettes.length);
     if (shared) {
+      grandTour.stop();
       mandelbrotReturn = undefined;
       return selectDiagram(shared.diagram, shared);
     }
   }
   window.addEventListener('hashchange', restoreSharedView);
   await (restoreSharedView() ?? selectDiagram(diagram));
+  grandTourButton.disabled = false;
 }
 
 setupFullscreen(stage, fullscreenButton);
