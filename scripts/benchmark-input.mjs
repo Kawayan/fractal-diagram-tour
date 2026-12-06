@@ -777,11 +777,12 @@ try {
       }));
     }
   }
+  // The WebGL fallback check below reports the missing context as an error on purpose.
+  assert.deepEqual(consoleErrors, []);
   if (options.exhibits && diagrams.some(isSolidExhibit)) {
     await verifySolidFallback({ cdp, evaluate, waitFor, url, diagrams });
   }
   assert.deepEqual(exceptions, []);
-  assert.deepEqual(consoleErrors, []);
 } finally {
   socket?.close();
   await stopChrome(chrome);
