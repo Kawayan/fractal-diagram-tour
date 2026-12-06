@@ -52,14 +52,14 @@ jobs:
           package-manager-cache: false
       - name: Install standalone build dependencies
         run: npm ci
-      - name: Check desktop and mobile layouts in Chrome
+      - name: Check the desktop layout in Chrome
         env:
           EDITION: ${{ matrix.edition }}
         run: |
           $chrome = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe').'(default)'
           $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5',
             '--diagram', 'gosper', '--diagram', 'penrose', '--diagram', 'tetra', '--diagram', 'bulb', '--diagram', 'quatjulia',
-            '--diagram', 'kleinian', '--diagram', 'maskit', '--diagram', 'hyperbolic', '--diagram', 'seigaiha', '--diagram', 'turing',
+            '--diagram', 'kleinian', '--diagram', 'maskit', '--diagram', 'hyperbolic', '--diagram', 'seigaiha', '--diagram', 'asanoha', '--diagram', 'kikko', '--diagram', 'turing',
             '--diagram', 'ammannBeenker', '--diagram', 'takagi', '--diagram', 'gumowskiMira', '--diagram', 'lorenz',
             '--diagram', 'logisticBifurcation', '--diagram', 'julia')
           if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }

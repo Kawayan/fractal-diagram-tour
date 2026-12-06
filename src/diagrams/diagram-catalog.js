@@ -76,6 +76,16 @@ export const diagrams = {
     group: 'patterns', pattern: 5, label: '青海波', english: 'Seigaiha Waves', detail: '同心円の扇を半分ずつずらして段に重ね、波の鱗が並びます。',
     highlights: [['扇の中心', 0.5, 0.25, 4], ['扇の重なり', 0.1640625, 0.1, 5]],
   },
+  // On the asanoha and kikkō lattice the origin is a vertex (a hexagon center), and a point
+  // 2.5/7 across and 1/24 up a tile is the center of a triangle (a corner of three hexagons).
+  asanoha: {
+    group: 'patterns', pattern: 6, label: '麻の葉', english: 'Asanoha Leaves', detail: '正三角形の格子を中心から頂点への線で分け、六つの菱形が麻の葉の形に集まります。',
+    highlights: [['麻の葉の中心', 0, 0, 4], ['三角形の中心', (5 + 2.5 / 7) / 32, (3 + 1 / 24) / 32, 5]],
+  },
+  kikko: {
+    group: 'patterns', pattern: 7, label: '亀甲', english: 'Kikkō Hexagons', detail: '二重の輪郭を持つ正六角形が、亀の甲羅のようにすき間なく並びます。',
+    highlights: [['亀甲の中心', 0, 0, 4], ['三つの亀甲が接する角', (3 + 2.5 / 7) / 32, (5 + 1 / 24) / 32, 5]],
+  },
   turing: {
     group: 'patterns', pattern: turingPattern, label: 'チューリング模様', english: 'Turing Patterns', detail: '反応拡散方程式が作る斑点や迷路が、大きさを変えて重なります。',
     highlights: [['鏡映の交点', 0.5, 0.5, 4], ['大小の模様の重なり', -0.3, 0.1, 6]],
