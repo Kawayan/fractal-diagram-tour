@@ -610,10 +610,11 @@ async function start() {
     }
   }
 
-  const diagramButtons = setupDiagramPicker(diagramPicker, document.querySelector('#diagram-filter'), diagram, (name) => {
-    grandTour.stop();
-    if (name !== diagram) selectDiagram(name);
-  });
+  const { buttons: diagramButtons, remember: rememberDiagram } = setupDiagramPicker(
+    diagramPicker, document.querySelector('#diagram-filter'), diagram, (name) => {
+      grandTour.stop();
+      if (name !== diagram) selectDiagram(name);
+    });
 
   const paletteButtons = buttons.filter((button) => button.dataset.palette !== undefined);
   function setPalette(next) {
@@ -741,6 +742,7 @@ async function start() {
     const shared = decodeSharedView(location.hash, diagrams, palettes.length);
     if (shared) {
       grandTour.stop();
+      rememberDiagram(shared.diagram);
       mandelbrotReturn = undefined;
       return selectDiagram(shared.diagram, shared);
     }

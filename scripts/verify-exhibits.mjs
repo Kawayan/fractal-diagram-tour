@@ -193,6 +193,28 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
   }
 
   if (diagrams.includes('koch')) {
+    // Search by name; Enter opens the only match. Picked exhibits are listed newest first.
+    const search = (query) => evaluate(`(() => {
+      const input = document.querySelector('#diagram-search');
+      input.value = ${JSON.stringify(query)};
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return [...document.querySelectorAll('[data-diagram]')].filter((button) => !button.hidden)
+        .toSorted((a, b) => Number(a.style.order) - Number(b.style.order)).map((button) => button.dataset.diagram);
+    })()`);
+    assert.deepEqual(await search('こっほ'), ['koch', 'kochline', 'kochisland']);
+    assert.deepEqual(await search('zzz'), []);
+    assert.equal(await evaluate('document.querySelector("#diagram-empty").textContent'), '該当する図形はありません。');
+    assert.deepEqual(await search('コッホ 曲線'), ['kochline']);
+    await afterPaint('kochline', () => evaluate(`document.querySelector('#diagram-search')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`));
+    await search('');
+    await afterPaint('koch', () => select('koch'));
+    await change('#diagram-filter', 'recent');
+    assert.deepEqual(await search(''), ['koch', 'kochline']);
+    await change('#diagram-filter', 'all');
+  }
+
+  if (diagrams.includes('koch')) {
     // The grand tour starts at the shown exhibit, then moves on to the next group.
     const stops = planGrandTour();
     const shown = await evaluate('document.querySelector("[data-diagram][aria-pressed=true]").dataset.diagram');
