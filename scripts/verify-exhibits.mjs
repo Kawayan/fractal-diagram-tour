@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { diagrams as diagramCatalog } from '../src/diagrams/diagram-catalog.js';
 import { planGrandTour } from '../src/ui/grand-tour.js';
+import { flows } from '../src/diagrams/flows.js';
 
 export const exhibitNames = Object.keys(diagramCatalog);
 export const isSolidExhibit = (name) => Boolean(diagramCatalog[name]?.solid);
+const isTrajectory = (name) => Boolean(diagramCatalog[name]?.trajectory);
 
 function installExhibitObservers() {
   window.exhibitFrames = {};
@@ -331,7 +333,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
           deltaY: -74, clientX: left + width / 2, clientY: top + height / 2, bubbles: true, cancelable: true,
         }));
         return window.exhibitFrames.${diagram}.count === before + 1 &&
-          (${diagram === 'lorenz'} || (canvas.width === size[0] && canvas.height === size[1]));
+          (${isTrajectory(diagram)} || (canvas.width === size[0] && canvas.height === size[1]));
       })()`), `${diagram} should handle wheel input with one immediate draw`);
     }
     if (diagram === 'takagi') {
@@ -429,9 +431,11 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       await evaluate(`document.querySelector('#view').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`);
       assert(Number((await camera()).get('pitch')) < Number(dragged.get('pitch')), 'ArrowUp should retain its pitch direction');
     }
-    if (diagram === 'lorenz') {
-      await afterPaint(diagram, () => change('#lorenz-progress', '600'));
-      assert.equal(await evaluate('document.querySelector("#lorenz-progress-value").textContent'), 't = 60.0');
+    if (isTrajectory(diagram)) {
+      // The slider moves in steps of 0.1 time units; the middle is half the shown time.
+      const half = flows[diagram].duration * 5;
+      await afterPaint(diagram, () => change('#trajectory-progress', String(half)));
+      assert.equal(await evaluate('document.querySelector("#trajectory-progress-value").textContent'), `t = ${(half / 10).toFixed(1)}`);
       assert.equal(new URLSearchParams((await share()).slice(1)).get('progress'), '0.5');
     }
     let growthVideo;
@@ -527,9 +531,9 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       const progress = Number(new URLSearchParams((await share()).slice(1)).get('progress'));
       assert(progress > 0 && progress < 1, `${diagram} did not pause midway`);
     }
-    if (diagram === 'lorenz') {
-      const end = await evaluate('document.querySelector("#lorenz-progress").max');
-      await afterPaint(diagram, () => change('#lorenz-progress', end));
+    if (isTrajectory(diagram)) {
+      const end = await evaluate('document.querySelector("#trajectory-progress").max');
+      await afterPaint(diagram, () => change('#trajectory-progress', end));
     }
     const startingView = highlight === 'initial' ? '[data-action=reset]' : `[data-highlight]:nth-of-type(${highlight})`;
     if (highlight) await afterPaint(diagram, () => click(startingView));
@@ -579,7 +583,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     assert.equal(drag.length, samples, `${diagram} drag input count`);
     assert.equal(zoom.length, samples, `${diagram} zoom input count`);
 
-    if (diagram === 'lorenz') await afterPaint(diagram, () => change('#lorenz-progress', '600'));
+    if (isTrajectory(diagram)) await afterPaint(diagram, () => change('#trajectory-progress', String(flows[diagram].duration * 5)));
     await evaluate('window.pngResult = null');
     let logisticExport;
     if (diagram === 'logisticBifurcation') {
@@ -598,7 +602,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await waitFor('window.pngResult?.[0] === "image/png"');
     const [,, h] = await evaluate('window.pngResult');
     assert(h >= 200, `${diagram} saved a thumbnail instead of the main canvas`);
-    if (diagram === 'lorenz') {
+    if (isTrajectory(diagram)) {
       assert(await evaluate(`(() => {
         const stage = document.querySelector('#stage');
         const { clientWidth: width, clientHeight: height } = stage;
@@ -618,7 +622,7 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
       : undefined;
     if (diagram === 'takagi') await afterPaint(diagram, () => change('#takagi-terms', '1'));
     if (diagram === 'gumowskiMira') await afterPaint(diagram, () => change('#gumowski-mira-mu', String(diagramCatalog.gumowskiMira.options.mu.initial)));
-    if (diagram === 'lorenz') await afterPaint(diagram, () => change('#lorenz-progress', '300'));
+    if (isTrajectory(diagram)) await afterPaint(diagram, () => change('#trajectory-progress', String(flows[diagram].duration * 2.5)));
     await afterPaint(diagram, () => evaluate(`history.replaceState(null, '', location.href.split('#')[0]); location.hash = ${JSON.stringify(hash)};`));
     assert.equal(await share(), hash, `${diagram} did not restore the shared state`);
     if (staticFrame) {
@@ -666,8 +670,8 @@ export async function verifySolidFallback({ cdp, evaluate, waitFor, url, diagram
   for (const name of diagrams.filter((name) => diagramCatalog[name].solid)) {
     await waitFor(`Boolean(document.querySelector('[data-diagram=${name}]:enabled'))`);
     await evaluate(`document.querySelector('[data-diagram=${name}]').click()`);
-    if (name === 'lorenz') {
-      await waitFor('document.querySelector("[data-diagram=lorenz]").ariaPressed === "true"');
+    if (isTrajectory(name)) {
+      await waitFor(`document.querySelector("[data-diagram=${name}]").ariaPressed === "true"`);
       await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       await waitFor(`(() => {
         if (!document.querySelector('#message').hidden) return false;

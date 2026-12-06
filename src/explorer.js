@@ -141,7 +141,7 @@ async function start() {
       drawPattern();
     } else {
       classicRenderer.draw(diagram, { ...classicView }, palette,
-        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer) || (diagram === 'lorenz' && exhibitControls.pathPlaying),
+        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer) || (diagrams[diagram].trajectory && exhibitControls.pathPlaying),
         dragPreview, exhibitControls.renderOptions);
       if (!isRaster()) recording.capture(classicCanvas);
     }
@@ -634,7 +634,7 @@ async function start() {
     pngSurface() {
       if (isRaster() && (!rasterFrameReady || (diagram === 'logisticBifurcation' && !classicRenderer.hasNativePixels))) return;
       if (isPattern()) drawPattern();
-      if (diagram === 'lorenz') classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
+      if (diagrams[diagram].trajectory) classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
       return isPattern() ? canvas : classicCanvas;
     },
   });
@@ -673,7 +673,7 @@ async function start() {
     setControlsEnabled(false);
     if (isSolid()) {
       for (const button of diagramButtons) button.disabled = false;
-      messageText.textContent = diagram === 'lorenz'
+      messageText.textContent = diagrams[diagram].trajectory
         ? `${diagrams[diagram].label}を描画できませんでした。再試行するか、別の図形を選べます。`
         : `${diagrams[diagram].label}を描画できませんでした。WebGL 2を利用できる環境で再試行するか、別の図形を選べます。`;
     } else messageText.textContent = 'フラクタルを描画できませんでした。';

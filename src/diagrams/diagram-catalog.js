@@ -43,10 +43,14 @@ const nativePixels = [Infinity, Infinity];
 //   label            the button text
 //   x, y             the center, in world units (y may depend on the exhibit options)
 //   zoom             the zoom level as a power of two
+//   aim              solids only: the yaw and pitch to turn to (by default the second
+//                    highlight turns to a fixed side view)
 // Besides its texts and view, an exhibit describes how the explorer draws it:
 //   pattern          index of a screen pattern; drawn by the pattern renderers
 //   raster           computed as pixels, in the worker
 //   solid            rotated by dragging instead of panned
+//   trajectory       solid only: a flow from flows.js drawn as one trajectory on Canvas 2D,
+//                    with a time slider and playback instead of WebGL
 //   pixelBudget      raster only: the most pixels to compute as [while moving, settled]
 //   rasterPalette    raster only: 'geometry' for region colors instead of the escape ramp
 //   coarsePreview    a vector drawing with a cheaper version to show while the view moves
@@ -415,11 +419,32 @@ export const diagrams = {
     options: solidOptions, depthLabel: '反復数の設定', depthValue: (depth) => 1 + depth,
   },
   lorenz: {
-    group: 'solid', solid: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
+    group: 'solid', solid: true, trajectory: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'ローレンツ・アトラクター', english: 'Lorenz Attractor',
     detail: 'ローレンツ方程式に従って動く点の軌道です。二つの翼の間を移る様子を再生し、回転して奥行きを見られます。',
     span: 3, yScale: 1, focus: [0n, 0n],
-    highlights: [{ label: '左右の翼', x: 0, y: 0, zoom: 0 }, { label: '横から見た奥行き', x: 0, y: 0, zoom: 0.4 }],
+    highlights: [{ label: '左右の翼', x: 0, y: 0, zoom: 0 }, { label: '横から見た奥行き', x: 0, y: 0, zoom: 0.4, aim: { yaw: 1.47, pitch: 0.12 } }],
     options: { yaw: { ...solidOptions.yaw, initial: 0.12 }, pitch: { ...solidOptions.pitch, initial: 0.08 }, progress: curveProgress },
+  },
+  rossler: {
+    group: 'solid', solid: true, trajectory: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'レスラー・アトラクター', english: 'Rössler Attractor',
+    detail: '一つの平面の上で外へ広がる渦を描き、ときどき上へ跳ね上がってから中心近くへ戻る軌道です。帯が一か所で折り畳まれ、重なりながら回り続けます。',
+    span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [{ label: '渦と跳ね上がり', x: 0, y: 0, zoom: 0 }, { label: '上から見た渦', x: 0, y: 0, zoom: 0.3, aim: { yaw: 0.3, pitch: 1.35 } }],
+    options: { yaw: { ...solidOptions.yaw, initial: 0.5 }, pitch: { ...solidOptions.pitch, initial: 0.45 }, progress: curveProgress },
+  },
+  thomas: {
+    group: 'solid', solid: true, trajectory: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'トーマス・アトラクター', english: "Thomas' Cyclically Symmetric Attractor",
+    detail: '三つの座標を正弦関数で順番につないだ方程式の軌道です。x、y、z を入れ替えても同じ式になるため、三方向に同じ形の枝が絡み合います。',
+    span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [{ label: '絡み合う枝', x: 0, y: 0, zoom: 0 }, { label: '対称軸から見た形', x: 0, y: 0, zoom: 0, aim: { yaw: Math.PI / 4, pitch: Math.asin(1 / Math.sqrt(3)) } }],
+    options: { yaw: { ...solidOptions.yaw, initial: 0.4 }, pitch: { ...solidOptions.pitch, initial: 0.25 }, progress: curveProgress },
+  },
+  aizawa: {
+    group: 'solid', solid: true, trajectory: true, drawOnInput: 'always', ownLayer: true, previewDelay: 120, maxLevel: 4n, label: 'Aizawaアトラクター', english: 'Aizawa Attractor',
+    detail: '縦の軸のまわりを回りながら球のような面をなぞり、上の口から中心の管を通って下へ戻る軌道です。',
+    span: 3, yScale: 1, focus: [0n, 0n],
+    highlights: [{ label: '球と中心の管', x: 0, y: 0, zoom: 0 }, { label: '上から見た口', x: 0, y: 0, zoom: 0.4, aim: { yaw: 0, pitch: 1.4 } }],
+    options: { yaw: { ...solidOptions.yaw, initial: 0.3 }, pitch: { ...solidOptions.pitch, initial: 0.3 }, progress: curveProgress },
   },
 };
 

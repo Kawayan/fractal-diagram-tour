@@ -1,4 +1,4 @@
-import { lorenzTrajectory } from '../diagrams/lorenz.js';
+import { flows, flowTrajectory } from '../diagrams/flows.js';
 import { solidCamera } from '../view/solid-camera.js';
 
 function packedColor(hex) {
@@ -45,8 +45,11 @@ function drawSegment(pixels, width, height, x0, y0, x1, y1, radius, color) {
   }
 }
 
-export function createLorenzRenderer(context) {
-  const vertices = lorenzTrajectory();
+// Draws the trajectory of a flow from src/diagrams/flows.js in perspective, up to the
+// playback position, with three depth bands of the palette.
+export function createTrajectoryRenderer(context, name) {
+  const vertices = flowTrajectory(name);
+  const { center, scale: unit, axes: [acrossAxis, upAxis, intoAxis] } = flows[name];
   const projected = new Float32Array(vertices.length);
   let cameraKey;
   let cachedEnd;
@@ -70,9 +73,9 @@ export function createLorenzRenderer(context) {
       const { forward, right, up, distance } = solidCamera(yaw, pitch, zoom);
       const focalLength = Math.min(height, width / 0.85) / 0.54;
       for (let i = 0; i <= lastPoint * 3; i += 3) {
-        const x = vertices[i * stride] / 20;
-        const y = (vertices[i * stride + 2] - 26) / 20;
-        const z = vertices[i * stride + 1] / 20;
+        const x = (vertices[i * stride + acrossAxis] - center[acrossAxis]) * unit;
+        const y = (vertices[i * stride + upAxis] - center[upAxis]) * unit;
+        const z = (vertices[i * stride + intoAxis] - center[intoAxis]) * unit;
         const depth = x * forward[0] + y * forward[1] + z * forward[2];
         const scale = focalLength / (distance + depth);
         projected[i] = width / 2 + scale * (x * right[0] + z * right[2]);
