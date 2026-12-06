@@ -210,7 +210,8 @@ export async function runExhibitSmoke({ cdp, evaluate, waitFor, drive, startReco
     await search('');
     await afterPaint('koch', () => select('koch'));
     await change('#diagram-filter', 'recent');
-    assert.deepEqual(await search(''), ['koch', 'kochline']);
+    // Earlier checks may have picked other exhibits before these two.
+    assert.deepEqual((await search('')).slice(0, 2), ['koch', 'kochline']);
     await change('#diagram-filter', 'all');
   }
 
