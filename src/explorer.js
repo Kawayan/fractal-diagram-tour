@@ -360,7 +360,7 @@ async function start() {
 
   function updateTourControls() {
     for (const [index, button] of highlightButtons.entries()) {
-      button.textContent = diagrams[diagram].highlights[index][0];
+      button.textContent = diagrams[diagram].highlights[index].label;
       button.setAttribute('aria-pressed', String(tour?.index === index));
     }
     if (!tour && document.activeElement === tourButton) highlightButtons[0].focus();
@@ -386,7 +386,7 @@ async function start() {
     const aspect = width / height;
     const pattern = isPattern();
     const span = pattern ? 1 : worldSpan(diagram, aspect);
-    const [, targetX, targetY, zoom] = landmark;
+    const { x: targetX, y: targetY, zoom } = landmark;
     const fixed = pattern ? toPatternFixed : toViewFixed;
     const yAtLandmark = typeof targetY === 'function' ? targetY(exhibitControls.options) : targetY;
     const target = { x: fixed(targetX), y: fixed(yAtLandmark), zoom };

@@ -25,7 +25,10 @@ for (const [tag, version = tag] of releases) {
     const { toViewFixed } = await load('src/view/classic-view.js');
     const links = {};
     for (const [name, exhibit] of Object.entries(diagrams)) {
-      const [, x = 0, y = 0, level = 0] = exhibit.highlights?.[0] ?? [];
+      // Releases up to v1.5.18 list highlights as [label, x, y, zoom].
+      const highlight = exhibit.highlights?.[0] ?? {};
+      const { x = 0, y = 0, zoom: level = 0 } = Array.isArray(highlight)
+        ? { x: highlight[1], y: highlight[2], zoom: highlight[3] } : highlight;
       const camera = {
         x: typeof x === 'number' ? toViewFixed(x) : 0n,
         y: typeof y === 'number' ? toViewFixed(y) : 0n,
