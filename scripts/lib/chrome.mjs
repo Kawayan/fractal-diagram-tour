@@ -129,8 +129,11 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
       const [x, y] = typeof target === 'string' ? await page.centerOf(target) : target;
       if (form.touch) return page.tap(x, y);
       await mouse('mouseMoved', x, y);
-      await mouse('mousePressed', x, y, { button: 'left', buttons: 1, clickCount: 1, ...more });
-      await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1, ...more });
+      // Without waiting in between: a busy computer would turn the click into a long press.
+      await Promise.all([
+        mouse('mousePressed', x, y, { button: 'left', buttons: 1, clickCount: 1, ...more }),
+        mouse('mouseReleased', x, y, { button: 'left', clickCount: 1, ...more }),
+      ]);
     },
     // The events carry the times of an even movement, however busy the computer is.
     async drag(from, to, { steps = 10, every = 16, hold = 0 } = {}) {
@@ -152,10 +155,10 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
     // Taps in quick succession, with one or two fingers. As with drag(), the events carry their times.
     async taps(count, ...fingers) {
       const start = Date.now() / 1000, touchPoints = fingers.map(([x, y], id) => ({ x, y, id }));
-      for (let index = 0; index < count; index++) {
-        await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints, timestamp: start + 0.12 * index });
-        await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: start + 0.12 * index + 0.04 });
-      }
+      await Promise.all(Array.from({ length: count }, (_, index) => [
+        cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints, timestamp: start + 0.12 * index }),
+        cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: start + 0.12 * index + 0.04 }),
+      ]).flat());
     },
     async press(key, { code = key, modifiers = 0, text = key.length === 1 ? key : key === 'Enter' ? '\r' : undefined } = {}) {
       const codes = { Enter: 13, Escape: 27, ' ': 32, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36 };

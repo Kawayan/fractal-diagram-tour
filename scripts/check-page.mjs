@@ -100,12 +100,12 @@ check('zooms by double click and with the buttons, also while they are held', as
   const button = await page.centerOf('[data-action="in"]');
   await page.mouse('mouseMoved', ...button);
   await page.mouse('mousePressed', ...button, { button: 'left', buttons: 1, clickCount: 1 });
-  await page.sleep(1300);
+  await page.waitFor(() => Number(document.querySelector('#tape').getAttribute('aria-valuenow')) > 1.2, { message: 'Going on while held' });
   await page.mouse('mouseReleased', ...button, { button: 'left', clickCount: 1 });
+  await page.settled();
   const held = await page.zoom();
-  assert(held > 1.2, `It should go on while held: ${held}`);
   await page.sleep(400);
-  near(await page.zoom(), held, 0.12, 'after letting go');
+  assert.equal(await page.zoom(), held, 'after letting go');
 });
 
 check('follows the keys', async (page) => {
@@ -198,21 +198,34 @@ check('travels to a highlight, pauses and goes on', async (page) => {
 
 check('zooms by itself until someone takes over', async (page) => {
   await page.open('#' + 'x');
+  // Levels per second by the clock of the page, however busy the computer is.
+  const pace = () => page.evaluate(async () => {
+    const tape = document.querySelector('#tape'), zoom = () => Number(tape.getAttribute('aria-valuenow'));
+    const change = async () => {
+      for (const last = zoom(); zoom() === last;) await new Promise(requestAnimationFrame);
+      return [zoom(), performance.now()];
+    };
+    const [from, start] = await change();
+    let [to, end] = [from, start];
+    while (end - start < 1000) [to, end] = await change();
+    return 1000 * (to - from) / (end - start);
+  });
   await page.click('[data-action="auto"]');
-  await page.sleep(1200);
-  const early = await page.zoom();
-  assert(early > 0.6 && early < 2.5, `after 1.2 s: ${early}`);
+  await page.waitFor(() => Number(document.querySelector('#tape').getAttribute('aria-valuenow')) > 0.5);
+  const slow = await pace();
+  assert(slow > 0.5 && slow < 2, `${slow} levels a second`);
   await page.evaluate(() => {
     const input = document.querySelector('#auto-speed');
     input.value = '1';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   assert.equal(await page.text('#auto-speed-value'), '10×');
-  await page.sleep(1000);
-  assert(await page.zoom() > early + 6, 'ten times as fast');
+  await page.sleep(300);
+  const fast = await pace();
+  assert(fast > 5 * slow, `${fast} levels a second instead of ${slow}`);
   const { center: [x, y] } = await page.box();
   await page.wheel(x, y, -60);
-  await page.sleep(500);
+  await page.settled();
   const taken = await page.zoom();
   await page.sleep(300);
   assert.equal(await page.zoom(), taken, 'Input ends it');
@@ -424,6 +437,7 @@ check('records a video of what moves', async (page) => {
   await page.sleep(1600);
   await page.click('.tools [data-action="record"]');
   await page.waitFor(() => window.downloads.length === 1);
+  await page.waitFor(() => document.querySelector('#notice').textContent.includes('動画を保存しました'));
   const video = await page.evaluate(async () => {
     const [{ href, type, bytes }] = window.downloads;
     const video = Object.assign(document.createElement('video'), { muted: true, src: href });
@@ -439,7 +453,6 @@ check('records a video of what moves', async (page) => {
   const { width, height } = await page.box();
   near(video.width / video.height, width / height, 0.01, 'shape');
   assert(options['software-gl'] ? video.frames > 1 : video.seconds > 1.2 && video.frames > 15, JSON.stringify(video));
-  assert.match(await page.text('#notice'), /動画を保存しました/);
 });
 
 check('fills the screen and hides its controls until something moves', async (page) => {
@@ -510,7 +523,7 @@ check('previews the Julia set of a point', async (page) => {
   assert((await lens()).right);
   // The keyboard picks the point in the middle, which gets a mark.
   await page.press('ArrowRight');
-  await page.sleep(400);
+  await page.settled();
   const middle = await lens();
   assert(middle.mark);
   await page.press('Enter');
@@ -775,9 +788,15 @@ check('has large enough targets and no sideways scrolling on phones', { form: 'p
 
 check('goes to places at once when motion is to be reduced', { reducedMotion: true }, async (page) => {
   await page.open();
+  const seen = page.evaluate(() => new Promise((resolve) => {
+    const tape = document.querySelector('#tape'), values = [];
+    new MutationObserver(() => values.push(Number(tape.getAttribute('aria-valuenow')))).observe(tape, { attributes: true, attributeFilter: ['aria-valuenow'] });
+    document.querySelector('[data-highlight="1"]').addEventListener('click', () => setTimeout(() => resolve(values), 600));
+  }));
   await page.click('[data-highlight="1"]');
-  await page.sleep(150);
-  near(await page.zoom(), fromOpening('mandelbrot', diagrams.mandelbrot.highlights[1].zoom), 0.01);
+  const target = fromOpening('mandelbrot', diagrams.mandelbrot.highlights[1].zoom);
+  for (const value of await seen) near(value, target, 0.01, 'on the way');
+  near(await page.zoom(), target, 0.01);
 });
 
 check('records a pattern that is at rest', async (page) => {
@@ -986,7 +1005,8 @@ check('returns with the Back button from a tour that is on its way', async (page
   assert.deepEqual(await page.view(), before);
   // A reload in the middle of a zoom goes on from there.
   await page.click('[data-action="auto"]');
-  await page.sleep(2200);
+  await page.waitFor(() => Number(document.querySelector('#tape').getAttribute('aria-valuenow')) > 1.5);
+  await page.sleep(700);
   await page.cdp('Page.reload');
   await page.waitFor(() => document.querySelector('#stage')?.dataset.state === 'settled');
   assert(await page.zoom() > 1, `after the reload: ${await page.zoom()}`);
@@ -1112,8 +1132,14 @@ check('leaves the full screen of a phone on its side', { form: 'side' }, async (
   await page.sleep(600);
   assert(await page.evaluate(() => document.querySelector('#room').classList.contains('immersed')));
   assert(!await page.evaluate(() => document.querySelector('#panel').checkVisibility()), 'An open sheet does not stay over the picture');
+  // The controls hide when nothing has happened for a while.
+  const wake = () => page.evaluate(() => { document.querySelector('#stage').dispatchEvent(new PointerEvent('pointermove', { bubbles: true })); });
   const [x, y] = await page.centerOf('[data-action="more"]');
-  assert.equal(await page.evaluate((x, y) => document.elementFromPoint(x, y).closest('button')?.dataset.action, x, y), 'more');
+  assert.equal(await page.evaluate((x, y) => {
+    document.querySelector('#stage').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+    return document.elementFromPoint(x, y).closest('button')?.dataset.action;
+  }, x, y), 'more');
+  await wake();
   await page.click('[data-action="more"]');
   await page.click('.tools [data-action="fullscreen"]');
   assert(!await page.evaluate(() => document.querySelector('#room').classList.contains('immersed')));
