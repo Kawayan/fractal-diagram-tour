@@ -16,7 +16,8 @@ const types = {
 export async function startServer(directory = root, port = 0) {
   const folder = resolve(directory);
   const requests = [];
-  const server = createServer(async (request, response) => {
+  // Without time limits, which would cut off a busy browser.
+  const server = createServer({ keepAliveTimeout: 0, headersTimeout: 0, requestTimeout: 0 }, async (request, response) => {
     try {
       const { pathname } = new URL(request.url, 'http://localhost');
       requests.push(pathname);

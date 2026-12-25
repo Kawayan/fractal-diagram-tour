@@ -202,12 +202,14 @@ check('zooms by itself until someone takes over', async (page) => {
   const pace = () => page.evaluate(async () => {
     const tape = document.querySelector('#tape'), zoom = () => Number(tape.getAttribute('aria-valuenow'));
     const change = async () => {
-      for (const last = zoom(); zoom() === last;) await new Promise(requestAnimationFrame);
+      const last = zoom();
+      for (let frame = 0; zoom() === last && frame < 300; frame++) await new Promise(requestAnimationFrame);
       return [zoom(), performance.now()];
     };
     const [from, start] = await change();
     let [to, end] = [from, start];
-    while (end - start < 1000) [to, end] = await change();
+    // At its limit the zoom stops, and nothing changes any more.
+    while (end - start < 1000 && document.querySelector('[data-action="auto"]').getAttribute('aria-pressed') === 'true') [to, end] = await change();
     return 1000 * (to - from) / (end - start);
   });
   await page.click('[data-action="auto"]');
@@ -558,9 +560,14 @@ check('opens the limit set of a point of the Maskit slice', async (page) => {
 
 check('walks through the highlights of all exhibits', async (page) => {
   await page.open();
+  await page.evaluate(() => {
+    const status = document.querySelector('#grand-tour-status');
+    window.stops = [];
+    new MutationObserver(() => window.stops.push(status.textContent)).observe(status, { childList: true, characterData: true, subtree: true });
+  });
   await page.click('.tools [data-action="grand-tour"]');
-  assert(await page.evaluate(() => !document.querySelector('#tour-bar').hidden));
-  assert.match(await page.text('#grand-tour-status'), /マンデルブロ集合/);
+  await page.waitFor(() => !document.querySelector('#tour-bar').hidden && window.stops.length);
+  assert.match(await page.evaluate(() => window.stops[0]), /マンデルブロ集合/);
   await page.click('[data-action="grand-tour-skip"]');
   await page.waitFor(() => !document.querySelector('#grand-tour-status').textContent.includes('マンデルブロ集合'));
   await page.click('[data-action="grand-tour-pause"]');
