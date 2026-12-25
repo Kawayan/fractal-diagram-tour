@@ -6,7 +6,8 @@ const emptyFile = 1000; // bytes; a file with a header and no picture is smaller
 const framesPerSecond = 30;
 const frameInterval = 1000 / framesPerSecond;
 const stillInterval = 250;
-const longestWarmUp = 3000; // ms
+const longestWarmUp = 3000; // ms to wait for the encoder before a recording
+const longestFirstPicture = 15000; // ms to wait for it after a recording that was stopped early
 
 // Records the picture, without the controls, as a video.
 //   button              starts and stops it, and shows for how long it has been running. The
@@ -56,9 +57,10 @@ export function setupRecording(button, { viewSize, drawFirstFrame, onDone }) {
     text.textContent = { recording: '停止 0:00', saving: '準備中' }[state] ?? '録画';
   }
 
-  function release({ stream, idleTimer, deferredTimer, clock }) {
+  function release({ stream, idleTimer, deferredTimer, clock, patience }) {
     clearTimeout(idleTimer);
     clearTimeout(deferredTimer);
+    clearTimeout(patience);
     clearInterval(clock);
     for (const track of stream.getTracks()) track.stop();
   }
@@ -78,11 +80,21 @@ export function setupRecording(button, { viewSize, drawFirstFrame, onDone }) {
   }
 
   function stop() {
-    if (session?.recorder.state !== 'recording') return;
-    clearTimeout(session.idleTimer);
-    clearTimeout(session.deferredTimer);
-    session.recorder.stop();
+    const current = session;
+    if (current?.recorder.state !== 'recording' || current.stopping) return;
+    current.stopping = true;
+    clearInterval(current.clock);
     show('saving');
+    // On a busy computer the encoder can still be on its way, and the file would be empty.
+    if (current.started) end(current);
+    else current.patience = setTimeout(end, longestFirstPicture, current);
+  }
+
+  function end(current) {
+    if (current.recorder.state !== 'recording') return;
+    clearTimeout(current.idleTimer);
+    clearTimeout(current.deferredTimer);
+    current.recorder.stop();
   }
 
   function keepStillFrame(current) {
@@ -147,6 +159,10 @@ export function setupRecording(button, { viewSize, drawFirstFrame, onDone }) {
       current = { recorder, stream, track, output, drawing, width, height, lastFrame: -Infinity, chunks: [] };
       recorder.ondataavailable = ({ data }) => {
         if (data.size) current.chunks.push(data);
+      };
+      recorder.onstart = () => {
+        current.started = true;
+        if (current.stopping) end(current);
       };
       recorder.onstop = () => finish(current);
       recorder.onerror = () => {

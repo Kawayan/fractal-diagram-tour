@@ -16492,39 +16492,41 @@ lette",value}),strip=el("i");return root.append(el("label",{class:"swatch","data
 "おまかせ"),inputs=palettes.map((palette,index)=>{let{input,strip}=swatch(index,palette.label);return strip.style.background=gradient(palette),input});return root.
 addEventListener("change",({target})=>onChange(target.value===automatic?automatic:Number(target.value))),{show(choice,suited){(choice===automatic?auto.input:inputs[choice]).
 checked=!0,auto.strip.style.background=gradient(palettes[suited]),auto.input.setAttribute("aria-label",`おまかせ（${palettes[suited].label}）`)}}}var videoFormats=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4"];navigator.vendor?.startsWith("Apple")&&videoFormats.unshift("video/m\
-p4");var emptyFile=1e3,framesPerSecond=30,frameInterval=1e3/framesPerSecond,stillInterval=250,longestWarmUp=3e3;function setupRecording(button,{viewSize,drawFirstFrame,
-onDone}){let supported=typeof window.MediaRecorder=="function"&&typeof HTMLCanvasElement.prototype.captureStream=="function",text2=button.querySelector("span"),
-mimeType=supported?videoFormats.find(type=>MediaRecorder.isTypeSupported?.(type)):void 0,session,warm,starting=!1;function warmUp(){return warm??=new Promise(resolve=>{
-let canvas=Object.assign(document.createElement("canvas"),{width:64,height:64}),drawing=canvas.getContext("2d"),stream=canvas.captureStream(framesPerSecond),recorder=new MediaRecorder(
-stream,{...mimeType&&{mimeType}}),painter=setInterval(()=>drawing.fillRect(0,0,64,64),frameInterval),limit=setTimeout(end,longestWarmUp);function end(){clearInterval(
-painter),clearTimeout(limit),recorder.onstart=recorder.onerror=null,recorder.state!=="inactive"&&recorder.stop();for(let track of stream.getTracks())track.stop();
-resolve()}recorder.onstart=recorder.onerror=end,recorder.start()}).catch(error=>console.warn("The encoder was not ready in advance.",error)),warm}function show(state){
-button.disabled=!supported,state==="saving"?button.setAttribute("aria-disabled","true"):button.removeAttribute("aria-disabled"),button.toggleAttribute("data-on",
-state!=="ready"),state==="recording"?button.setAttribute("aria-label","録画を停止"):button.removeAttribute("aria-label"),text2.textContent={recording:"停止 0\
-:00",saving:"準備中"}[state]??"録画"}function release2({stream,idleTimer,deferredTimer,clock}){clearTimeout(idleTimer),clearTimeout(deferredTimer),clearInterval(
-clock);for(let track of stream.getTracks())track.stop()}function finish(current){if(session!==current)return;let{recorder,chunks,failed}=current;if(release2(current),
-session=void 0,show("ready"),failed)onDone(void 0,"録画を完了できませんでした。");else if(chunks.reduce((sum,{size:size2})=>sum+size2,0)<emptyFile)
-onDone(void 0,"保存できる映像がまだありません。");else{let type=chunks[0].type||recorder.mimeType||"video/webm";onDone(new Blob(chunks,{type}),type.
-startsWith("video/mp4")?"mp4":"webm")}}function stop(){session?.recorder.state==="recording"&&(clearTimeout(session.idleTimer),clearTimeout(session.deferredTimer),
-session.recorder.stop(),show("saving"))}function keepStillFrame(current){clearTimeout(current.idleTimer),current.idleTimer=setTimeout(()=>{session!==current||current.
-recorder.state!=="recording"||(current.track?.requestFrame?.(),current.drawing.drawImage(current.output,0,0,1,1,0,0,1,1),keepStillFrame(current))},stillInterval)}
-function capture(surface2,redraw){if(session?.recorder.state!=="recording"||!surface2.width||!surface2.height)return;let current=session,now=performance.now(),delay=current.
-lastFrame+frameInterval-now;if(delay>1){current.deferredFrame=redraw??(()=>capture(surface2)),current.deferredTimer||=setTimeout(()=>{current.deferredTimer=0,session===
-current&&current.recorder.state==="recording"&&current.deferredFrame()},delay);return}clearTimeout(current.deferredTimer),current.deferredTimer=0,current.lastFrame=
-now;let{drawing,width,height:height2}=current,factor=Math.min(width/surface2.width,height2/surface2.height),drawnWidth=surface2.width*factor,drawnHeight=surface2.
-height*factor;(drawnWidth!==current.drawnWidth||drawnHeight!==current.drawnHeight)&&(drawing.fillRect(0,0,width,height2),current.drawnWidth=drawnWidth,current.drawnHeight=
-drawnHeight),current.track?.requestFrame?.(),drawing.drawImage(surface2,(width-drawnWidth)/2,(height2-drawnHeight)/2,drawnWidth,drawnHeight),keepStillFrame(current)}
-function begin(){let size2=viewSize(),ratio=Math.min(window.devicePixelRatio||1,2,1920/Math.max(size2.width,size2.height),1080/Math.min(size2.width,size2.height)),
-output=document.createElement("canvas");output.width=Math.max(2,Math.round(size2.width*ratio/2)*2),output.height=Math.max(2,Math.round(size2.height*ratio/2)*2);
-let current,stream;try{let drawing=output.getContext("2d",{alpha:!1});if(!drawing)throw new Error("Recording canvas unavailable");stream=output.captureStream(framesPerSecond);
-let[track]=stream.getVideoTracks(),recorder=new MediaRecorder(stream,{...mimeType&&{mimeType},videoBitsPerSecond:Math.round(output.width*output.height*framesPerSecond*
-.2)}),{width,height:height2}=output;current={recorder,stream,track,output,drawing,width,height:height2,lastFrame:-1/0,chunks:[]},recorder.ondataavailable=({data})=>{
-data.size&&current.chunks.push(data)},recorder.onstop=()=>finish(current),recorder.onerror=()=>{current.failed=!0,finish(current)},session=current,recorder.start(),
-show("recording");let start2=performance.now();current.clock=setInterval(()=>{let seconds=Math.floor((performance.now()-start2)/1e3);text2.textContent=`停止 ${Math.
-floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`},500),drawFirstFrame()}catch(error){if(console.warn("Could not start recording.",error),current)release2(
-current);else for(let track of stream?.getTracks()??[])track.stop();session=void 0,show("ready"),onDone(void 0,"録画を開始できませんでした。")}}return supported||
-(button.title="このブラウザーは録画に対応していません。"),show("ready"),{capture,async toggle(){if(session)return stop();!supported||starting||
-(starting=!0,show("saving"),await warmUp(),starting=!1,begin())},get active(){return!!session}}}init_diagram_catalog();var pause=()=>new Promise(resolve=>{setTimeout(resolve)});async function drawStill(name,view,palette,options,{width,height:height2,ratio=1,signal,onProgress}={}){
+p4");var emptyFile=1e3,framesPerSecond=30,frameInterval=1e3/framesPerSecond,stillInterval=250,longestWarmUp=3e3,longestFirstPicture=15e3;function setupRecording(button,{
+viewSize,drawFirstFrame,onDone}){let supported=typeof window.MediaRecorder=="function"&&typeof HTMLCanvasElement.prototype.captureStream=="function",text2=button.
+querySelector("span"),mimeType=supported?videoFormats.find(type=>MediaRecorder.isTypeSupported?.(type)):void 0,session,warm,starting=!1;function warmUp(){return warm??=
+new Promise(resolve=>{let canvas=Object.assign(document.createElement("canvas"),{width:64,height:64}),drawing=canvas.getContext("2d"),stream=canvas.captureStream(
+framesPerSecond),recorder=new MediaRecorder(stream,{...mimeType&&{mimeType}}),painter=setInterval(()=>drawing.fillRect(0,0,64,64),frameInterval),limit=setTimeout(
+end2,longestWarmUp);function end2(){clearInterval(painter),clearTimeout(limit),recorder.onstart=recorder.onerror=null,recorder.state!=="inactive"&&recorder.stop();
+for(let track of stream.getTracks())track.stop();resolve()}recorder.onstart=recorder.onerror=end2,recorder.start()}).catch(error=>console.warn("The encoder was \
+not ready in advance.",error)),warm}function show(state){button.disabled=!supported,state==="saving"?button.setAttribute("aria-disabled","true"):button.removeAttribute(
+"aria-disabled"),button.toggleAttribute("data-on",state!=="ready"),state==="recording"?button.setAttribute("aria-label","録画を停止"):button.removeAttribute(
+"aria-label"),text2.textContent={recording:"停止 0:00",saving:"準備中"}[state]??"録画"}function release2({stream,idleTimer,deferredTimer,clock,patience:patience6}){
+clearTimeout(idleTimer),clearTimeout(deferredTimer),clearTimeout(patience6),clearInterval(clock);for(let track of stream.getTracks())track.stop()}function finish(current){
+if(session!==current)return;let{recorder,chunks,failed}=current;if(release2(current),session=void 0,show("ready"),failed)onDone(void 0,"録画を完了できませんでした。");else if(chunks.
+reduce((sum,{size:size2})=>sum+size2,0)<emptyFile)onDone(void 0,"保存できる映像がまだありません。");else{let type=chunks[0].type||recorder.mimeType||
+"video/webm";onDone(new Blob(chunks,{type}),type.startsWith("video/mp4")?"mp4":"webm")}}function stop(){let current=session;current?.recorder.state!=="recording"||
+current.stopping||(current.stopping=!0,clearInterval(current.clock),show("saving"),current.started?end(current):current.patience=setTimeout(end,longestFirstPicture,
+current))}function end(current){current.recorder.state==="recording"&&(clearTimeout(current.idleTimer),clearTimeout(current.deferredTimer),current.recorder.stop())}
+function keepStillFrame(current){clearTimeout(current.idleTimer),current.idleTimer=setTimeout(()=>{session!==current||current.recorder.state!=="recording"||(current.
+track?.requestFrame?.(),current.drawing.drawImage(current.output,0,0,1,1,0,0,1,1),keepStillFrame(current))},stillInterval)}function capture(surface2,redraw){if(session?.
+recorder.state!=="recording"||!surface2.width||!surface2.height)return;let current=session,now=performance.now(),delay=current.lastFrame+frameInterval-now;if(delay>
+1){current.deferredFrame=redraw??(()=>capture(surface2)),current.deferredTimer||=setTimeout(()=>{current.deferredTimer=0,session===current&&current.recorder.state===
+"recording"&&current.deferredFrame()},delay);return}clearTimeout(current.deferredTimer),current.deferredTimer=0,current.lastFrame=now;let{drawing,width,height:height2}=current,
+factor=Math.min(width/surface2.width,height2/surface2.height),drawnWidth=surface2.width*factor,drawnHeight=surface2.height*factor;(drawnWidth!==current.drawnWidth||
+drawnHeight!==current.drawnHeight)&&(drawing.fillRect(0,0,width,height2),current.drawnWidth=drawnWidth,current.drawnHeight=drawnHeight),current.track?.requestFrame?.(),
+drawing.drawImage(surface2,(width-drawnWidth)/2,(height2-drawnHeight)/2,drawnWidth,drawnHeight),keepStillFrame(current)}function begin(){let size2=viewSize(),ratio=Math.
+min(window.devicePixelRatio||1,2,1920/Math.max(size2.width,size2.height),1080/Math.min(size2.width,size2.height)),output=document.createElement("canvas");output.
+width=Math.max(2,Math.round(size2.width*ratio/2)*2),output.height=Math.max(2,Math.round(size2.height*ratio/2)*2);let current,stream;try{let drawing=output.getContext(
+"2d",{alpha:!1});if(!drawing)throw new Error("Recording canvas unavailable");stream=output.captureStream(framesPerSecond);let[track]=stream.getVideoTracks(),recorder=new MediaRecorder(
+stream,{...mimeType&&{mimeType},videoBitsPerSecond:Math.round(output.width*output.height*framesPerSecond*.2)}),{width,height:height2}=output;current={recorder,stream,
+track,output,drawing,width,height:height2,lastFrame:-1/0,chunks:[]},recorder.ondataavailable=({data})=>{data.size&&current.chunks.push(data)},recorder.onstart=()=>{
+current.started=!0,current.stopping&&end(current)},recorder.onstop=()=>finish(current),recorder.onerror=()=>{current.failed=!0,finish(current)},session=current,
+recorder.start(),show("recording");let start2=performance.now();current.clock=setInterval(()=>{let seconds=Math.floor((performance.now()-start2)/1e3);text2.textContent=
+`停止 ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`},500),drawFirstFrame()}catch(error){if(console.warn("Could not start recording.",error),
+current)release2(current);else for(let track of stream?.getTracks()??[])track.stop();session=void 0,show("ready"),onDone(void 0,"録画を開始できませんでした。")}}
+return supported||(button.title="このブラウザーは録画に対応していません。"),show("ready"),{capture,async toggle(){if(session)return stop();!supported||
+starting||(starting=!0,show("saving"),await warmUp(),starting=!1,begin())},get active(){return!!session}}}init_diagram_catalog();var pause=()=>new Promise(resolve=>{setTimeout(resolve)});async function drawStill(name,view,palette,options,{width,height:height2,ratio=1,signal,onProgress}={}){
 let canvas=document.createElement("canvas"),{pattern,raster}=diagrams[name],renderer;try{if(pattern!==void 0){let ready=()=>{},onReady=()=>ready();try{renderer=
 createWebGLRenderer(canvas,{onReady})}catch{canvas=document.createElement("canvas"),renderer=createCanvasRenderer(canvas,{onReady})}for(renderer.resize(width,height2,
 ratio);renderer.draw(width/height2,view.phase,patternOffsets(view),palette,patternIndex(name,options))||renderer.ready===!1;)do await Promise.race([pause(),new Promise(

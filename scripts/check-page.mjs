@@ -1284,8 +1284,9 @@ check('finds a name in all groups, and shows a recording on a phone', { form: 'p
   await page.click('[data-action="more"]');
   await page.click('.tools [data-action="record"]');
   assert(await page.evaluate(() => document.querySelector('[data-action="record"]').checkVisibility() && !document.querySelector('[data-action="save"]').checkVisibility()));
-  await page.sleep(1500);
   await page.evaluate(catchDownloads);
+  // Stopped at once, the video still has a picture.
+  await page.waitFor(() => document.querySelector('[data-action="record"]').textContent.includes('停止'));
   await page.click('.tools [data-action="record"]');
   await page.waitFor(() => window.downloads.length === 1);
 });
