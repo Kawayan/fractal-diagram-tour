@@ -713,14 +713,10 @@ check('works with fingers: drag, pinch, tap twice', { form: 'phone' }, async (pa
   await page.sleep(300);
   near(await page.zoom(), Math.log2(240 / 80), 0.2, 'the pinch');
   const pinched = await page.zoom();
-  await page.tap(x, y);
-  await page.sleep(80);
-  await page.tap(x, y);
+  await page.taps(2, [x, y]);
   await page.sleep(500);
   near(await page.zoom(), pinched + 1, 0.05, 'a double tap');
-  await page.touch('touchStart', [x - 30, y], [x + 30, y]);
-  await page.sleep(40);
-  await page.touch('touchEnd');
+  await page.taps(1, [x - 30, y], [x + 30, y]);
   await page.sleep(500);
   near(await page.zoom(), pinched, 0.05, 'a tap with two fingers');
 });
@@ -730,9 +726,7 @@ check('opens a chosen Julia set as a whole, also with a double tap', { form: 'ph
   await page.evaluate(() => document.querySelector('[data-action="julia-pick"]').click());
   await page.sleep(300);
   const { x, y, width, height } = await page.box(), place = [x + width * 0.5, y + height * 0.5];
-  await page.tap(...place);
-  await page.sleep(60);
-  await page.tap(...place);
+  await page.taps(2, place);
   await page.sleep(900);
   assert.equal(await page.name(), diagrams.julia.label);
   near(await page.zoom(), 0, 0.01, 'the opening view');

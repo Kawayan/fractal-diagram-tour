@@ -147,8 +147,15 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
     wheel: (x, y, deltaY, more) => mouse('mouseWheel', x, y, { deltaX: 0, deltaY, ...more }),
     touch: (type, ...points) => cdp('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }),
     async tap(x, y) {
-      await page.touch('touchStart', [x, y]);
-      await page.touch('touchEnd');
+      await page.taps(1, [x, y]);
+    },
+    // Taps in quick succession, with one or two fingers. As with drag(), the events carry their times.
+    async taps(count, ...fingers) {
+      const start = Date.now() / 1000, touchPoints = fingers.map(([x, y], id) => ({ x, y, id }));
+      for (let index = 0; index < count; index++) {
+        await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints, timestamp: start + 0.12 * index });
+        await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: start + 0.12 * index + 0.04 });
+      }
     },
     async press(key, { code = key, modifiers = 0, text = key.length === 1 ? key : key === 'Enter' ? '\r' : undefined } = {}) {
       const codes = { Enter: 13, Escape: 27, ' ': 32, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36 };
