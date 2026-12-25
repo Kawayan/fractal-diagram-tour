@@ -16,6 +16,8 @@ test('malformed share links fall back without throwing or constructing extreme v
     hash.replace('diagram=koch', 'diagram=constructor'),
     hash.replace('palette=0', 'palette=9'),
     hash.replace('x=0', 'x=NaN'),
+    hash.replace('x=0', `x=${'9'.repeat(300)}`),
+    hash.replace('y=0', `y=-${1n << 84n}`),
     hash.replace('level=0', 'level=9999999'),
     hash.replace('phase=0.25', 'phase=Infinity'),
     hash.replace('phase=0.25', 'phase=1'),

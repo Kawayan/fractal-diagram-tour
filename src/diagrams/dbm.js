@@ -25,12 +25,12 @@ export function createDbmState(seedPoints, random, eta) {
   const state = { points: seedPoints.map((point) => [...point]), perimeter: [], random, eta,
     reach: 1, boundary: 0, sweepCredit: 0, weights: new Float64Array(0) };
   allocate(state, initialLimit);
-  const { kind, phi, depth, center, size } = state;
-  for (const [x, y, pointDepth] of state.points) {
+  const { kind, phi, number, center, size } = state;
+  for (const [index, [x, y]] of state.points.entries()) {
     const cell = center + y * size + x;
     kind[cell] = CLUSTER;
     phi[cell] = 0;
-    depth[cell] = pointDepth;
+    number[cell] = index;
     state.reach = Math.max(state.reach, Math.hypot(x, y));
   }
   expandBoundary(state);
@@ -45,7 +45,7 @@ function allocate(state, limit) {
   const center = limit * size + limit;
   const phi = new Float32Array(size * size).fill(1);
   const kind = new Uint8Array(size * size).fill(OUTSIDE);
-  const depth = new Int32Array(size * size);
+  const number = new Int32Array(size * size);
   const perimeterIndex = new Int32Array(size * size).fill(-1);
   if (state.phi) {
     const old = state.limit;
@@ -54,7 +54,7 @@ function allocate(state, limit) {
       const to = center + y * size - old;
       phi.set(state.phi.subarray(from, from + 2 * old + 1), to);
       kind.set(state.kind.subarray(from, from + 2 * old + 1), to);
-      depth.set(state.depth.subarray(from, from + 2 * old + 1), to);
+      number.set(state.number.subarray(from, from + 2 * old + 1), to);
     }
     state.perimeter = state.perimeter.map((cell) => {
       const [x, y] = coordinates(state, cell);
@@ -62,7 +62,7 @@ function allocate(state, limit) {
     });
     state.perimeter.forEach((cell, index) => { perimeterIndex[cell] = index; });
   }
-  Object.assign(state, { limit, size, center, phi, kind, depth, perimeterIndex });
+  Object.assign(state, { limit, size, center, phi, kind, number, perimeterIndex });
 }
 
 function coordinates({ center, size, limit }, cell) {
@@ -159,16 +159,18 @@ export function stepDbm(state) {
   }
   const cell = perimeter[chosen];
   const [x, y] = coordinates(state, cell);
-  const { size, kind, depth } = state;
-  let parentDepth = Infinity;
+  const { size, kind, number, points } = state;
+  // The shallowest particle next to the site.
+  let parent = -1;
   for (const neighbor of [cell - 1, cell + 1, cell - size, cell + size]) {
-    if (kind[neighbor] === CLUSTER) parentDepth = Math.min(parentDepth, depth[neighbor]);
+    if (kind[neighbor] !== CLUSTER) continue;
+    if (parent < 0 || points[number[neighbor]][2] < points[parent][2]) parent = number[neighbor];
   }
   removePerimeter(state, cell);
   kind[cell] = CLUSTER;
   phi[cell] = 0;
-  depth[cell] = parentDepth + 1;
-  state.points.push([x, y, parentDepth + 1]);
+  number[cell] = points.length;
+  points.push([x, y, points[parent][2] + 1, parent]);
   state.reach = Math.max(state.reach, Math.hypot(x, y));
   addPerimeterNeighbors(state, cell);
   expandBoundary(state);

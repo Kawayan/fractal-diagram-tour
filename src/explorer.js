@@ -1,765 +1,899 @@
-import { createCanvasRenderer } from './rendering/canvas-renderer.js';
-import { createWebGLRenderer } from './rendering/pattern-webgl-renderer.js';
-import { createClassicRenderer } from './rendering/classic-renderer.js';
-import { classicMinLevel, diagrams, initialClassicView, patternIndex, worldSpan } from './diagrams/diagram-catalog.js';
-import { fromViewFixed, toViewFixed, viewUnit } from './view/classic-view.js';
-import { initialPatternView, patternOffsets, patternUnit, toPatternFixed } from './view/pattern-view.js';
-import { decodeSharedView } from './view/shared-view.js';
-import { dlaComparing, dlaPanels } from './view/dla-layout.js';
-import { palettes } from './rendering/palettes.js';
-import { setupRecording } from './ui/recording.js';
-import { setupExhibitControls } from './ui/exhibit-controls.js';
-import { setupDiagramPicker } from './ui/diagram-picker.js';
-import { setupFullscreen } from './ui/fullscreen.js';
-import { setupSharing } from './ui/sharing.js';
-import { planTour, smoothMotion } from './view/camera-motion.js';
-import { createGrandTour, planGrandTour } from './ui/grand-tour.js';
+import { diagrams, initialClassicView, zoomTarget } from './diagrams/diagram-catalog.js';
 import { kleinianScale, kleinianSliceChoice } from './diagrams/kleinian.js';
 import { insideMaskitSlice, maskitCenter } from './diagrams/maskit.js';
+import { palettes } from './rendering/palettes.js';
+import { createPicture } from './rendering/picture.js';
+import { setupCatalogue } from './ui/catalogue.js';
+import { dialogOpen, setupDialogs } from './ui/dialogs.js';
+import { focusOn, isShown, setIcon, setText, setupRange } from './ui/elements.js';
+import { setupExhibitControls } from './ui/exhibit-controls.js';
+import { setupFullscreen } from './ui/fullscreen.js';
+import { setupGauge } from './ui/gauge.js';
+import { createGrandTour, planGrandTour } from './ui/grand-tour.js';
+import { fillHelp } from './ui/help.js';
+import { setupLabel } from './ui/label.js';
+import { setupLens } from './ui/lens.js';
+import { magnification } from './ui/magnitude.js';
+import { solidMagnification } from './view/solid-camera.js';
+import { setupNotice } from './ui/notice.js';
+import { automatic, setupPalettePicker } from './ui/palette-picker.js';
+import { readPreference, writePreference } from './ui/preferences.js';
+import { setupRecording } from './ui/recording.js';
+import { download, setupSaving } from './ui/saving.js';
+import { setupSharing } from './ui/sharing.js';
+import { commandOf, shortcuts } from './ui/shortcuts.js';
+import { setupSightList } from './ui/sight-list.js';
+import { applyTheme } from './ui/theme.js';
+import { keepAwake } from './ui/wake-lock.js';
+import { createAddress } from './view/address.js';
+import { panView, zoomLevel } from './view/camera.js';
+import { fromViewFixed } from './view/classic-view.js';
+import { findDetail } from './view/detail.js';
+import { dlaComparing, dlaPanels } from './view/dla-layout.js';
+import { setupGestures } from './view/gestures.js';
+import { createNavigator } from './view/navigator.js';
+import { decodeSharedView, encodeSharedView } from './view/shared-view.js';
+import { sightTarget } from './view/sights.js';
 
-const stage = document.querySelector('#stage');
-let canvas = document.querySelector('#view');
-let classicCanvas = document.querySelector('#classic-view');
-const diagramPicker = document.querySelector('#diagram-picker');
-const panelToggle = document.querySelector('.panel-toggle');
-const message = document.querySelector('#message');
-const messageText = document.querySelector('#message-text');
-const retryButton = document.querySelector('[data-action="retry"]');
-const zoomReadout = document.querySelector('#zoom');
-const autoSpeedInput = document.querySelector('#auto-speed');
-const autoSpeedReadout = document.querySelector('#auto-speed-value');
-const highlightButtons = [...document.querySelectorAll('[data-highlight]')];
-const tourButton = document.querySelector('[data-action="tour"]');
-const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-// Touch-only devices have no wheel, so the hint mentions only the gestures they can use.
-if (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) {
-  document.querySelector('#instructions').textContent = 'ピンチでズーム、ドラッグで移動';
-}
-const fullscreenButton = document.querySelector('[data-action="fullscreen"]');
-const recordButton = document.querySelector('[data-action="record"]');
-const exhibitPanel = document.querySelector('#exhibit-controls');
-const grandTourPanel = document.querySelector('#grand-tour');
-const grandTourButton = grandTourPanel.querySelector('[data-action="grand-tour"]');
-const grandTourPauseButton = grandTourPanel.querySelector('[data-action="grand-tour-pause"]');
-const grandTourSkipButton = grandTourPanel.querySelector('[data-action="grand-tour-skip"]');
-const grandTourStatus = document.querySelector('#grand-tour-status');
-const grandTourIntro = grandTourStatus.textContent;
-// The grand tour buttons stay usable while a stop fails to draw, so the tour can be ended.
-const buttons = [...document.querySelectorAll('button[disabled]')]
-  .filter((button) => button !== recordButton && !exhibitPanel.contains(button) && !grandTourPanel.contains(button));
+const opening = 'mandelbrot';
+const quietTime = 90; // ms without input until the picture is finished in full
+const introduction = 1100; // ms for which the grand tour shows an exhibit as a whole
+const longestReset = 1100; // ms
+const keyStep = 0.12; // heights of the picture for an arrow key
+const zoomStep = 0.5; // levels for a button or a key
+const holdSpeed = 0.0016; // levels per ms while a button is held
+const buttonMove = 0.25; // heights of the picture for a button that moves it
+const unreadable = 'リンクを読み取れなかったので、マンデルブロ集合を表示しています。';
 
-async function start() {
-  let renderer;
-  let useWebGL = true;
+const element = (id) => document.getElementById(id);
+const action = (name) => document.querySelector(`.room [data-action="${name}"]`);
+const room = element('room'), stage = element('stage'), surface = element('view'), failure = element('failure');
+const speedInput = element('auto-speed');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion = () => calm.matches;
 
-  let patternView = initialPatternView();
+function explore() {
+  let name;
+  let palette;
+  let choice = readPreference('palette', automatic);
+  let letters = readPreference('letter-keys', true);
   let width = 1;
   let height = 1;
   let frame = 0;
-  let lastTime = 0;
-  let automatic = false;
-  let unavailable = true;
-  let palette = 0;
-  let diagram = 'bloom';
-  const isPattern = () => diagrams[diagram].pattern !== undefined;
-  const isRaster = () => Boolean(diagrams[diagram].raster);
-  const isSolid = () => Boolean(diagrams[diagram].solid);
-  const comparingDla = () => diagram === 'dla' && dlaComparing(exhibitControls.options);
-  let classicRenderer;
-  let classicView;
-  let rasterFrameReady = false;
-  let rasterRecordingSource;
-  let mandelbrotReturn;
-  let previewTimer = 0;
-  let dragPreview = false;
-  let autoFocus;
-  let tour;
-  let zoomAnimation;
-  const pointers = new Map();
-  const offsets = patternOffsets(patternView);
-  const recording = setupRecording(
-    recordButton, document.querySelector('#recording-download'), document.querySelector('#recording-status'),
-    () => ({ width, height }),
-    () => {
-      if (isPattern()) drawPattern();
-      else if (!isRaster()) recording.capture(classicCanvas);
-      else if (rasterFrameReady) recording.capture(rasterRecordingSource ?? classicCanvas);
+  let started = false; // whether the page has shown its first exhibit
+  let inputDrawn = false;
+  let quietTimer = 0; // runs while input goes on
+  let telling = false; // whether the ruler puts the magnification into words
+  let drawn; // the view on the stage
+  let origin; // the view of the Mandelbrot set that a Julia set was opened from
+  let dismissPassing; // takes away a notice that goes with the next movement
+  if (choice !== automatic && !palettes[choice]) choice = automatic;
+
+  const solid = () => Boolean(diagrams[name].solid);
+  const suited = (exhibit = name) => diagrams[exhibit].palette ?? 6;
+  const paletteOf = (exhibit) => choice === automatic ? suited(exhibit) : choice;
+  const comparing = () => name === 'dla' && dlaComparing(controls.options);
+
+  setupDialogs();
+  const notice = setupNotice(element('notice'), () => surface.focus({ preventScroll: true })), { notify, dismiss } = notice;
+
+  const pilot = createNavigator({
+    speed: () => 10 ** speedInput.valueAsNumber,
+    turn(x, y) {
+      // The surface follows the pointer at any distance.
+      const closer = solidMagnification(2 ** zoomLevel(pilot.view));
+      controls.turn(x / closer, y / closer);
+      address.update();
+    },
+    findDetail: lookAround,
+    reducedMotion,
+    onEnd(kind) {
+      if (kind === 'tour') {
+        followGrowth();
+        grandTour.arrived();
+      }
+      if (kind === 'auto') tellLimit(1);
+    },
+  });
+
+  const picture = createPicture(stage, {
+    requestDraw,
+    reducedMotion,
+    onFrame() {
+      if (recording.active) recording.capture(picture.canvas, requestDraw);
+    },
+    onProgress(share) {
+      const bar = element('progress');
+      bar.classList.toggle('busy', share !== undefined);
+      if (share !== undefined) bar.style.setProperty('--done', share.toFixed(3));
+    },
+    onMeasure: (measures) => controls.showMeasure(measures),
+    onFailure() {
+      pilot.stop();
+      controls.stop();
+      const needsWebGL = solid() && !diagrams[name].trajectory;
+      setText(element('failure-text'), `${diagrams[name].label}を描けませんでした。${needsWebGL ? 'この図形にはWebGL 2が必要です。WebGL 2を使えるブラウザーでもう一度描くか、' : 'もう一度描くか、'}別の図形を選んでください。`);
+      failure.hidden = false;
+      // The grand tour goes on to the next exhibit after a while.
+      grandTour.arrived();
+    },
+  });
+
+  const recording = setupRecording(action('record'), {
+    viewSize: () => ({ width, height }),
+    drawFirstFrame() {
+      if (picture.canvas) recording.capture(picture.canvas);
       requestDraw();
     },
-    comparingDla,
-  );
+    onDone(file, detail) {
+      // On a small screen, the button that stops a recording goes with it.
+      if (!isShown(document.activeElement)) focusOn(action('more'), surface);
+      if (!file) return notify(detail);
+      const href = download(file, `${name}.${detail}`);
+      notify('動画を保存しました。', { action: { label: 'もう一度保存', href, download: `${name}.${detail}` } });
+    },
+  });
 
-  const currentView = () => isPattern() ? patternView : classicView;
-  function setView(view) {
-    if (isPattern()) patternView = view;
-    else classicView = view;
-  }
+  const controls = setupExhibitControls(element('exhibit-controls'), {
+    redraw(other) {
+      followGrowth();
+      if (other) picture.fade();
+      address.update();
+      requestDraw();
+    },
+    resetView() {
+      grandTour.stop();
+      picture.fade();
+      dismissPassing?.();
+      openingView = initialClassicView(name, controls.options);
+      pilot.show(name, openingView);
+      gauge.setHome(zoomLevel(openingView));
+      address.update();
+      requestDraw();
+    },
+    visit(target) {
+      takeOver();
+      pilot.visit(sightTarget(target, controls.options, pilot.camera));
+      requestDraw();
+    },
+    onPicking(on, hint) {
+      surface.classList.toggle('picking', on);
+      if (on) {
+        takeOver();
+        closeSheet();
+        notify(hint, { time: 0, action: { label: 'やめる', onClick: cancelPicking } });
+        surface.focus({ preventScroll: true });
+        lens.open();
+      } else {
+        dismiss();
+        if (document.activeElement === element('lens')) surface.focus({ preventScroll: true });
+        lens.close();
+      }
+    },
+    openPoint,
+    returnToMandelbrot() {
+      if (!origin) return;
+      grandTour.stop();
+      address.leave();
+      select('mandelbrot', origin);
+    },
+  });
 
-  function drawPattern() {
-    renderer.draw(width / height, patternView.phase, patternOffsets(patternView, offsets), palette, patternIndex(diagram, exhibitControls.options));
-    recording.capture(canvas, requestDraw);
-  }
+  const lens = setupLens(stage, {
+    find(point) {
+      const found = exhibitAt(point);
+      return found && { ...found, palette: paletteOf(found.name) };
+    },
+    onPick: (point) => controls.pick(point),
+  });
+  const catalogue = setupCatalogue(element('catalogue'), (next) => {
+    ignoreSecondClick();
+    open(next);
+  });
+  const label = setupLabel(open);
+  const sights = setupSightList(element('sights'), chooseSight);
+  const gauge = setupGauge(element('gauge'), element('flag'), {
+    onGrab: takeOver,
+    onScrub(levels) {
+      pilot.zoom(levels, 0, 0);
+      drawInput();
+    },
+    onFling(pace) {
+      pilot.spin(pace);
+      requestDraw();
+    },
+    onStep(levels) {
+      grandTour.stop();
+      pilot.zoomSmoothly(levels);
+      drawInput();
+    },
+    onHome: reset,
+  });
+  const palettePicker = setupPalettePicker(element('palettes'), choosePalette);
+  const fullscreen = setupFullscreen(room, action('fullscreen'), (on) => {
+    toggleMenu(false);
+    if (on) closeSheet();
+    if (!isShown(document.activeElement)) surface.focus({ preventScroll: true });
+    showKeys();
+  });
+  const saving = setupSaving(element('save-dialog'), {
+    notify,
+    describe: () => ({
+      name, title: diagrams[name].label, subtitle: diagrams[name].english, note: magnification(zoomLevel(pilot.view), zoomLevel(initialClassicView(name))),
+      view: pilot.view, palette, options: controls.options && { ...controls.options }, width, height,
+      failed: picture.failed,
+    }),
+  });
+  const sharing = setupSharing(element('share-dialog'), () => ({ title: `${diagrams[name].label}（フラクタル探索室）`, hash: hashOfView() }));
+  const address = createAddress({
+    describe: hashOfView,
+    restore(hash) {
+      if (openLink(hash)) return;
+      grandTour.stop();
+      select(opening);
+      if (hash.length > 1) notify(unreadable);
+    },
+  });
+
+  const grandTour = createGrandTour({
+    stops: planGrandTour(),
+    onChange: showGrandTour,
+    visit({ diagram, index }) {
+      const other = diagram !== name;
+      if (other) select(diagram);
+      visitSight(index, { delay: other && !reducedMotion() ? introduction : 0 });
+      // Where nothing can be drawn there is no way to travel either.
+      if (picture.failed) grandTour.arrived();
+    },
+  });
+
+  // Drawing --------------------------------------------------------------------------------
 
   function draw(now) {
     frame = 0;
-    if (unavailable) return;
-    try {
-      drawView(now);
-    } catch (error) {
-      showFailure(error);
-    }
-  }
-
-  function drawView(now) {
-    exhibitControls.advancePath(now);
-    if (tour && !tour.paused) {
-      tour.start ??= now - tour.elapsed;
-      tour.elapsed = Math.max(tour.elapsed, Math.min(tour.plan.duration, now - tour.start));
-      setView(tour.plan.viewAt(tour.elapsed));
-      if (tour.elapsed >= tour.plan.duration) {
-        // This frame draws the arrival view at full resolution.
-        tour = undefined;
-        updateTourControls();
-        grandTour.arrived();
-      }
-    }
-    if (zoomAnimation) {
-      zoomAnimation.start ??= now;
-      const progress = Math.min(1, (now - zoomAnimation.start) / 180);
-      const applied = smoothMotion(progress) * zoomAnimation.delta;
-      const step = applied - zoomAnimation.applied;
-      zoomAnimation.applied = applied;
-      if (progress === 1) zoomAnimation = undefined;
-      if (step) zoomAt(step, 0, 0);
-    }
-    if (automatic && lastTime) {
-      const elapsedSeconds = Math.min(50, now - lastTime) / 1000;
-      zoomAt(elapsedSeconds * autoSpeedInput.valueAsNumber, 0, 0);
-    }
-    lastTime = automatic ? now : 0;
-    if (isPattern()) {
-      drawPattern();
-    } else {
-      classicRenderer.draw(diagram, { ...classicView }, palette,
-        automatic || Boolean(tour && !tour.paused) || Boolean(previewTimer) || (diagrams[diagram].trajectory && exhibitControls.pathPlaying),
-        dragPreview, exhibitControls.renderOptions);
-      if (!isRaster()) recording.capture(classicCanvas);
-    }
-    const zoomLevel = isPattern() ? patternView.level : classicView.level;
-    const zoomPhase = currentView().phase;
-    const multiplier = 2 ** zoomPhase;
-    const zoomText = zoomLevel > -10n && zoomLevel < 10n
-      ? `${(multiplier * 2 ** Number(zoomLevel)).toLocaleString('ja-JP', { maximumSignificantDigits: 4 })}×`
-      : `${zoomPhase === 0 ? '' : `${multiplier.toFixed(3)} × `}2^${zoomLevel}`;
-    if (zoomReadout.textContent !== zoomText) zoomReadout.textContent = zoomText;
-    if (automatic || zoomAnimation || (tour && !tour.paused) || exhibitControls.pathPlaying) requestDraw();
+    if (picture.failed) return;
+    if (pilot.motion === 'auto') telling = true;
+    pilot.advance(now);
+    controls.advance(now);
+    const travelling = pilot.moving && !pilot.waiting;
+    const more = picture.draw(pilot.view, palette, controls.renderOptions, {
+      moving: travelling || controls.playing || quietTimer !== 0,
+      ahead: travelling ? pilot.ahead : undefined,
+    });
+    if (pilot.view !== drawn || controls.playing) address.update();
+    if (pilot.view !== drawn) lens.update();
+    drawn = pilot.view;
+    showMotion();
+    if (more || pilot.moving || controls.playing) requestDraw();
   }
 
   function requestDraw() {
-    if (!frame && !unavailable) frame = requestAnimationFrame(draw);
+    frame ||= requestAnimationFrame(draw);
   }
 
+  // Draws in the event of the input itself, so that the picture is there with the next
+  // frame. Further events before that frame are only added up.
   function drawInput() {
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => {
+      quietTimer = 0;
+      requestDraw();
+    }, quietTime);
+    telling = true;
+    dismissPassing?.();
+    if (inputDrawn) return requestDraw();
+    inputDrawn = true;
+    requestAnimationFrame(() => { inputDrawn = false; });
     cancelAnimationFrame(frame);
     draw(performance.now());
   }
 
-  function resize(force = false) {
-    if (unavailable) return;
-    const nextWidth = Math.max(1, stage.clientWidth);
-    const nextHeight = Math.max(1, stage.clientHeight);
-    if (!force && width === nextWidth && height === nextHeight) return;
-    if (width !== nextWidth || height !== nextHeight) {
-      clearPointers();
-      rasterFrameReady = false;
-    }
-    width = nextWidth;
-    height = nextHeight;
-    try {
-      if (isPattern()) renderer.resize(width, height);
-      else classicRenderer.resize(width, height);
-    } catch (error) {
-      showFailure(error);
-      return;
-    }
+  function resize() {
+    const { clientWidth, clientHeight } = stage;
+    if (!clientWidth || !clientHeight) return;
+    width = clientWidth;
+    height = clientHeight;
+    pilot.setAspect(width / height);
+    picture.resize(width, height);
+    // Drawing before the next frame leaves no moment with an empty canvas.
+    cancelAnimationFrame(frame);
+    draw(performance.now());
+  }
+
+  // Looks for the place that an automatic zoom should head for, on a small copy.
+  const sample = Object.assign(document.createElement('canvas'), { height: 64 }).getContext('2d', { willReadFrequently: true });
+  function lookAround() {
+    const { canvas } = picture;
+    if (!canvas || diagrams[name].pattern !== undefined) return undefined;
+    const rows = sample.canvas.height, columns = Math.max(16, Math.round(rows * width / height));
+    if (sample.canvas.width !== columns) sample.canvas.width = columns;
+    sample.imageSmoothingQuality = 'medium';
+    sample.drawImage(canvas, 0, 0, columns, rows);
+    return findDetail(sample.getImageData(0, 0, columns, rows).data, columns, rows);
+  }
+
+  // Shows what moves, on the ruler, among the highlights and on the buttons.
+  function showMotion() {
+    const { motion, paused, destination, progress } = pilot;
+    gauge.show(zoomLevel(pilot.view), telling);
+    telling = false;
+    sights.update(motion === 'tour' ? destination : undefined, progress, paused);
+    const button = action('auto'), running = motion === 'auto';
+    button.setAttribute('aria-pressed', String(running));
+    setIcon(button.querySelector('svg'), running && !paused ? 'pause' : 'play');
+    for (const [key, direction] of [['in', 1], ['out', -1]]) action(key).setAttribute('aria-disabled', String(atLimit(direction)));
+  }
+
+  // Whether the exhibit ends here when zooming in (1) or out (-1).
+  function atLimit(direction) {
+    const { minLevel, maxLevel } = pilot.camera, limit = direction > 0 ? maxLevel : minLevel;
+    return limit !== undefined && direction * (Number(limit) - zoomLevel(pilot.view)) < 1e-6;
+  }
+
+  function tellLimit(direction) {
+    dismissPassing = direction > 0
+      ? notify('この図形の拡大はここまでです。', { action: { label: '最初の画面に戻る', onClick: reset } })
+      : notify('これ以上は縮小できません。');
+  }
+
+  // The opening view of a cluster gets wider as it grows. Until someone moves the picture, it
+  // stays in that view. On the way back there, the view of the start is the one to reach.
+  let openingView;
+  function followGrowth() {
+    if (name !== 'dla' || pilot.motion === 'tour') return;
+    const before = openingView, { view } = pilot;
+    openingView = initialClassicView(name, controls.options);
+    const untouched = before && !pilot.motion && view.x === before.x && view.y === before.y && Math.abs(zoomLevel(view) - zoomLevel(before)) < 1e-3;
+    if (untouched) pilot.show(name, openingView);
+    gauge.setHome(zoomLevel(openingView));
+  }
+
+  // Choosing -------------------------------------------------------------------------------
+
+  // Shows an exhibit, at its opening view and with its first options unless they are given.
+  function select(next, { options, view = initialClassicView(next, options), palette: given } = {}) {
+    if (next !== 'julia' || !options) origin = undefined;
+    clearTimeout(quietTimer);
+    quietTimer = 0;
+    gestures.cancel();
+    dismissPassing?.();
+    failure.hidden = true;
+    const inPanel = element('panel').contains(document.activeElement);
+    picture.show(next);
+    name = next;
+    pilot.show(name, view);
+    const hasSettings = controls.select(name, options, { returning: Boolean(origin) });
+    openingView = initialClassicView(name, controls.options);
+    limitSpeed();
+    element('settings').hidden = !hasSettings;
+    document.querySelector('[data-show="settings"]').disabled = !hasSettings;
+    if (!hasSettings && room.dataset.sheet === 'settings') closeSheet();
+    const { label: title, english } = diagrams[name], { minLevel, maxLevel } = pilot.camera;
+    document.title = `${title}｜フラクタル探索室`;
+    surface.setAttribute('aria-label', `${title}の図`);
+    label.show(name);
+    setText(element('caption').firstElementChild, title);
+    setText(element('caption').lastElementChild, english);
+    sights.select(name);
+    gauge.select({
+      min: minLevel === undefined ? undefined : Number(minLevel), max: maxLevel === undefined ? undefined : Number(maxLevel),
+      start: zoomLevel(initialClassicView(name)), sights: diagrams[name].highlights.map(({ zoom }) => zoom),
+    });
+    gauge.setHome(zoomLevel(openingView));
+    setText(action('auto').querySelector('span'), solid() ? '自動で回す' : '自動ズーム');
+    showKeys();
+    if (given !== undefined && given !== paletteOf(name)) choice = given === suited() ? automatic : given;
+    showPalette();
+    catalogue.show(name);
+    showMotion();
+    address.update();
     requestDraw();
+    // The control with the focus may have gone with the last exhibit.
+    if (inPanel && !element('panel').contains(document.activeElement)) focusOn(element('diagram-name'));
+    // The grand tour tells its stops itself, and the page its first exhibit.
+    if (!grandTour.active && started) setText(element('announcement'), `${title}、${english}`);
   }
 
-  function stopPreview() {
-    clearTimeout(previewTimer);
-    previewTimer = 0;
-    dragPreview = false;
+  // Opens an exhibit that someone has chosen.
+  function open(next) {
+    grandTour.stop();
+    address.leave();
+    select(next);
+    element('panel').scrollTop = 0;
   }
 
-  function previewMotion(dragging = false) {
-    if ((!isRaster() && !isSolid() && !diagrams[diagram].coarsePreview) || automatic) return;
-    stopPreview();
-    dragPreview = dragging;
-    // Allow time for the next gesture event before requesting the full image.
-    previewTimer = setTimeout(() => {
-      previewTimer = 0;
-      dragPreview = false;
-      requestDraw();
-    }, diagrams[diagram].previewDelay ?? 64);
+  function openNeighbor(step) {
+    const names = Object.keys(diagrams);
+    open(names[(names.indexOf(name) + step + names.length) % names.length]);
   }
 
-  function screenPoint(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    if (comparingDla()) {
-      const localX = clientX - rect.left;
-      const localY = clientY - rect.top;
-      const panels = dlaPanels(width, height);
-      const panel = panels.find(({ x, y, width, height }) =>
-        localX >= x && localX < x + width && localY >= y && localY < y + height) ?? panels[1];
-      const basis = Math.max(1, Math.min(panel.width, panel.height));
-      return [(localX - panel.x - panel.width / 2) / basis, (panel.y + panel.height / 2 - localY) / basis];
-    }
-    return [(clientX - rect.left - width / 2) / height, (rect.top + height / 2 - clientY) / height];
-  }
-
-  async function openJulia([screenX, screenY]) {
-    const camera = { ...classicView };
-    const scale = worldSpan(diagram, width / height) * 2 ** -camera.phase;
-    mandelbrotReturn = { camera, palette };
-    const options = { x: camera.x + toViewFixed(screenX * scale), y: camera.y + toViewFixed(screenY * scale), level: camera.level };
-    await selectDiagram('julia', { camera: initialClassicView('julia'), palette, options });
-  }
-
-  // Opens the limit set of the Maskit group at the chosen μ, if μ lies inside the slice.
-  async function openLimitSet([screenX, screenY]) {
-    const scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
-    const zoom = 2 ** Number(classicView.level);
-    const x = (fromViewFixed(classicView.x) + screenX * scale) / zoom;
-    const y = (fromViewFixed(classicView.y) + screenY * scale) / zoom + maskitCenter;
-    if (!insideMaskitSlice([x, y])) return false;
-    // The slice repeats with period 2 in Re μ, so keep Re μ within (−1, 1].
-    const re = x - 2 * Math.round(x / 2);
-    const { mx, my } = diagrams.kleinian.options;
-    const options = {
-      preset: kleinianSliceChoice,
-      mx: Math.max(mx.min, Math.min(mx.max, Math.round(re * kleinianScale))),
-      my: Math.max(my.min, Math.min(my.max, Math.round(y * kleinianScale))),
-    };
-    await selectDiagram('kleinian', { camera: initialClassicView('kleinian'), palette, options });
+  // Opens the view that a link describes. Returns whether it does.
+  function openLink(hash) {
+    const shared = decodeSharedView(hash, diagrams, palettes.length);
+    if (!shared) return false;
+    grandTour.stop();
+    select(shared.diagram, { view: shared.camera, options: shared.options, palette: shared.palette });
     return true;
   }
 
-  const exhibitControls = setupExhibitControls(exhibitPanel, document.querySelector('#julia-pick-hint'), {
-    getCanvas: () => canvas,
-    requestDraw,
-    invalidateRaster() {
-      classicRenderer?.cancel();
-      rasterFrameReady = false;
-    },
-    previewMotion,
-    resetView() {
-      rasterFrameReady = false;
-      reset();
-    },
-    moveToLandmark: (landmark) => startTour(null, landmark),
-    prepareJuliaPicking() {
-      userTakesControl();
-      clearPointers();
-    },
-    openJulia,
-    openLimitSet,
-    returnToMandelbrot: () => selectDiagram('mandelbrot', mandelbrotReturn),
-  });
+  function hashOfView() {
+    const hash = encodeSharedView(name, palette, pilot.view, controls.options);
+    return decodeSharedView(hash, diagrams, palettes.length) ? hash : undefined;
+  }
 
-  function moveBy(screenX, screenY, dragging = false) {
-    if (isSolid()) {
-      exhibitControls.rotateSolid(screenX, screenY);
-      return;
-    }
-    if (!isPattern()) {
-      previewMotion(dragging);
-      let scale = worldSpan(diagram, width / height) * 2 ** -classicView.phase;
-      if (comparingDla()) {
-        const [panel] = dlaPanels(width, height);
-        scale *= height / Math.max(1, Math.min(panel.width, panel.height));
-      }
-      classicView.x += toViewFixed(screenX * scale);
-      classicView.y += toViewFixed(screenY * scale / diagrams[diagram].yScale);
-      if (dragPreview && isRaster()) {
-        // Start the worker while handling the drag. Its queue already coalesces busy frames.
-        drawInput();
-      } else {
-        requestDraw();
-      }
-      return;
-    }
-    const scale = 2 ** -patternView.phase;
-    patternView.x += toPatternFixed(screenX * scale);
-    patternView.y += toPatternFixed(screenY * scale);
+  function choosePalette(next) {
+    choice = next;
+    writePreference('palette', choice);
+    picture.fade();
+    showPalette();
+    address.update();
     requestDraw();
   }
 
-  function zoomAt(delta, screenX, screenY) {
-    if (!isPattern()) {
-      const view = classicView;
-      let next = view.level < 0n
-        ? Math.max(Number(classicMinLevel - view.level), view.phase + delta)
-        : view.phase + delta;
-      const maxLevel = diagrams[diagram].maxLevel;
-      if (maxLevel !== undefined) next = Math.min(Number(maxLevel - view.level), next);
-      if (automatic && delta > 0 && next <= view.phase) setAuto(false);
-      const whole = Math.floor(next);
-      const step = BigInt(whole);
-      const nextLevel = view.level + step;
-      const nextPhase = next - whole;
-      if (autoFocus) {
-        const [focusX, focusY] = diagrams[diagram].focus;
-        view.x = (focusX << nextLevel) - toViewFixed(autoFocus.x * 2 ** -nextPhase);
-        view.y = (focusY << nextLevel) - toViewFixed(autoFocus.y * 2 ** -nextPhase);
-      } else {
-        const shift = worldSpan(diagram, width / height) * (2 ** -view.phase - 2 ** -next);
-        view.x = (view.x + toViewFixed(screenX * shift)) << step;
-        view.y = (view.y + toViewFixed(screenY * shift / diagrams[diagram].yScale)) << step;
-      }
-      view.level = nextLevel;
-      view.phase = nextPhase;
-      previewMotion();
-      requestDraw();
-      return;
-    }
-    const view = patternView;
-    const next = view.phase + delta;
-    const shift = 2 ** -view.phase - 2 ** -next;
-    const whole = Math.floor(next);
-    view.x = (view.x + toPatternFixed(screenX * shift)) << BigInt(whole);
-    view.y = (view.y + toPatternFixed(screenY * shift)) << BigInt(whole);
-    view.level += BigInt(whole);
-    view.phase = next - whole;
-    requestDraw();
+  function showPalette() {
+    palette = paletteOf(name);
+    applyTheme(palettes[palette]);
+    palettePicker.show(choice, suited());
+    lens.update();
   }
 
-  const autoButton = document.querySelector('[data-action="auto"]');
-  function setAuto(value) {
-    // Only one of the tour, automatic zoom, and manual input moves the camera.
-    if (value) userTakesControl();
-    automatic = value;
-    lastTime = 0;
-    autoFocus = undefined;
-    if (value && !isPattern() && (classicView.level < 0n || (classicView.level === 0n && classicView.phase === 0))) {
-      const [focusX, focusY] = diagrams[diagram].focus;
-      const { x, y, level, phase } = classicView;
-      autoFocus = {
-        x: fromViewFixed((focusX << level) - x) * 2 ** phase,
-        y: fromViewFixed((focusY << level) - y) * 2 ** phase,
-      };
-    }
-    autoButton.setAttribute('aria-pressed', String(value));
+  const complex = (re, im, digits) => `${re.toFixed(digits)} ${im < 0 ? '−' : '+'} ${Math.abs(im).toFixed(digits)}i`.replace('-', '−');
+
+  // The exhibit that belongs to a point of the stage: the Julia set of a point of the
+  // Mandelbrot set, or the limit set of the group at a point of the Maskit slice, inside of it.
+  function exhibitAt([x, y]) {
+    const { x: cx, y: cy, level } = panView(pilot.view, pilot.camera, x, y), scale = 2 ** Number(level);
+    const re = fromViewFixed(cx) / scale, im = fromViewFixed(cy) / scale;
+    const digits = Math.min(8, Math.max(3, Math.ceil(2.6 + 0.3 * zoomLevel(pilot.view))));
+    if (name === 'mandelbrot') return { name: 'julia', options: { x: cx, y: cy, level }, text: `c = ${complex(re, im, digits)}` };
+    const mu = [re, im + maskitCenter];
+    if (!insideMaskitSlice(mu)) return undefined;
+    // The slice repeats with period 2 in Re μ, so keep Re μ within (−1, 1].
+    const { mx, my } = diagrams.kleinian.options;
+    const limited = (value, { min, max }) => Math.max(min, Math.min(max, Math.round(value * kleinianScale)));
+    return {
+      name: 'kleinian', text: `μ = ${complex(...mu, digits)}`,
+      options: { preset: kleinianSliceChoice, mx: limited(mu[0] - 2 * Math.round(mu[0] / 2), mx), my: limited(mu[1], my) },
+    };
+  }
+
+  function openPoint(point) {
+    const found = exhibitAt(point), from = { view: pilot.view };
+    if (!found) return false;
+    ignoreSecondClick();
+    grandTour.stop();
+    address.leave();
+    if (name === 'mandelbrot') origin = from;
+    select(found.name, { options: found.options });
+    return true;
+  }
+
+  // The second click of a double click must not reach what the first one has brought up.
+  let ignoring = false;
+  const ignoreSecondClick = () => { ignoring = true; };
+  for (const type of ['mousedown', 'click', 'dblclick']) {
+    window.addEventListener(type, (event) => {
+      if (type === 'mousedown' && event.detail < 2) ignoring = false;
+      if (!ignoring || event.detail < 2) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+
+  // Moving ---------------------------------------------------------------------------------
+
+  // Input on the picture ends whatever moves it.
+  function takeOver() {
+    dismissPassing?.();
+    grandTour.stop();
+    pilot.stop();
+    showMotion();
     requestDraw();
   }
 
   function reset() {
-    zoomAnimation = undefined;
-    stopPreview();
-    classicRenderer?.cancel();
-    patternView = initialPatternView();
-    classicView = initialClassicView(diagram);
-    stopTour();
-    setAuto(false);
-  }
-
-  function resetCamera() {
     grandTour.stop();
-    if (isSolid()) exhibitControls.resetSolidOrientation();
-    reset();
+    const view = openingView = initialClassicView(name, controls.options), target = { ...view, zoom: zoomLevel(view) };
+    if (Math.abs(zoomLevel(pilot.view) - target.zoom) > 14) {
+      // From far away, the opening view fades in instead.
+      picture.fade();
+      pilot.show(name, view);
+    } else pilot.visit(target, { most: longestReset, ...solid() && turning() });
+    drawInput();
   }
 
-  function updateTourControls() {
-    for (const [index, button] of highlightButtons.entries()) {
-      button.textContent = diagrams[diagram].highlights[index].label;
-      button.setAttribute('aria-pressed', String(tour?.index === index));
-    }
-    if (!tour && document.activeElement === tourButton) highlightButtons[0].focus();
-    // During the grand tour its own pause button holds the camera move too.
-    tourButton.hidden = !tour || grandTour.active;
-    tourButton.textContent = tour?.paused ? '移動を再開' : '一時停止';
-  }
-
-  function stopTour() {
-    if (!tour) return;
-    tour = undefined;
-    // Drop an in-flight preview so the stopped view is drawn next.
-    classicRenderer?.cancel();
-    updateTourControls();
-    requestDraw();
-  }
-
-  function startTour(index, landmark = diagrams[diagram].highlights[index]) {
-    if (unavailable) return;
-    takeControl();
-    stopPreview();
-    clearPointers();
-    if (isSolid()) exhibitControls.aimSolidAtHighlight(index);
-    const aspect = width / height;
-    const pattern = isPattern();
-    const span = pattern ? 1 : worldSpan(diagram, aspect);
-    const { x: targetX, y: targetY, zoom } = landmark;
-    const fixed = pattern ? toPatternFixed : toViewFixed;
-    const yAtLandmark = typeof targetY === 'function' ? targetY(exhibitControls.options) : targetY;
-    const target = { x: fixed(targetX), y: fixed(yAtLandmark), zoom };
-    const plan = planTour(currentView(), target, span * Math.min(1, aspect), pattern ? patternUnit : viewUnit);
-    tour = { plan, index, elapsed: reducedMotion?.matches ? plan.duration : 0, paused: false };
-    updateTourControls();
-    requestDraw();
-  }
-
-  function takeControl() {
-    zoomAnimation = undefined;
-    if (automatic) setAuto(false);
-    stopTour();
-  }
-
-  // Input from the person also ends the grand tour, which moves the camera itself.
-  function userTakesControl() {
-    grandTour.stop();
-    takeControl();
-  }
-
-  async function visitGrandTourStop(stop) {
-    if (stop.diagram !== diagram) await selectDiagram(stop.diagram);
-    if (grandTour.current !== stop) return;
-    if (unavailable) {
-      // Show the failure for a while, then go on to the next stop.
-      grandTour.arrived();
-      return;
-    }
-    startTour(stop.index);
-    if (grandTour.paused && tour) tour.paused = true;
-  }
-
-  function updateGrandTourControls() {
-    const { active, paused, current } = grandTour;
-    grandTourButton.setAttribute('aria-pressed', String(active));
-    grandTourButton.textContent = active ? 'めぐりを終える' : 'めぐりを始める';
-    grandTourPauseButton.hidden = !active;
-    grandTourSkipButton.hidden = !active;
-    grandTourPauseButton.textContent = paused ? '再開' : '一時停止';
-    if (!active && grandTourPanel.contains(document.activeElement) && document.activeElement.hidden) grandTourButton.focus();
-    if (active) {
-      const exhibit = diagrams[current.diagram];
-      const place = `${exhibit.label}：${exhibit.highlights[current.index].label}`;
-      grandTourStatus.textContent = `${grandTour.position + 1} / ${grandTour.total}　${place}${paused ? '（一時停止中）' : ''}`;
-    } else grandTourStatus.textContent = grandTourIntro;
-    if (active && tour && tour.paused !== paused) {
-      tour.paused = paused;
-      tour.start = undefined;
-      if (paused && !isPattern()) classicRenderer.cancel();
-      requestDraw();
-    }
-    updateTourControls();
-  }
-
-  const grandTour = createGrandTour({ stops: planGrandTour(), visit: visitGrandTourStop, onChange: updateGrandTourControls });
-  grandTourButton.onclick = () => {
-    if (grandTour.active) grandTour.stop();
-    else grandTour.start(diagram);
-  };
-  grandTourPauseButton.onclick = () => grandTour.togglePause();
-  grandTourSkipButton.onclick = () => grandTour.skip();
-
-  function manualZoom(delta, [anchorX, anchorY] = [0, 0]) {
-    userTakesControl();
-    zoomAt(delta, anchorX, anchorY);
-  }
-
-  function animateZoom(delta) {
-    const remaining = zoomAnimation ? zoomAnimation.delta - zoomAnimation.applied : 0;
-    userTakesControl();
-    if (reducedMotion?.matches) zoomAt(delta + remaining, 0, 0);
-    else {
-      zoomAnimation = { delta: delta + remaining, applied: 0 };
-      requestDraw();
-    }
-  }
-
-  stage.addEventListener('wheel', (event) => {
-    if (event.target !== canvas) return;
-    event.preventDefault();
-    if (unavailable) return;
-    const unitSize = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
-    const delta = Math.max(-1.4, Math.min(1.4, -event.deltaY * unitSize / 380));
-    manualZoom(delta, screenPoint(event.clientX, event.clientY));
-    // Start the work here so the new view can reach the next presentation frame.
-    if (diagrams[diagram].drawOnInput || comparingDla()) drawInput();
-  }, { passive: false });
-
-  function clearPointers() {
-    for (const id of pointers.keys()) {
-      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-    }
-    pointers.clear();
-    canvas.classList.remove('dragging');
-  }
-
-  function gesture() {
-    const [first, second] = pointers.values();
-    if (!second) return { x: first.clientX, y: first.clientY, distance: 0 };
+  // How a solid turns on the way to a highlight, or back to its first side.
+  function turning(sight) {
+    const { options } = controls, aim = controls.aim(sight), from = { yaw: options.yaw, pitch: options.pitch };
+    // The shorter way round.
+    const around = (aim.yaw - from.yaw + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
     return {
-      x: (first.clientX + second.clientX) / 2,
-      y: (first.clientY + second.clientY) / 2,
-      distance: Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)),
+      least: 900,
+      onWay(share) {
+        const yaw = from.yaw + around * share;
+        options.yaw = share === 1 ? aim.yaw : yaw - 2 * Math.PI * Math.round(yaw / (2 * Math.PI));
+        options.pitch = from.pitch + (aim.pitch - from.pitch) * share;
+        address.update();
+      },
     };
   }
 
-  stage.addEventListener('pointerdown', (event) => {
-    if (event.target !== canvas || event.button !== 0 || pointers.size >= 2 || unavailable) return;
-    if (exhibitControls.pickingJulia) return;
-    userTakesControl();
-    pointers.set(event.pointerId, event);
-    canvas.setPointerCapture(event.pointerId);
-    canvas.classList.add('dragging');
-  });
-  stage.addEventListener('click', (event) => {
-    if (exhibitControls.pickingJulia && event.target === canvas && !unavailable) {
-      exhibitControls.pickJulia(screenPoint(event.clientX, event.clientY));
-    }
-  });
-  stage.addEventListener('pointermove', (event) => {
-    if (!pointers.has(event.pointerId)) return;
-    const before = gesture();
-    pointers.set(event.pointerId, event);
-    const after = gesture();
-    const vertical = (after.y - before.y) / height;
-    const invertVertical = isSolid() && event.pointerType === 'mouse' && !after.distance;
-    moveBy((before.x - after.x) / height, invertVertical ? -vertical : vertical, !after.distance);
-    if (after.distance) {
-      const delta = Math.max(-4, Math.min(4, Math.log2(after.distance / before.distance)));
-      zoomAt(delta, ...screenPoint(after.x, after.y));
-    }
-    // These Canvas drawings are cheap to submit once with the combined pan and pinch.
-    if (diagrams[diagram].drawOnInput === 'always') drawInput();
-  });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    stage.addEventListener(type, (event) => {
-      pointers.delete(event.pointerId);
-      if (!pointers.size) canvas.classList.remove('dragging');
-    });
-  }
-
-  stage.addEventListener('keydown', (event) => {
-    if (event.target !== canvas || unavailable) return;
-    if (exhibitControls.pickingJulia && (event.key === 'Enter' || event.key === 'Escape')) {
-      event.preventDefault();
-      if (event.key === 'Enter') exhibitControls.pickJulia([0, 0]);
-      else exhibitControls.cancelJuliaPicking();
-      return;
-    }
-    const direction = { ArrowLeft: [-0.09, 0], ArrowRight: [0.09, 0], ArrowUp: [0, 0.09], ArrowDown: [0, -0.09] }[event.key];
-    if (Array.isArray(direction)) {
-      userTakesControl();
-      moveBy(...direction);
-    } else if (event.key === '+' || event.key === '=') manualZoom(0.5);
-    else if (event.key === '-') manualZoom(-0.5);
-    else if (event.key === '0') resetCamera();
-    else return;
-    event.preventDefault();
-  });
-
-  document.querySelector('[data-action="in"]').onclick = () => animateZoom(0.5);
-  document.querySelector('[data-action="out"]').onclick = () => animateZoom(-0.5);
-  document.querySelector('[data-action="reset"]').onclick = resetCamera;
-  autoButton.onclick = () => setAuto(!automatic);
-  autoSpeedInput.oninput = () => {
-    const speed = autoSpeedInput.value;
-    autoSpeedReadout.textContent = `${speed}×`;
-    autoSpeedInput.setAttribute('aria-valuetext', `標準速度の${speed}倍`);
-  };
-  for (const [index, button] of highlightButtons.entries()) {
-    button.onclick = () => {
-      grandTour.stop();
-      startTour(index);
-    };
-  }
-  tourButton.onclick = () => {
-    if (!tour) return;
-    tour.paused = !tour.paused;
-    tour.start = undefined;
-    if (tour.paused && !isPattern()) classicRenderer.cancel();
-    updateTourControls();
-    requestDraw();
-  };
-  async function selectDiagram(name, shared) {
-    setControlsEnabled(false);
-    if (name !== 'julia') mandelbrotReturn = undefined;
-    diagram = name;
-    classicCanvas.hidden = isPattern();
-    // Let the compositor update these drawings independently of the surrounding UI.
-    classicCanvas.style.willChange = diagrams[name].ownLayer ? 'transform' : '';
-    const { label, english, detail } = diagrams[diagram];
-    document.querySelector('#diagram-name').textContent = label;
-    document.querySelector('#diagram-english').textContent = english;
-    document.querySelector('#diagram-detail').textContent = detail;
-    for (const button of diagramButtons) button.setAttribute('aria-pressed', String(button.dataset.diagram === diagram));
-    reset();
-    rasterFrameReady = false;
-    if (shared) {
-      setPalette(shared.palette);
-      setView(shared.camera);
-    }
-    exhibitControls.select(name, shared?.options, Boolean(mandelbrotReturn));
-    updateTourControls();
-    await prepareView();
-    if (diagrams[diagram].previewOnSelect) previewMotion();
-    if (!unavailable && !reducedMotion?.matches) {
-      const surface = isPattern() ? canvas : classicCanvas;
-      surface.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 180, easing: 'ease-in-out' });
-    }
-  }
-
-  const { buttons: diagramButtons, remember: rememberDiagram } = setupDiagramPicker(
-    diagramPicker, document.querySelector('#diagram-filter'), diagram, (name) => {
-      grandTour.stop();
-      if (name !== diagram) selectDiagram(name);
-    });
-
-  const paletteButtons = buttons.filter((button) => button.dataset.palette !== undefined);
-  function setPalette(next) {
-    palette = next;
-    for (const button of paletteButtons) {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.palette) === palette));
-    }
+  function visitSight(index, more) {
+    const sight = diagrams[name].highlights[index];
+    if (!sight || picture.failed) return;
+    dismissPassing?.();
+    pilot.stop();
+    pilot.visit(sightTarget(sight, controls.options, pilot.camera), { index, ...solid() && turning(sight), ...more });
+    showMotion();
     requestDraw();
   }
 
-  for (const selected of paletteButtons) {
-    selected.onclick = () => setPalette(Number(selected.dataset.palette));
+  function chooseSight(index) {
+    if (pilot.motion === 'tour' && pilot.destination === index && !grandTour.active) togglePause();
+    else {
+      grandTour.stop();
+      controls.stop();
+      visitSight(index);
+      closeSheet();
+    }
   }
 
-  setupSharing({
-    sharedView: () => [diagram, palette, currentView(), exhibitControls.options],
-    pngSurface() {
-      if (isRaster() && (!rasterFrameReady || (diagram === 'logisticBifurcation' && !classicRenderer.hasNativePixels))) return;
-      if (isPattern()) drawPattern();
-      if (diagrams[diagram].trajectory) classicRenderer.draw(diagram, classicView, palette, false, false, exhibitControls.renderOptions);
-      return isPattern() ? canvas : classicCanvas;
+  function togglePause() {
+    if (grandTour.active) grandTour.togglePause();
+    else if (['auto', 'tour'].includes(pilot.motion)) {
+      pilot.setPaused(!pilot.paused);
+      showMotion();
+      requestDraw();
+    } else controls.togglePlaying();
+  }
+
+  function toggleAuto() {
+    if (pilot.motion === 'auto') return pilot.paused ? togglePause() : takeOver();
+    takeOver();
+    const { level, phase } = pilot.view;
+    // From elsewhere than the opening view it goes for what is in sight.
+    const outside = level < 0n || (level === 0n && phase === 0) || zoomLevel(pilot.view) <= zoomLevel(initialClassicView(name, controls.options)) + 1e-9;
+    pilot.startAuto(outside ? zoomTarget(name, controls.options) : undefined);
+    closeSheet();
+    showMotion();
+    requestDraw();
+  }
+
+  function showGrandTour() {
+    const { active, paused, current } = grandTour, bar = element('tour-bar');
+    const button = action('grand-tour');
+    button.setAttribute('aria-pressed', String(active));
+    keepAwake(active && !paused);
+    const focused = bar.contains(document.activeElement);
+    bar.hidden = !active;
+    if (focused && !active) focusOn(button, action('more'), surface);
+    if (active) {
+      const { label: title, highlights } = diagrams[current.diagram];
+      const [main, side, count] = element('grand-tour-status').children;
+      setText(main, title);
+      setText(side, highlights[current.index].label);
+      setText(count, `${grandTour.position + 1} / ${grandTour.total}`);
+      const pause = action('grand-tour-pause');
+      pause.setAttribute('aria-label', paused ? '続ける' : '一時停止');
+      setIcon(pause.querySelector('svg'), paused ? 'play' : 'pause');
+      if (pilot.motion === 'tour' && pilot.paused !== paused) pilot.setPaused(paused);
+    }
+    if (name) showMotion();
+    requestDraw();
+  }
+
+  const gestures = setupGestures(surface, {
+    picking: () => controls.picking,
+    frame(clientX, clientY) {
+      const { left, top } = stage.getBoundingClientRect();
+      if (comparing()) {
+        // Each of the three clusters has a picture of its own.
+        const panels = dlaPanels(width, height), localX = clientX - left, localY = clientY - top;
+        const panel = panels.find(({ x, y, width, height }) => localX >= x && localX < x + width && localY >= y && localY < y + height) ?? panels[1];
+        return { x: left + panel.x + panel.width / 2, y: top + panel.y + panel.height / 2, size: Math.max(1, Math.min(panel.width, panel.height)) };
+      }
+      return { x: left + width / 2, y: top + height / 2, size: height };
+    },
+    onGrab() {
+      if (!controls.picking) takeOver();
+    },
+    onPan(x, y, mouse) {
+      // A mouse turns a solid as if it were held in front; a finger moves its near side.
+      pilot.pan(x, solid() && mouse ? -y : y);
+      drawInput();
+      telling = false;
+    },
+    onGlide(x, y, mouse) {
+      pilot.glide(x, solid() && mouse ? -y : y);
+      requestDraw();
+    },
+    onZoom(levels, x, y) {
+      pilot.zoom(levels, ...place(x, y));
+      drawInput();
+    },
+    onSpin(pace, x, y) {
+      pilot.spin(pace, ...place(x, y));
+      requestDraw();
+    },
+    onWheel(levels, x, y) {
+      grandTour.stop();
+      pilot.zoomToward(levels, ...place(x, y));
+      drawInput();
+    },
+    onStep(levels, x, y) {
+      if (controls.picking) return;
+      grandTour.stop();
+      pilot.zoomSmoothly(levels, ...place(x, y), 320);
+      drawInput();
+    },
+    onTap(x, y) {
+      if (controls.picking) controls.pick([x, y]);
     },
   });
 
-  function setControlsEnabled(enabled) {
-    for (const button of [...buttons, ...diagramButtons]) button.disabled = !enabled;
-    exhibitControls.setEnabled(enabled);
-    autoSpeedInput.disabled = !enabled;
-    recording.setReady(enabled);
+  // A solid stays in the middle.
+  const place = (x, y) => solid() ? [0, 0] : [x, y];
+
+  // Controls -------------------------------------------------------------------------------
+
+  const closeSheet = () => showSheet(undefined);
+  const topicButton = (topic) => document.querySelector(`[data-show="${topic}"]`);
+
+  function cancelPicking() {
+    controls.stopPicking();
+    focusOn(document.querySelector('#exhibit-controls [data-action$="-pick"]'), surface);
   }
 
-  function discardClassicRenderer() {
-    classicRenderer?.dispose();
-    classicRenderer = undefined;
-    rasterFrameReady = false;
-    rasterRecordingSource = undefined;
-    const replacement = classicCanvas.cloneNode();
-    classicCanvas.replaceWith(replacement);
-    classicCanvas = replacement;
-  }
-
-  function showFailure(error) {
-    console.error(error);
-    unavailable = true;
-    exhibitControls.stopAnimations();
-    takeControl();
-    stopPreview();
-    clearPointers();
-    if (isPattern()) {
-      if (renderer?.dispose) useWebGL = false;
-      renderer?.dispose?.();
-      renderer = undefined;
-    } else {
-      discardClassicRenderer();
+  // On small screens a part of the label opens below the picture.
+  function showSheet(topic) {
+    const last = room.dataset.sheet, panel = element('panel');
+    if (topic === last) return;
+    const focused = panel.contains(document.activeElement);
+    if (topic) room.dataset.sheet = topic;
+    else delete room.dataset.sheet;
+    for (const button of document.querySelectorAll('[data-show]')) {
+      button.setAttribute('aria-expanded', String(button.dataset.show === topic));
     }
-    setControlsEnabled(false);
-    if (isSolid()) {
-      for (const button of diagramButtons) button.disabled = false;
-      messageText.textContent = diagrams[diagram].trajectory
-        ? `${diagrams[diagram].label}を描画できませんでした。再試行するか、別の図形を選べます。`
-        : `${diagrams[diagram].label}を描画できませんでした。WebGL 2を利用できる環境で再試行するか、別の図形を選べます。`;
-    } else messageText.textContent = 'フラクタルを描画できませんでした。';
-    message.hidden = false;
-    retryButton.hidden = false;
+    if (topic) {
+      panel.scrollTop = 0;
+      focusOn(panel);
+    } else if (focused) focusOn(topicButton(last));
   }
 
-  async function prepareView() {
-    const focusRetry = document.activeElement === retryButton;
-    retryButton.disabled = true;
-    try {
-      if (isPattern() && !renderer) {
-        let nextCanvas = canvas.cloneNode();
-        const contextLost = (event) => {
-          if (canvas !== event.currentTarget) return;
-          useWebGL = false;
-          if (isPattern()) showFailure(new Error('Pattern canvas context lost'));
-          else {
-            renderer?.dispose?.();
-            renderer = undefined;
-          }
-        };
-        if (useWebGL) {
-          try {
-            renderer = await createWebGLRenderer(nextCanvas);
-            nextCanvas.addEventListener('webglcontextlost', contextLost);
-          } catch (error) {
-            console.warn('Using Canvas 2D after WebGL initialization failed.', error);
-            nextCanvas = canvas.cloneNode();
-          }
-        }
-        renderer ??= createCanvasRenderer(nextCanvas);
-        nextCanvas.addEventListener('contextlost', contextLost);
-        canvas.replaceWith(nextCanvas);
-        canvas = nextCanvas;
-      }
-      if (!isPattern() && !classicRenderer) {
-        classicRenderer = createClassicRenderer(classicCanvas, showFailure, (source = classicCanvas) => {
-          if (!isRaster()) return;
-          rasterFrameReady = true;
-          rasterRecordingSource = source;
-          recording.capture(source);
-        }, (measures) => exhibitControls.showDlaMeasure(measures));
-        classicCanvas.addEventListener('contextlost', (event) => {
-          if (classicCanvas !== event.currentTarget) return;
-          if (isPattern()) discardClassicRenderer();
-          else showFailure(new Error('Classic canvas context lost'));
-        });
-      }
-      unavailable = false;
-      setControlsEnabled(true);
-      message.hidden = true;
-      retryButton.hidden = true;
-      resize(true);
-      if (focusRetry && !unavailable) canvas.focus();
-    } catch (error) {
-      showFailure(error);
-    } finally {
-      retryButton.disabled = false;
-    }
+  function showPanel(open) {
+    room.dataset.panel = open ? 'open' : 'closed';
+    action('panel').setAttribute('aria-expanded', String(open));
   }
 
-  retryButton.onclick = prepareView;
-  new ResizeObserver(() => resize()).observe(stage);
-  function restoreSharedView() {
-    const shared = decodeSharedView(location.hash, diagrams, palettes.length);
-    if (shared) {
+  function toggleMenu(open = !element('tools').classList.contains('open')) {
+    const tools = element('tools');
+    // A dialog gives the focus back to where it was, so the menu must not keep it.
+    if (!open && tools.classList.contains('open') && tools.contains(document.activeElement)) focusOn(action('more'));
+    tools.classList.toggle('open', open);
+    action('more').setAttribute('aria-expanded', String(open));
+  }
+
+  const commands = {
+    reset,
+    auto: toggleAuto,
+    catalogue: () => catalogue.open(),
+    nameplate: () => catalogue.open(),
+    previous: () => openNeighbor(-1),
+    next: () => openNeighbor(1),
+    save: () => saving.open(),
+    record: () => recording.toggle(),
+    share: () => sharing.open(),
+    fullscreen: () => fullscreen.toggle(),
+    help: () => element('help-dialog').showModal(),
+    more: () => toggleMenu(),
+    pause: togglePause,
+    panel() {
+      if (fullscreen.active) return;
+      // On small screens there are parts of it to open instead.
+      if (isShown(topicButton('about'))) return showSheet(room.dataset.sheet ? undefined : 'about');
+      const open = room.dataset.panel === 'closed';
+      if (!open && element('panel').contains(document.activeElement)) focusOn(action('panel'));
+      showPanel(open);
+      writePreference('panel', open);
+    },
+    palette() {
+      choosePalette((palette + 1) % palettes.length);
+      notify(`配色：${palettes[palette].label}`, { time: 1800 });
+    },
+    'grand-tour'() {
+      if (grandTour.active) grandTour.stop();
+      else {
+        controls.stopPicking();
+        controls.stop();
+        closeSheet();
+        address.leave();
+        grandTour.start(name);
+      }
+    },
+    'grand-tour-pause': () => grandTour.togglePause(),
+    'grand-tour-skip': () => grandTour.skip(),
+    'grand-tour-stop': () => grandTour.stop(),
+    retry() {
+      failure.hidden = true;
+      picture.retry();
+      surface.focus({ preventScroll: true });
+    },
+    sight: chooseSight,
+    zoom(direction) {
+      if (atLimit(direction)) return tellLimit(direction);
       grandTour.stop();
-      rememberDiagram(shared.diagram);
-      mandelbrotReturn = undefined;
-      return selectDiagram(shared.diagram, shared);
+      pilot.zoomSmoothly(direction * zoomStep);
+      drawInput();
+    },
+    move([x, y], far) {
+      moveBy(x * keyStep * (far ? 4 : 1), y * keyStep * (far ? 4 : 1));
+    },
+    left: () => moveBy(-buttonMove, 0),
+    right: () => moveBy(buttonMove, 0),
+    up: () => moveBy(0, buttonMove),
+    down: () => moveBy(0, -buttonMove),
+  };
+
+  function moveBy(x, y) {
+    grandTour.stop();
+    pilot.slide(x, y);
+    drawInput();
+  }
+
+  room.addEventListener('click', ({ target }) => {
+    const button = target.closest('[data-action], [data-show]');
+    if (!button || button.disabled) {
+      if (!target.closest('.tools')) toggleMenu(false);
+      return;
+    }
+    const { action, show } = button.dataset;
+    if (action !== 'more') toggleMenu(false);
+    if (show) showSheet(room.dataset.sheet === show ? undefined : show);
+    else commands[action]?.();
+  });
+
+  for (const type of ['input', 'click']) {
+    element('exhibit-controls').addEventListener(type, ({ target }) => {
+      if (target.closest('button, input, select')) grandTour.stop();
+    });
+  }
+
+  // The two zoom buttons make a step, or zoom on while they are held.
+  for (const [key, direction] of [['in', 1], ['out', -1]]) {
+    const button = action(key);
+    let timer, held;
+    const let_go = () => {
+      clearTimeout(timer);
+      if (held && pilot.motion === 'cruise') takeOver();
+    };
+    button.addEventListener('pointerdown', ({ button, pointerType, ctrlKey }) => {
+      if (button !== 0 || (pointerType === 'mouse' && ctrlKey)) return;
+      held = false;
+      timer = setTimeout(() => {
+        held = true;
+        takeOver();
+        pilot.cruise(direction * holdSpeed);
+        requestDraw();
+      }, 350);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, let_go);
+    window.addEventListener('blur', let_go);
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
+    button.addEventListener('click', ({ detail }) => {
+      // The click after a hold is no step. A click by the keyboard has no detail.
+      if (!held || !detail) commands.zoom(direction);
+      held = false;
+    });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || dialogOpen()) return;
+    const { target, key } = event;
+    if (key === 'Escape') {
+      if (controls.picking) cancelPicking();
+      else if (element('tools').classList.contains('open')) toggleMenu(false);
+      else if (room.dataset.sheet) closeSheet();
+      else if (!fullscreen.leave() && !grandTour.active) return;
+      else grandTour.stop();
+      event.preventDefault();
+      return;
+    }
+    if (controls.picking && target === surface) {
+      if (key === 'Enter') {
+        event.preventDefault();
+        if (!event.repeat) controls.pick(lens.point);
+        return;
+      }
+      lens.center();
+    }
+    if (target.closest('select, textarea, input:not([type="range"], [type="radio"], [type="checkbox"])')) return;
+    const found = commandOf(event);
+    if (!found || (found.letter && !letters)) return;
+    // The arrows and the space bar keep their meaning on buttons and lists.
+    if (found.place && target !== document.body && target !== surface && target.tabIndex >= 0) return;
+    if (found.sign && !letters && target !== surface) return;
+    event.preventDefault();
+    if (event.repeat && !['zoom', 'move'].includes(found.command)) return;
+    commands[found.command](found.value, found.far);
+  });
+
+  const fillSpeed = setupRange(speedInput);
+  function showSpeed() {
+    fillSpeed();
+    const speed = `${(10 ** speedInput.valueAsNumber).toLocaleString('ja-JP', { maximumSignificantDigits: 2 })}×`;
+    setText(element('auto-speed-value'), speed);
+    speedInput.setAttribute('aria-valuetext', `標準の${speed.slice(0, -1)}倍`);
+  }
+  // The chosen speed stays, also while an exhibit that would flash allows less.
+  let wishedSpeed = speedInput.value;
+  speedInput.addEventListener('input', () => {
+    wishedSpeed = speedInput.value;
+    showSpeed();
+  });
+  function limitSpeed() {
+    speedInput.max = String(Math.round(20 * Math.log10(diagrams[name].maxSpeed ?? 10)) / 20);
+    speedInput.value = wishedSpeed;
+    showSpeed();
+  }
+
+  // The tooltips of the buttons tell the keys.
+  function showKeys() {
+    for (const [[key], text, command] of shortcuts) {
+      const button = command && action(command);
+      if (!button || button.disabled) continue;
+      const name = command === 'auto' ? solid() ? '自動で回す' : '自動ズーム' : command === 'fullscreen' && fullscreen.active ? '全画面を終了' : text;
+      button.title = letters || !/[A-Z]/.test(key) ? `${name}（${key}）` : name;
     }
   }
-  window.addEventListener('hashchange', restoreSharedView);
-  await (restoreSharedView() ?? selectDiagram(diagram));
-  grandTourButton.disabled = false;
+  for (const [name, text] of [['in', '拡大（+）'], ['out', '縮小（−）'], ['previous', '前の図形（[）'], ['next', '次の図形（]）']]) action(name).title = text;
+  for (const [name, text] of [['left', '左へ'], ['right', '右へ'], ['up', '上へ'], ['down', '下へ']]) action(name).title = `${text}動かす`;
+  fillHelp(element('help-content'), {
+    letters,
+    onLetters(value) {
+      letters = value;
+      writePreference('letter-keys', value);
+      showKeys();
+    },
+  });
+
+  // The hint of the first visit goes with the first movement.
+  function hint() {
+    const kind = solid() ? 'solid' : 'flat', seen = readPreference('hints', []);
+    if (seen.includes(kind) || grandTour.active || notice.shown) return;
+    writePreference('hints', [...seen, kind]);
+    const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    dismissPassing = notify(touch
+      ? `1本指で${solid() ? '回転' : '移動'}、2本指で拡大できます。`
+      : `ドラッグで${solid() ? '回転' : '移動'}、ホイールで拡大できます。`, { time: 9000 });
+  }
+
+  // Start ----------------------------------------------------------------------------------
+
+  showPanel(readPreference('panel', true));
+  showSheet(undefined);
+  new ResizeObserver(resize).observe(stage);
+  // Moving the window to another screen can change the pixels without changing the size.
+  (function watchPixels() {
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => {
+      resize();
+      watchPixels();
+    }, { once: true });
+  })();
+  if (!openLink(location.hash)) {
+    select(opening);
+    if (location.hash.length > 1) notify(unreadable);
+  }
+  started = true;
+  new MutationObserver(() => {
+    if (picture.settled) hint();
+  }).observe(stage, { attributeFilter: ['data-state'] });
 }
 
-setupFullscreen(stage, fullscreenButton);
-panelToggle.onclick = () => {
-  const collapsed = document.querySelector('#workspace').classList.toggle('panel-collapsed');
-  panelToggle.setAttribute('aria-expanded', String(!collapsed));
-  panelToggle.textContent = collapsed ? '操作パネルを開く' : '操作パネルを閉じる';
-};
-start().catch((error) => {
-  messageText.textContent = 'フラクタルの描画を開始できませんでした。';
-  message.hidden = false;
+try {
+  explore();
+} catch (error) {
   console.error(error);
-});
+  stage.dataset.state = 'failed';
+  setText(element('failure-text'), 'このブラウザーでは図形を描けません。新しいブラウザーで開いてください。');
+  failure.hidden = false;
+}

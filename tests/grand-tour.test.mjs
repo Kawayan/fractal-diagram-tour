@@ -11,7 +11,7 @@ test('the grand tour visits every highlight once and switches group between stop
   const firstLap = stops.findIndex(({ index }) => index === 1);
   assert(stops.slice(0, firstLap).every(({ index }) => index === 0));
   assert.equal(firstLap, Object.keys(diagrams).length);
-  // The first stops take one exhibit from each group in the picker's order.
+  // The first stops take one exhibit from each group in the order of the groups.
   assert.deepEqual(stops.slice(0, groupOrder.length).map(({ diagram }) => diagrams[diagram].group), groupOrder);
   // Neighbors share a group only once the other groups have run out.
   const groups = new Set(Object.values(diagrams).map(({ group }) => group));
