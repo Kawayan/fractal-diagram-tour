@@ -11,6 +11,11 @@ export const forms = {
   side: { width: 844, height: 390, ratio: 2, touch: true },
 };
 
+// WebGL in software. As in any Chrome without a graphics processor, the rest is drawn by the
+// processor itself: SwiftShader takes five times as long for it and leaves nothing for the page.
+const withoutGpu = ['--use-gl=angle', '--use-angle=swiftshader', '--disable-accelerated-2d-canvas', '--disable-gpu-rasterization'];
+const longestAnswer = 300000; // ms
+
 const defaultChrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 async function launch(executable, args) {
@@ -41,7 +46,7 @@ async function launch(executable, args) {
 // Starts a private Chrome with one page. Returns functions to look at the page and to use
 // it with real input events; `problems` collects its errors and warnings.
 export async function openChrome({ executable = defaultChrome, softwareGl = false, args = [] } = {}) {
-  const { chrome, address, remove } = await launch(executable, [...softwareGl ? ['--use-gl=angle', '--use-angle=swiftshader'] : [], ...args]);
+  const { chrome, address, remove } = await launch(executable, [...softwareGl ? withoutGpu : [], ...args]);
   const socket = new WebSocket(address);
   await once(socket, 'open');
   const waiting = new Map(), listeners = new Set(), problems = [];
@@ -55,6 +60,8 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
     if (id) {
+      // An answer that comes too late belongs to nobody.
+      if (!waiting.has(id)) return;
       const { resolve, reject } = waiting.get(id);
       waiting.delete(id);
       if (error) reject(new Error(error.message));
@@ -73,8 +80,15 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
   });
 
   const cdp = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++lastId;
-    waiting.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      waiting.delete(id);
+      reject(new Error(`Chrome does not answer: ${method}`));
+    }, longestAnswer), id = ++lastId;
+    const end = (settle) => (value) => {
+      clearTimeout(timer);
+      settle(value);
+    };
+    waiting.set(id, { resolve: end(resolve), reject: end(reject) });
     socket.send(JSON.stringify({ id, method, params }));
   });
 
