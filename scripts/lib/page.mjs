@@ -3,6 +3,9 @@ import { diagrams } from '../../src/diagrams/diagram-catalog.js';
 import { palettes } from '../../src/rendering/palettes.js';
 import { decodeSharedView } from '../../src/view/shared-view.js';
 
+// What a page in Chrome has reported, without what Chrome says about drawing in software.
+export const problemsOf = (page) => (page?.problems ?? []).filter((text) => !/favicon|GPU stall|Automatic fallback to software WebGL/.test(text));
+
 // What the checks have in common: a page in Chrome, as openChrome() returns it, with
 // functions that know the explorer.
 export function use(page, url) {
@@ -14,7 +17,11 @@ export function use(page, url) {
     // A change reaches the picture with the next frame, so the state counts only after that.
     async settled(timeout) {
       await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); }));
-      await page.waitFor(() => document.querySelector('#stage').dataset.state === 'settled', { timeout, message: 'A finished picture' });
+      const state = await page.waitFor(() => {
+        const { state } = document.querySelector('#stage').dataset;
+        return ['settled', 'failed'].includes(state) && state;
+      }, { timeout, message: 'A finished picture' });
+      assert.equal(state, 'settled', 'The page has given up the picture');
     },
     box: () => page.evaluate(() => {
       const { x, y, width, height } = document.querySelector('#stage').getBoundingClientRect();
