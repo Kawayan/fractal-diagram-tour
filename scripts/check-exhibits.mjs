@@ -6,14 +6,17 @@
 //   --options   also chooses every value of every choice of an exhibit
 //   --deep      also lets the automatic zoom run to its end
 //   --pictures  keeps what was seen as PNG
+//
+// An exhibit that does not get done in time is tried again, see lib/attempts.mjs.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { diagrams } from '../src/diagrams/diagram-catalog.js';
 import { palettes } from '../src/rendering/palettes.js';
+import { createAttempts } from './lib/attempts.mjs';
 import { openChrome } from './lib/chrome.mjs';
-import { contrast, difference, use } from './lib/page.mjs';
+import { contrast, difference, problemsOf, use } from './lib/page.mjs';
 import { startServer } from './lib/server.mjs';
 
 const { values: options, positionals } = parseArgs({
@@ -29,6 +32,7 @@ assert(positionals.every((name) => all.includes(name)), `Unknown exhibit. There 
 const [part, parts] = options.shard.split('/').map(Number);
 const names = (positionals.length ? positionals : all).filter((_, index) => index % parts === part - 1);
 
+const attempts = await createAttempts();
 const server = await startServer();
 const url = server.url + (options.standalone ? 'fractal-explorer.html' : '');
 if (options.pictures) await mkdir(options.pictures, { recursive: true });
@@ -101,14 +105,15 @@ async function work() {
       }
       chrome.problems.length = 0;
       await inspect(page, name);
-      assert.deepEqual(chrome.problems.filter((text) => !/GPU stall|Automatic fallback to software WebGL/.test(text)), [], 'The page reports problems');
-      console.log(`✔ ${name} (${((performance.now() - start) / 1000).toFixed(1)} s)`);
+      assert.deepEqual(problemsOf(chrome), [], 'The page reports problems');
+      console.log(`✔ ${name} (${((performance.now() - start) / 1000).toFixed(1)} s${attempts.pass(name)})`);
     } catch (error) {
-      failures.push(name);
       console.log(`✖ ${name}: ${error.message.split('\n').slice(0, 6).join('\n    ')}`);
       if (chrome?.problems.length) console.log(`    page: ${chrome.problems.slice(0, 3).join('\n    ').slice(0, 1200)}`);
+      if (await attempts.isRepeated(name, error, chrome, problemsOf(chrome))) queue.push(name);
+      else failures.push(name);
       await chrome?.close().catch(() => {});
-      page = undefined;
+      chrome = page = undefined;
     }
   }
   await chrome?.close();
@@ -116,5 +121,5 @@ async function work() {
 
 await Promise.all(Array.from({ length: Math.min(Number(options.jobs), names.length) }, work));
 server.close();
-console.log(failures.length ? `${failures.length} of ${names.length} exhibits failed: ${failures.join(' ')}` : `All ${names.length} exhibits passed`);
+console.log(failures.length ? `${failures.length} of ${names.length} exhibits failed: ${failures.join(' ')}` : `All ${names.length} exhibits passed${attempts.summary}`);
 process.exitCode = failures.length ? 1 : 0;

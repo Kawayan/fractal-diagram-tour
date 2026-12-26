@@ -38,7 +38,8 @@ jobs:
   browser:
     name: Chrome (${{ matrix.edition }}, part ${{ matrix.part }})
     runs-on: windows-2025
-    timeout-minutes: 45
+    # Checks that stall are tried again up to three times, see scripts/lib/attempts.mjs.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

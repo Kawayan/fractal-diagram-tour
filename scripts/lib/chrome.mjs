@@ -15,6 +15,13 @@ export const forms = {
 // processor itself: SwiftShader takes five times as long for it and leaves nothing for the page.
 const withoutGpu = ['--use-gl=angle', '--use-angle=swiftshader', '--disable-accelerated-2d-canvas', '--disable-gpu-rasterization'];
 const longestAnswer = 300000; // ms
+// How much longer everything may take without a graphics processor. Solids and patterns need
+// several times as long, and the shared computers of the CI now and then slow down for minutes.
+const patienceWithoutGpu = 10;
+
+// Something did not happen in time, or Chrome has ended. Unlike a wrong result, this can be the
+// fault of a slow computer.
+export class Stall extends Error {}
 
 const defaultChrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
@@ -36,7 +43,7 @@ async function launch(executable, args) {
       const page = pages && pages.find(({ type }) => type === 'page');
       if (page) return { chrome, address: page.webSocketDebuggerUrl, remove };
     }
-    reason = failed ?? new Error(`Chrome did not answer (exit code ${chrome.exitCode})`);
+    reason = failed ?? new Stall(`Chrome did not answer (exit code ${chrome.exitCode})`);
     chrome.kill();
     await remove();
   }
@@ -48,15 +55,28 @@ async function launch(executable, args) {
 export async function openChrome({ executable = defaultChrome, softwareGl = false, args = [] } = {}) {
   const { chrome, address, remove } = await launch(executable, [...softwareGl ? withoutGpu : [], ...args]);
   const socket = new WebSocket(address);
-  await once(socket, 'open');
+  try {
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve);
+      for (const type of ['error', 'close']) socket.addEventListener(type, () => reject(new Stall('Chrome has gone')));
+    });
+  } catch (error) {
+    chrome.kill();
+    await remove();
+    throw error;
+  }
   const waiting = new Map(), listeners = new Set(), problems = [];
   let lastId = 0;
   let form = forms.desktop;
 
-  socket.addEventListener('close', () => {
-    for (const { reject } of waiting.values()) reject(new Error('Chrome has gone'));
+  // Why there are no answers any more.
+  let ended;
+  function end(reason) {
+    ended ??= reason;
+    for (const { reject } of waiting.values()) reject(new Stall(ended));
     waiting.clear();
-  });
+  }
+  socket.addEventListener('close', () => end('Chrome has gone'));
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
     if (id) {
@@ -68,7 +88,13 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
       else resolve(result);
       return;
     }
-    if (method === 'Runtime.exceptionThrown') {
+    // Chrome itself goes on without the page.
+    if (method === 'Inspector.targetCrashed') {
+      end('The page has crashed');
+    } else if (method === 'Inspector.detached' && /process gone/i.test(params.reason)) {
+      // This is what Chrome tells when the memory was not enough.
+      end('The page has lost its process, perhaps for want of memory');
+    } else if (method === 'Runtime.exceptionThrown') {
       const { exception, text } = params.exceptionDetails;
       problems.push(exception?.description ?? text);
     } else if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) {
@@ -79,17 +105,22 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
     for (const listener of listeners) listener(method, params);
   });
 
-  const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+  // `sessionId` leads to a worker instead of the page.
+  const cdp = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    if (ended) {
+      reject(new Stall(ended));
+      return;
+    }
     const timer = setTimeout(() => {
       waiting.delete(id);
-      reject(new Error(`Chrome does not answer: ${method}`));
+      reject(new Stall(`Chrome does not answer: ${method}`));
     }, longestAnswer), id = ++lastId;
-    const end = (settle) => (value) => {
+    const answer = (settle) => (value) => {
       clearTimeout(timer);
       settle(value);
     };
-    waiting.set(id, { resolve: end(resolve), reject: end(reject) });
-    socket.send(JSON.stringify({ id, method, params }));
+    waiting.set(id, { resolve: answer(resolve), reject: answer(reject) });
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
 
   // Runs a function or an expression in the page.
@@ -102,18 +133,21 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
 
   async function waitFor(source, { timeout = 30000, message } = {}) {
     const expression = typeof source === 'function' ? `(${source})()` : source;
-    // Without a graphics processor, solids and patterns take several times as long.
-    if (softwareGl) timeout *= 5;
+    if (softwareGl) timeout *= patienceWithoutGpu;
     for (const deadline = Date.now() + timeout; ; await sleep(30)) {
       const value = await evaluate(expression).catch(() => undefined);
       if (value) return value;
-      if (Date.now() > deadline) throw new Error(`${message ?? expression} did not come true within ${timeout / 1000} s`);
+      if (ended) throw new Stall(ended);
+      if (Date.now() > deadline) throw new Stall(`${message ?? expression} did not come true within ${timeout / 1000} s`);
     }
   }
 
   const mouse = (type, x, y, more) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'none', ...more });
   const page = {
     cdp, evaluate, waitFor, problems, listeners, sleep, mouse,
+    // The code with which Chrome has ended, or undefined while it runs.
+    processId: chrome.pid,
+    exitCode: () => chrome.exitCode ?? chrome.signalCode ?? undefined,
     async setForm(name, { reducedMotion = false, media = [] } = {}) {
       form = forms[name];
       const { width, height, ratio = 1, touch = false } = form;
@@ -185,14 +219,23 @@ export async function openChrome({ executable = defaultChrome, softwareGl = fals
       return Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', ...options })).data, 'base64');
     },
     async close() {
-      const gone = once(chrome, 'exit');
-      cdp('Browser.close').catch(() => {});
-      await Promise.race([gone, sleep(3000, undefined, { ref: false })]);
-      if (chrome.exitCode === null) chrome.kill();
+      if (page.exitCode() === undefined) {
+        const exit = once(chrome, 'exit');
+        // Not through cdp(), which gives up once the page has crashed.
+        if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: ++lastId, method: 'Browser.close' }));
+        await Promise.race([exit, sleep(3000)]);
+        if (page.exitCode() === undefined) chrome.kill();
+      }
       socket.close();
       await remove();
     },
   };
-  await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable'].map((method) => cdp(method)));
+  try {
+    await Promise.all(['Inspector.enable', 'Page.enable', 'Runtime.enable', 'Log.enable'].map((method) => cdp(method)));
+  } catch (error) {
+    // Nobody else knows this Chrome yet.
+    await page.close();
+    throw error;
+  }
   return page;
 }

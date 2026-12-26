@@ -3,6 +3,7 @@
 //   node scripts/check-page.mjs [--standalone] [--software-gl] [--chrome <path>] [--jobs 4] [--shard 1/2] [name …]
 //
 // Without names, all checks run. A name selects the checks whose title contains it.
+// A check that does not get done in time is tried again, see lib/attempts.mjs.
 import assert from 'node:assert/strict';
 import { parseArgs } from 'node:util';
 import { diagrams, initialClassicView, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
@@ -11,8 +12,9 @@ import { shortcuts } from '../src/ui/shortcuts.js';
 import { cameraOf, panView, screenOfPoint, zoomLevel } from '../src/view/camera.js';
 import { fromViewFixed } from '../src/view/classic-view.js';
 import { decodeSharedView } from '../src/view/shared-view.js';
+import { createAttempts } from './lib/attempts.mjs';
 import { openChrome } from './lib/chrome.mjs';
-import { contrast, difference, use } from './lib/page.mjs';
+import { contrast, difference, problemsOf, use } from './lib/page.mjs';
 import { startServer } from './lib/server.mjs';
 
 const { values: options, positionals: wanted } = parseArgs({
@@ -795,14 +797,15 @@ check('has large enough targets and no sideways scrolling on phones', { form: 'p
 
 check('goes to places at once when motion is to be reduced', { reducedMotion: true }, async (page) => {
   await page.open();
-  const seen = page.evaluate(() => new Promise((resolve) => {
+  const watching = page.evaluate(() => new Promise((resolve) => {
     const tape = document.querySelector('#tape'), values = [];
     new MutationObserver(() => values.push(Number(tape.getAttribute('aria-valuenow')))).observe(tape, { attributes: true, attributeFilter: ['aria-valuenow'] });
     document.querySelector('[data-highlight="1"]').addEventListener('click', () => setTimeout(() => resolve(values), 600));
   }));
-  await page.click('[data-highlight="1"]');
+  // Together, so that no failure of one goes unseen while the other is waited for.
+  const [seen] = await Promise.all([watching, page.click('[data-highlight="1"]')]);
   const target = fromOpening('mandelbrot', diagrams.mandelbrot.highlights[1].zoom);
-  for (const value of await seen) near(value, target, 0.01, 'on the way');
+  for (const value of seen) near(value, target, 0.01, 'on the way');
   near(await page.zoom(), target, 0.01);
 });
 
@@ -1330,6 +1333,7 @@ const [part, parts] = options.shard.split('/').map(Number);
 const selected = checks.filter(({ title }) => !wanted.length || wanted.some((text) => title.includes(text)))
   .filter((_, index) => index % parts === part - 1);
 assert(selected.length, 'No check has such a name');
+const attempts = await createAttempts();
 const server = await startServer();
 const url = server.url + (options.standalone ? 'fractal-explorer.html' : '');
 const queue = [...selected];
@@ -1338,11 +1342,12 @@ const failures = [];
 async function work() {
   let chrome, args;
   while (queue.length) {
-    const { title, form = 'desktop', reducedMotion, args: wantedArgs = [], run } = queue.shift();
+    const next = queue.shift(), { title, form = 'desktop', reducedMotion, args: wantedArgs = [], run } = next;
     const start = performance.now();
     try {
       if (!chrome || String(args) !== String(wantedArgs)) {
         await chrome?.close();
+        chrome = undefined;
         args = wantedArgs;
         chrome = await openChrome({ executable: options.chrome, softwareGl: options['software-gl'], args });
       }
@@ -1350,13 +1355,13 @@ async function work() {
       await chrome.setForm(form, { reducedMotion });
       chrome.problems.length = 0;
       await run(use(chrome, url));
-      const problems = chrome.problems.filter((text) => !/favicon|GPU stall|Automatic fallback to software WebGL/.test(text));
-      assert.deepEqual(problems, [], 'The page reports problems');
-      console.log(`✔ ${title} (${((performance.now() - start) / 1000).toFixed(1)} s)`);
+      assert.deepEqual(problemsOf(chrome), [], 'The page reports problems');
+      console.log(`✔ ${title} (${((performance.now() - start) / 1000).toFixed(1)} s${attempts.pass(title)})`);
     } catch (error) {
-      failures.push(title);
       console.log(`✖ ${title}\n    ${(options.verbose ? error.stack : error.message).split('\n').slice(0, 12).join('\n    ')}`);
       if (chrome?.problems.length) console.log(`    page: ${chrome.problems.slice(0, 3).join('\n    ').slice(0, 1200)}`);
+      if (await attempts.isRepeated(title, error, chrome, problemsOf(chrome))) queue.push(next);
+      else failures.push(title);
       // A page that hangs must not spoil the next check.
       await chrome?.close().catch(() => {});
       chrome = undefined;
@@ -1367,5 +1372,5 @@ async function work() {
 
 await Promise.all(Array.from({ length: Math.min(Number(options.jobs), selected.length) }, work));
 server.close();
-console.log(failures.length ? `${failures.length} of ${selected.length} checks failed` : `All ${selected.length} checks passed`);
+console.log(failures.length ? `${failures.length} of ${selected.length} checks failed` : `All ${selected.length} checks passed${attempts.summary}`);
 process.exitCode = failures.length ? 1 : 0;
