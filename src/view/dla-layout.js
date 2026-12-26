@@ -5,8 +5,9 @@ export function dlaComparing(options) {
   return Boolean(options?.compare) && options.model !== dlaModels.cca;
 }
 
-export function dlaPanels(width, height) {
-  const columns = width >= height;
+// The clusters of a comparison stand side by side in a wide picture and one below the other in a
+// high one, unless `columns` tells it.
+export function dlaPanels(width, height, columns = width >= height) {
   const length = columns ? width : height;
   const extent = Math.floor(length / 3);
   const offset = Math.floor((length - extent * 3) / 2);

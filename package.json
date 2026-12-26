@@ -1,7 +1,19 @@
 {
   "name": "fractal-diagram-tour",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "build": "node scripts/build-mandelbrot-wasm.mjs && node scripts/build-standalone.mjs",
+    "assets": "node scripts/build-assets.mjs",
+    "test": "node --test",
+    "check": "node scripts/check-page.mjs && node scripts/check-exhibits.mjs",
+    "measure": "node scripts/measure.mjs"
+  },
   "devDependencies": {
     "esbuild": "0.28.2"
   }

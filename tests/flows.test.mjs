@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagrams } from '../src/diagrams/diagram-catalog.js';
 import {
-  aizawaDerivative, flows, flowTrajectory, rosslerDerivative, rosslerParameters, rungeKuttaStep,
-  thomasDerivative, thomasParameters,
+  aizawaDerivative, createOrbit, flowCurve, flowOf, flows, flowTrajectory, rosslerDerivative, rosslerParameters, rungeKuttaStep,
+  thomasDerivative, thomasFrictions,
 } from '../src/diagrams/flows.js';
 
 const trajectoryNames = Object.keys(diagrams).filter((name) => diagrams[name].trajectory);
@@ -21,7 +21,10 @@ function divergence(derivative, point, h = 1e-6) {
 }
 
 test('every trajectory exhibit has a flow, and every flow an exhibit', () => {
-  assert.deepEqual(trajectoryNames.toSorted(), Object.keys(flows).toSorted());
+  const shown = trajectoryNames.flatMap((name) =>
+    Object.keys(diagrams[name].options.friction?.choices ?? { 0: '' }).map((friction) => flowOf(name, { friction: Number(friction) })));
+  assert.deepEqual(shown.toSorted(), Object.keys(flows).toSorted());
+  assert.deepEqual(Object.values(diagrams.thomas.options.friction.choices), thomasFrictions.map(String));
   for (const name of trajectoryNames) assert(diagrams[name].solid && diagrams[name].options.progress);
 });
 
@@ -38,7 +41,7 @@ test('each flow agrees with itself when the integration step is halved', () => {
 });
 
 test('each trajectory stays inside the view and in front of the closest camera', () => {
-  for (const name of trajectoryNames) {
+  for (const name of Object.keys(flows)) {
     const { center, scale, duration, step } = flows[name];
     const vertices = flowTrajectory(name);
     assert.equal(vertices.length, 3 * (Math.round(duration / step) + 1));
@@ -76,7 +79,8 @@ test('the Thomas flow treats x, y and z alike and shrinks volumes at the rate 3b
   for (const point of [[0.3, -1.2, 2.5], [1, 2, 3]]) {
     const turned = thomasDerivative(rotate(point));
     rotate(thomasDerivative(point)).forEach((value, i) => assert(Math.abs(value - turned[i]) < 1e-12));
-    assert(Math.abs(divergence(thomasDerivative, point) + 3 * thomasParameters.b) < 1e-6);
+    assert(Math.abs(divergence(thomasDerivative, point) + 3 * thomasFrictions[0]) < 1e-6);
+    assert(Math.abs(divergence(flows.thomas2.derivative, point) + 3 * thomasFrictions[2]) < 1e-6);
   }
   // Over a long time the orbit spends about as long near each of the three axes' extremes.
   const vertices = flowTrajectory('thomas');
@@ -103,4 +107,60 @@ test('the Aizawa orbit circles the vertical axis and passes through the central 
   assert(tube > 100, 'the orbit should pass near the axis');
   // The vertical axis is invariant: points on it move only up or down.
   assert(aizawaDerivative([0, 0, 0.5]).slice(0, 2).every((value) => value === 0));
+});
+
+test('the trajectory is that of the plain Runge–Kutta steps', () => {
+  for (const [name, { derivative, start, step, transient }] of Object.entries(flows)) {
+    let point = start;
+    for (let i = 0; i < transient; i++) point = rungeKuttaStep(derivative, point, step);
+    const vertices = flowTrajectory(name);
+    for (let i = 0; i < 500; i++) {
+      for (let axis = 0; axis < 3; axis++) assert.equal(vertices[3 * i + axis], Math.fround(point[axis]), `${name} step ${i}`);
+      point = rungeKuttaStep(derivative, point, step);
+    }
+  }
+});
+
+test('the smooth curve runs through the whole trajectory in short pieces', () => {
+  for (const name of Object.keys(flows)) {
+    const { center, scale, axes } = flows[name], vertices = flowTrajectory(name), steps = vertices.length / 3 - 1;
+    const { points, times, tints } = flowCurve(name);
+    assert.equal(points.length, 3 * times.length);
+    assert.equal(times[0], 0);
+    assert.equal(times.at(-1), 1);
+    let vertex = 0, tintSum = 0;
+    for (let i = 0; i < times.length; i++) {
+      tintSum += tints[i];
+      if (i) {
+        assert(times[i] > times[i - 1], name);
+        const length = Math.hypot(...[0, 1, 2].map((axis) => points[3 * i + axis] - points[3 * i - 3 + axis]));
+        assert(length < 0.02, `${name}: a piece of ${length}`);
+      }
+      if (Math.abs(times[i] * steps - vertex) > 1e-2) continue;
+      for (let axis = 0; axis < 3; axis++) {
+        const expected = (vertices[3 * vertex + axes[axis]] - center[axes[axis]]) * scale;
+        assert(Math.abs(points[3 * i + axis] - expected) < 1e-5, `${name} vertex ${vertex}`);
+      }
+      vertex++;
+    }
+    assert.equal(vertex, steps + 1);
+    assert(Math.abs(tintSum / times.length - 0.5) < 0.02, `${name}: the tints should be spread evenly`);
+  }
+});
+
+test('between its steps the curve follows the flow', () => {
+  // Half a step with a much finer integration must land on the middle of the Hermite curve.
+  for (const [name, { derivative, center, scale, axes, step }] of Object.entries(flows)) {
+    const orbit = createOrbit(name), vertices = flowTrajectory(name);
+    let farthest = 0;
+    for (let i = 0; i < 300; i++) {
+      orbit.advance();
+      let point = [0, 1, 2].map((axis) => vertices[3 * i + axis]);
+      for (let part = 0; part < 4; part++) point = rungeKuttaStep(derivative, point, step / 8);
+      const { from, to, leaving, arriving } = orbit;
+      const middle = [0, 1, 2].map((axis) => (from[axis] + to[axis]) / 2 + (leaving[axis] - arriving[axis]) / 8);
+      farthest = Math.max(farthest, ...middle.map((value, axis) => Math.abs(value - (point[axes[axis]] - center[axes[axis]]) * scale)));
+    }
+    assert(farthest < 1e-4, `${name}: ${farthest}`);
+  }
 });

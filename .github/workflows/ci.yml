@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   build:
+    # The rules of the main branch require this name, and those of the last job.
     name: WebAssembly, standalone HTML and tests
     runs-on: windows-2025
     timeout-minutes: 15
@@ -21,27 +22,31 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Install standalone build dependencies
+      - name: Install the bundler of the single file
         run: npm ci
       - name: Set up the pinned Rust toolchain
         run: rustup show
       - name: Build WebAssembly
         run: node scripts/build-mandelbrot-wasm.mjs
-      - name: Regenerate standalone HTML
+      - name: Build the single file and the list of modules
         run: node scripts/build-standalone.mjs
-      - name: Run regression tests
+      - name: Run unit tests
         run: node --test
-      - name: Verify generated files are current
-        run: git diff --exit-code -- native/mandelbrot.wasm fractal-explorer.html
+      - name: Verify that the generated files are current
+        run: git diff --exit-code -- native/mandelbrot.wasm index.html fractal-explorer.html
 
   browser:
-    name: Chrome smoke test (${{ matrix.edition }})
+    name: Chrome (${{ matrix.edition }}, part ${{ matrix.part }})
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         edition: [standard, standalone]
+        part: ['1/5', '2/5', '3/5', '4/5', '5/5']
+    env:
+      EDITION: ${{ matrix.edition }}
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,23 +55,36 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Install standalone build dependencies
-        run: npm ci
-      - name: Open every exhibit in the desktop layout
-        env:
-          EDITION: ${{ matrix.edition }}
+      - name: Find Chrome
         run: |
           $chrome = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe').'(default)'
-          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5')
-          if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }
-          node scripts/benchmark-input.mjs @smokeArgs
-      - name: Check the mobile layout and pinch zoom
-        env:
-          EDITION: ${{ matrix.edition }}
+          "CHROME_PATH=$chrome" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Open every exhibit and its highlights
         run: |
-          $chrome = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe').'(default)'
-          $smokeArgs = @('--exhibits', '--chrome', $chrome, '--software-gl', '--seconds', '0.5', '--viewport', 'mobile',
-            '--diagram', 'julia', '--diagram', 'koch', '--diagram', 'seigaiha', '--diagram', 'logisticBifurcation',
-            '--diagram', 'lorenz', '--diagram', 'dla')
-          if ($env:EDITION -eq 'standalone') { $smokeArgs += '--standalone' }
-          node scripts/benchmark-input.mjs @smokeArgs
+          $edition = @(if ($env:EDITION -eq 'standalone') { '--standalone' })
+          node scripts/check-exhibits.mjs --software-gl --jobs 2 --shard $env:PART @edition
+      - name: Open one exhibit of every kind on a phone
+        run: |
+          $edition = @(if ($env:EDITION -eq 'standalone') { '--standalone' })
+          node scripts/check-exhibits.mjs --software-gl --jobs 2 --shard $env:PART --form phone @edition julia koch seigaiha logisticBifurcation lorenz dla menger flame
+      - name: Use the page with a mouse, a keyboard and fingers
+        run: |
+          $edition = @(if ($env:EDITION -eq 'standalone') { '--standalone' })
+          # One at a time, since many of these checks measure a movement.
+          node scripts/check-page.mjs --software-gl --jobs 1 --shard $env:PART @edition
+
+  # One result for all the parts.
+  smoke:
+    name: Chrome smoke test (${{ matrix.edition }})
+    needs: browser
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        edition: [standard, standalone]
+    env:
+      RESULT: ${{ needs.browser.result }}
+    steps:
+      - name: Require every part to have passed
+        run: test "$RESULT" = success

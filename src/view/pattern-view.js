@@ -7,10 +7,6 @@ export function toPatternFixed(value) {
   return BigInt(Math.round(value * Number(patternUnit)));
 }
 
-export function initialPatternView() {
-  return { x: toPatternFixed(0.17), y: toPatternFixed(-0.11), level: 0n, phase: 0 };
-}
-
 const offset = (coordinate, period) => Number((coordinate % period + period) % period) / Number(period);
 
 // Writes the offset of each octave's tile into offsets and returns it.

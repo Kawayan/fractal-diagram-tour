@@ -1,159 +1,97 @@
-import { createGumowskiMiraOrbit, gumowskiMiraBurnIn } from './gumowski-mira.js';
-import { createPlanarOrbit, planarMaps } from './planar-maps.js';
+import { batchSize, margin } from '../rendering/raster/density-cells.js';
+import { renderDensity } from '../rendering/raster/density.js';
+import { fernGrowth, fernPoints } from './fern.js';
+import { flameExposure, flamePoints } from './flame.js';
+import { cloud, createOrbits, createStreaks, planarMaps, tinkerbellParameters } from './planar-maps.js';
 import { timeSlicer } from './yield-task.js';
 
-export function exhibitRandom(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
-  };
+const exposures = {
+  fern: { floor: 0.06, white: 2.4, growth: fernGrowth, cell: 2.85 / 900, glow: 0.12 },
+  tinkerbell: { floor: 0.12, white: 45, growth: 0.6, cell: 2.5 / 900, glow: 0.7 },
+};
+
+// These maps spread their points over an area, so the exposure follows from its size. Their
+// folds still get somewhat denser the closer they are seen.
+function sheetExposure({ size, scale }) {
+  const width = size * scale, area = width * width;
+  return { floor: 0.25 / area, white: 20 / area, growth: 0.18, cell: width / 700 };
 }
 
-export async function renderBuddhabrot(options, { left, top, step }, width, height, colors, isCurrent) {
-  const random = exhibitRandom(1731);
-  const orbitX = new Float64Array(220);
-  const orbitY = new Float64Array(220);
-  const density = new Uint32Array(width * height);
-  const pause = timeSlicer(isCurrent, 8);
-  for (let sample = 0; sample < options.samples; sample++) {
-    const cx = -2.15 + 3.1 * random(), cy = 2.8 * (random() - 0.5);
-    let x = 0, y = 0, n = 0;
-    while (n < orbitX.length && x * x + y * y <= 4) {
-      const nextX = x * x - y * y + cx;
-      y = 2 * x * y + cy;
-      x = nextX;
-      orbitX[n] = x;
-      orbitY[n++] = y;
+// A dim surface behind the Tinkerbell map. Its folds, inside the region from which every orbit
+// comes to the attractor, show where the point will be after ten steps. Outside, where the
+// orbits go away without end, it is lighter the longer that takes, up to a rim of light.
+function tinkerbellBasin(startX, startY, to) {
+  const { a, b, c, d } = tinkerbellParameters, farAway = 1e6, mostSteps = 48;
+  let x = startX, y = startY, steps = 0, laterX = 0, laterY = 0;
+  for (; steps < mostSteps && x * x + y * y < farAway; steps++) {
+    const next = x * x - y * y + a * x + b * y;
+    y = 2 * x * y + c * x + d * y;
+    x = next;
+    if (steps === 9) {
+      laterX = x;
+      laterY = y;
     }
-    if (n >= 5 && n < orbitX.length) {
-      for (let i = 0; i < n - 1; i++) {
-        const column = Math.round((orbitY[i] - left) / step);
-        const row = Math.round((top - orbitX[i]) / step);
-        if (column >= 0 && column < width && row >= 0 && row < height) density[row * width + column]++;
+  }
+  if (steps === mostSteps) {
+    to[0] = 0.11 + 0.11 * Math.sin(2.2 * laterX);
+    to[1] = Math.max(0, Math.min(1, 0.4 + 0.3 * laterY));
+  } else {
+    const time = steps - Math.log2(Math.log(x * x + y * y) / Math.log(farAway));
+    to[0] = 0.25 * (1 - Math.exp(-((time / 14) ** 2)));
+    to[1] = 0.9;
+  }
+}
+
+// Parts of a figure smaller than this fraction of it are drawn by streaks.
+const streakZoom = 5;
+
+// The form of a map is placed in the world so that its middle comes to rest at `place`.
+function mapStream(name, { parameters, middle, size, scale, place }, { left, top, step }, width, height) {
+  const across = scale / step;
+  const columnOffset = (place[0] - scale * middle[0] - left) / step, rowOffset = (top - place[1] + scale * middle[1]) / step;
+  if (step * Math.max(width, height) < scale * size / streakZoom) {
+    const mapX = (column) => (column - columnOffset) / across, mapY = (row) => (rowOffset - row) / across;
+    const box = [mapX(-margin), mapY(height + margin), mapX(width + margin), mapY(-margin)];
+    return (stream) => {
+      const next = createStreaks(name, batchSize, 1000 + stream, parameters, box, 1 / across);
+      const x = new Float64Array(batchSize), y = new Float64Array(batchSize), before = new Float64Array(batchSize);
+      return (batch) => {
+        const { found, steps } = next(x, y, before);
+        batch.count = found;
+        batch.weights.fill(1 / cloud);
+        for (let i = 0; i < found; i++) {
+          batch.columns[i] = x[i] * across + columnOffset;
+          batch.rows[i] = rowOffset - y[i] * across;
+          batch.hues[i] = 0.5 + (before[i] - middle[0]) / size;
+        }
+        return steps;
+      };
+    };
+  }
+  return (stream) => {
+    const advance = createOrbits(name, batchSize, 1000 + stream, parameters);
+    return ({ columns, rows, hues }) => {
+      const { x, y, before } = advance();
+      for (let i = 0; i < batchSize; i++) {
+        columns[i] = x[i] * across + columnOffset;
+        rows[i] = rowOffset - y[i] * across;
+        hues[i] = 0.5 + (before[i] - middle[0]) / size;
       }
-    }
-    if ((sample & 255) === 0 && !(await pause())) return;
-  }
-  const pixels = new Uint32Array(density.length);
-  for (let i = 0; i < pixels.length; i++) {
-    const light = Math.min(0.49, 0.05 + Math.log1p(density[i]) * 0.095);
-    pixels[i] = density[i] ? colors[Math.floor(light * (colors.length - 2))] : colors.at(-1);
-  }
-  return pixels.buffer;
-}
-
-const automatonCache = new Map();
-
-export function automatonRows(rule) {
-  if (automatonCache.has(rule)) return automatonCache.get(rule);
-  const height = 256, width = 2 * height - 1;
-  const cells = Array.from({ length: height }, () => new Uint8Array(width));
-  cells[0][height - 1] = 1;
-  for (let y = 1; y < height; y++) {
-    const previous = cells[y - 1];
-    for (let x = height - 1 - y; x <= height - 1 + y; x++) {
-      const neighborhood = (previous[x - 1] << 2) | (previous[x] << 1) | previous[x + 1];
-      cells[y][x] = (rule >> neighborhood) & 1;
-    }
-  }
-  automatonCache.set(rule, cells);
-  return cells;
-}
-
-export function renderAutomaton(rule, { left, top, step }, width, height, colors) {
-  const cells = automatonRows(rule);
-  const gridWidth = cells[0].length;
-  const pixels = new Uint32Array(width * height).fill(colors.at(-1));
-  for (let row = 0; row < height; row++) {
-    const source = cells[Math.floor((1 - top + row * step) * 128)];
-    if (!source) continue;
-    const color = colors[Math.floor(colors.length * (0.19 + row / height * 0.26))];
-    for (let column = 0; column < width; column++) {
-      const cell = Math.floor(gridWidth / 2 + (left + column * step) * 128);
-      if (source[cell]) pixels[row * width + column] = color;
-    }
-  }
-  return pixels.buffer;
-}
-
-export function createDensityOrbit(name, preset) {
-  const random = exhibitRandom(21);
-  let x = 0.01;
-  let y = 0;
-  let tint = 0;
-  const branchCount = preset ? 5 : 3;
-  const rotation = Array.from({ length: branchCount }, (_, branch) => {
-    const angle = branch * 2 * Math.PI / branchCount;
-    return [Math.cos(angle), Math.sin(angle)];
-  });
-  return () => {
-    const choice = random();
-    if (name === 'dejong' || name === 'clifford') {
-      const next = name === 'dejong' ? Math.sin(1.4 * y) - Math.cos(-2.3 * x) : Math.sin(-1.4 * y) + Math.cos(-1.4 * x);
-      y = name === 'dejong' ? Math.sin(2.4 * x) - Math.cos(-2.1 * y) : Math.sin(1.6 * x) + 0.7 * Math.cos(1.6 * y);
-      x = next;
-      return [0.56 * x, 0.56 * y, choice];
-    }
-    if (name === 'fern') {
-      if (choice < 0.01) [x, y] = [0, 0.16 * y];
-      else if (choice < 0.86) [x, y] = [0.85 * x + 0.04 * y, -0.04 * x + 0.85 * y + 1.6];
-      else if (choice < 0.93) [x, y] = [0.2 * x - 0.26 * y, 0.23 * x + 0.22 * y + 1.6];
-      else [x, y] = [-0.15 * x + 0.28 * y, 0.26 * x + 0.24 * y + 0.44];
-      return [x * 0.26, (y - 5) * 0.23, Math.min(1, y / 10)];
-    }
-    const branch = Math.floor(choice * branchCount);
-    const [cos, sin] = rotation[branch];
-    const u = (x * cos - y * sin) * 0.54 + 0.61 * cos;
-    const v = (x * sin + y * cos) * 0.54 + 0.61 * sin;
-    const radius = u * u + v * v;
-    if (preset) {
-      // A blend of affine and sinusoidal variations forms five folded lobes.
-      x = 0.7 * u + 0.3 * Math.sin(2.4 * u);
-      y = 0.7 * v + 0.3 * Math.sin(2.4 * v);
-    } else {
-      x = u * Math.sin(radius) - v * Math.cos(radius);
-      y = u * Math.cos(radius) + v * Math.sin(radius);
-    }
-    tint = (tint + (branch + 0.5) / branchCount) / 2;
-    return [x, y, tint];
+      return batchSize;
+    };
   };
 }
 
-export async function renderPointExhibit(name, options, viewport, width, height, preview, colors, isCurrent) {
-  const { left, top, step } = viewport;
-  const pixels = new Uint32Array(width * height).fill(colors.at(-1));
-  const density = new Uint32Array(pixels.length);
-  const tints = new Float32Array(pixels.length);
-  let orbit, burnIn = 24;
-  if (name === 'gumowskiMira') [orbit, burnIn] = [createGumowskiMiraOrbit(options.mu), gumowskiMiraBurnIn];
-  else if (planarMaps[name]) [orbit, burnIn] = [createPlanarOrbit(name), planarMaps[name].burnIn];
-  else orbit = createDensityOrbit(name, options?.preset);
-  const samples = preview ? 130000 : 2200000;
-  const pause = timeSlicer(isCurrent, 8);
-  for (let i = -burnIn; i < samples; i++) {
-    const [x, y, tint] = orbit();
-    const column = Math.round((x - left) / step);
-    const row = Math.round((top - y) / step);
-    if (i >= 0 && column >= 0 && column < width && row >= 0 && row < height) {
-      const index = row * width + column;
-      density[index]++;
-      tints[index] += tint;
-    }
-    if ((i & 4095) === 0 && !(await pause())) return;
-  }
-  const ramp = new Uint8Array(colors.buffer);
-  const rgba = new Uint8Array(pixels.buffer);
-  const normalization = name === 'fern' ? 3.1 : 4.1;
-  for (let i = 0; i < density.length; i++) {
-    if (!density[i]) continue;
-    const brightness = Math.min(1, 0.22 + Math.log1p(density[i]) / normalization);
-    const color = Math.floor((0.14 + 0.30 * tints[i] / density[i]) * (colors.length - 2));
-    for (let channel = 0; channel < 3; channel++) {
-      rgba[i * 4 + channel] = Math.round(ramp[color * 4 + channel] * brightness);
-    }
-  }
-  return pixels.buffer;
+export async function renderPointExhibit(job, viewport, isCurrent, emit, gather) {
+  const { name, options, pass, width, height, viewHeight } = job, form = planarMaps[name]?.forms[options?.form ?? 0], preset = options?.preset ?? 0;
+  const setup = { quick: pass === 0, viewHeight, pause: timeSlicer(isCurrent, 8) };
+  const createStream = name === 'fern' ? await fernPoints(viewport, width, height, setup)
+    : name === 'flame' ? await flamePoints(preset, viewport, width, height, setup) : mapStream(name, form, viewport, width, height);
+  if (!createStream) return;
+  return renderDensity(job, viewport, {
+    createStream,
+    points: pass === 0 ? 5e5 : 400 * width * height,
+    exposure: exposures[name] ?? (name === 'flame' ? flameExposure(preset) : sheetExposure(form)),
+    backdrop: name === 'tinkerbell' ? tinkerbellBasin : undefined,
+  }, isCurrent, emit, gather);
 }

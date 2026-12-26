@@ -1,62 +1,52 @@
-import { diagrams } from '../diagrams/diagram-catalog.js';
-import { palettes } from '../rendering/palettes.js';
-import { decodeSharedView, encodeSharedView } from '../view/shared-view.js';
+const publicAddress = 'https://kawayan.github.io/fractal-diagram-tour/';
 
-// The share link and the PNG download.
-//   sharedView()  returns [diagram, palette, view, options] of the current view
-//   pngSurface()  returns the canvas to save, or nothing while its drawing is not ready
-export function setupSharing({ sharedView, pngSurface }) {
-  const shareButton = document.querySelector('[data-action="share"]');
-  const shareLink = document.querySelector('#share-link');
-  const shareInput = shareLink.querySelector('input');
-  const shareStatus = document.querySelector('#share-status');
+// The dialog with the link to the present picture.
+//   describe()  returns { title, hash }, without a hash where the view is too deep for a link
+export function setupSharing(dialog, describe) {
+  const input = dialog.querySelector('#share-link input');
+  const copy = dialog.querySelector('[data-action="copy"]');
+  const send = dialog.querySelector('[data-action="send"]');
+  const status = dialog.querySelector('#share-status');
+  let title;
 
-  shareButton.onclick = () => {
-    const url = location.protocol === 'file:'
-      ? new URL('https://kawayan.github.io/fractal-diagram-tour/')
-      : new URL(location.href);
-    url.hash = encodeSharedView(...sharedView());
-    if (!decodeSharedView(url.hash, diagrams, palettes.length)) {
-      shareStatus.textContent = 'この倍率の構図は共有リンクにできません。';
-      return;
-    }
-    shareInput.value = url.href;
-    shareLink.hidden = false;
-    shareButton.setAttribute('aria-expanded', 'true');
-    shareStatus.textContent = '';
-    shareInput.focus();
-    shareInput.select();
-  };
+  // Selecting scrolls to the end, but a link is known by its beginning.
+  function selectLink() {
+    input.focus();
+    input.select();
+    input.scrollLeft = 0;
+  }
 
-  document.querySelector('[data-action="copy"]').onclick = async () => {
+  copy.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(shareInput.value);
-      shareStatus.textContent = 'リンクをコピーしました。';
+      await navigator.clipboard.writeText(input.value);
+      status.textContent = 'リンクをコピーしました。';
     } catch {
-      shareInput.focus();
-      shareInput.select();
-      shareStatus.textContent = '選択したURLを手動でコピーできます。';
+      selectLink();
+      status.textContent = 'ここからはコピーできません。選択したリンクを、キーボードかメニューでコピーしてください。';
     }
-  };
+  });
+  send.addEventListener('click', async () => {
+    try {
+      await navigator.share({ title, url: input.value });
+      dialog.close();
+    } catch (error) {
+      if (error.name !== 'AbortError') status.textContent = 'ほかのアプリを開けませんでした。リンクをコピーしてください。';
+    }
+  });
 
-  document.querySelector('[data-action="png"]').onclick = () => {
-    const surface = pngSurface();
-    if (!surface) {
-      shareStatus.textContent = '描画が表示されたらPNGを保存できます。';
-      return;
-    }
-    surface.toBlob((blob) => {
-      if (!blob) {
-        shareStatus.textContent = 'PNGを作成できませんでした。';
-        return;
-      }
-      const download = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      download.href = url;
-      download.download = 'fractal.png';
-      download.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      shareStatus.textContent = 'PNGのダウンロードを開始しました。';
-    }, 'image/png');
+  return {
+    open() {
+      const { title: name, hash } = describe();
+      // A copy on disk is only on this computer, so its links lead to the public page.
+      const url = new URL(location.protocol === 'file:' ? publicAddress : location.href);
+      url.hash = hash ?? '';
+      title = name;
+      input.value = url.href;
+      input.disabled = copy.disabled = !hash;
+      send.hidden = !hash || !navigator.canShare?.({ title, url: url.href });
+      status.textContent = hash ? '' : 'この倍率の構図は、桁数が多すぎてリンクにできません。';
+      dialog.showModal();
+      if (hash) selectLink();
+    },
   };
 }

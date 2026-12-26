@@ -1,53 +1,100 @@
-// Prefer VP9 for high-DPI Canvas recordings and keep VP8 for browser compatibility.
+// VP9 suits large pictures best. Safari can write WebM as well, but the apps of its devices
+// only play MP4.
 const videoFormats = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+if (navigator.vendor?.startsWith('Apple')) videoFormats.unshift('video/mp4');
+const emptyFile = 1000; // bytes; a file with a header and no picture is smaller
+const framesPerSecond = 30;
+const frameInterval = 1000 / framesPerSecond;
+const stillInterval = 250;
+const longestWarmUp = 3000; // ms to wait for the encoder before a recording
+const longestFirstPicture = 15000; // ms to wait for it after a recording that was stopped early
 
-export function setupRecording(button, download, status, viewSize, drawFirstFrame, preferSoftwareCapture) {
+// Records the picture, without the controls, as a video.
+//   button              starts and stops it, and shows for how long it has been running. The
+//                       first video begins once the encoder is ready, up to a second later
+//   viewSize()          returns the { width, height } of the stage in CSS pixels
+//   drawFirstFrame()    makes the renderer pass its picture to capture()
+//   onDone(file, type)  gets the finished video, or nothing if it failed; `failure` tells why
+export function setupRecording(button, { viewSize, drawFirstFrame, onDone }) {
   const supported = typeof window.MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
-  const framesPerSecond = 30;
-  const frameInterval = 1000 / framesPerSecond;
-  const stillInterval = 250;
-  let ready = false;
+  const text = button.querySelector('span');
+  const mimeType = supported ? videoFormats.find((type) => MediaRecorder.isTypeSupported?.(type)) : undefined;
   let session;
-  let downloadUrl;
+  let warm; // a promise, once the encoder is asked for
+  let starting = false;
 
-  function updateButton() {
-    const active = session?.recorder.state === 'recording';
-    button.disabled = !supported || (session ? !active : !ready);
-    button.textContent = active ? '録画を停止' : '録画';
-    button.classList.toggle('recording', active);
+  // The first recorder of a browser takes up to a second to load its encoder. The pictures of
+  // that time would be missing in the video, so a small recorder that nobody sees goes ahead.
+  function warmUp() {
+    warm ??= new Promise((resolve) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), drawing = canvas.getContext('2d');
+      const stream = canvas.captureStream(framesPerSecond), recorder = new MediaRecorder(stream, { ...mimeType && { mimeType } });
+      const painter = setInterval(() => drawing.fillRect(0, 0, 64, 64), frameInterval);
+      const limit = setTimeout(end, longestWarmUp);
+      function end() {
+        clearInterval(painter);
+        clearTimeout(limit);
+        recorder.onstart = recorder.onerror = null;
+        if (recorder.state !== 'inactive') recorder.stop();
+        for (const track of stream.getTracks()) track.stop();
+        resolve();
+      }
+      recorder.onstart = recorder.onerror = end;
+      recorder.start();
+    }).catch((error) => console.warn('The encoder was not ready in advance.', error));
+    return warm;
   }
 
-  function save(sessionAtStop) {
-    if (session !== sessionAtStop) return;
-    const { recorder, stream, chunks, idleTimer, deferredTimer, error, moveFocus } = sessionAtStop;
+  function show(state) {
+    button.disabled = !supported;
+    // A disabled button would lose the focus.
+    if (state === 'saving') button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+    button.toggleAttribute('data-on', state !== 'ready');
+    // The clock would otherwise be read out every second.
+    if (state === 'recording') button.setAttribute('aria-label', '録画を停止');
+    else button.removeAttribute('aria-label');
+    text.textContent = { recording: '停止 0:00', saving: '準備中' }[state] ?? '録画';
+  }
+
+  function release({ stream, idleTimer, deferredTimer, clock, patience }) {
     clearTimeout(idleTimer);
     clearTimeout(deferredTimer);
+    clearTimeout(patience);
+    clearInterval(clock);
     for (const track of stream.getTracks()) track.stop();
+  }
+
+  function finish(current) {
+    if (session !== current) return;
+    const { recorder, chunks, failed } = current;
+    release(current);
     session = undefined;
-    if (chunks.length && !error) {
+    show('ready');
+    if (failed) onDone(undefined, '録画を完了できませんでした。');
+    else if (chunks.reduce((sum, { size }) => sum + size, 0) < emptyFile) onDone(undefined, '保存できる映像がまだありません。');
+    else {
       const type = chunks[0].type || recorder.mimeType || 'video/webm';
-      const file = new Blob(chunks, { type });
-      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-      downloadUrl = URL.createObjectURL(file);
-      download.href = downloadUrl;
-      download.download = `fractal.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
-      download.hidden = false;
-      status.textContent = '';
-      if (moveFocus && [document.body, button].includes(document.activeElement)) download.focus();
-    } else {
-      status.textContent = error ? '録画を完了できませんでした。' : '保存できる映像がまだありません。';
+      onDone(new Blob(chunks, { type }), type.startsWith('video/mp4') ? 'mp4' : 'webm');
     }
-    updateButton();
   }
 
   function stop() {
-    if (session?.recorder.state !== 'recording') return;
-    session.moveFocus = document.activeElement === button;
-    clearTimeout(session.idleTimer);
-    clearTimeout(session.deferredTimer);
-    session.recorder.stop();
-    status.textContent = '動画を準備中…';
-    updateButton();
+    const current = session;
+    if (current?.recorder.state !== 'recording' || current.stopping) return;
+    current.stopping = true;
+    clearInterval(current.clock);
+    show('saving');
+    // On a busy computer the encoder can still be on its way, and the file would be empty.
+    if (current.started) end(current);
+    else current.patience = setTimeout(end, longestFirstPicture, current);
+  }
+
+  function end(current) {
+    if (current.recorder.state !== 'recording') return;
+    clearTimeout(current.idleTimer);
+    clearTimeout(current.deferredTimer);
+    current.recorder.stop();
   }
 
   function keepStillFrame(current) {
@@ -61,6 +108,8 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
     }, stillInterval);
   }
 
+  // Adds a picture to the video. One that comes too soon after the last waits; redraw()
+  // then passes it again, because a WebGL canvas can only be read right after drawing.
   function capture(surface, redraw) {
     if (session?.recorder.state !== 'recording' || !surface.width || !surface.height) return;
     const current = session;
@@ -68,12 +117,10 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
     const delay = current.lastFrame + frameInterval - now;
     if (delay > 1) {
       current.deferredFrame = redraw ?? (() => capture(surface));
-      if (!current.deferredTimer) {
-        current.deferredTimer = setTimeout(() => {
-          current.deferredTimer = 0;
-          if (session === current && current.recorder.state === 'recording') current.deferredFrame();
-        }, delay);
-      }
+      current.deferredTimer ||= setTimeout(() => {
+        current.deferredTimer = 0;
+        if (session === current && current.recorder.state === 'recording') current.deferredFrame();
+      }, delay);
       return;
     }
     clearTimeout(current.deferredTimer);
@@ -97,67 +144,64 @@ export function setupRecording(button, download, status, viewSize, drawFirstFram
     const size = viewSize();
     const ratio = Math.min(window.devicePixelRatio || 1, 2,
       1920 / Math.max(size.width, size.height), 1080 / Math.min(size.width, size.height));
-    const width = Math.max(2, Math.round(size.width * ratio / 2) * 2);
-    const height = Math.max(2, Math.round(size.height * ratio / 2) * 2);
     const output = document.createElement('canvas');
-    output.width = width;
-    output.height = height;
-    const softwareCapture = Boolean(preferSoftwareCapture());
-    const drawing = output.getContext('2d', { alpha: false, willReadFrequently: softwareCapture });
+    output.width = Math.max(2, Math.round(size.width * ratio / 2) * 2);
+    output.height = Math.max(2, Math.round(size.height * ratio / 2) * 2);
+    let current;
     let stream;
-    let next;
     try {
+      const drawing = output.getContext('2d', { alpha: false });
       if (!drawing) throw new Error('Recording canvas unavailable');
-      // The comparison already schedules changed frames at up to 30 Hz.
-      stream = output.captureStream(softwareCapture ? 0 : framesPerSecond);
-      let [track] = stream.getVideoTracks();
-      if (softwareCapture && typeof track?.requestFrame !== 'function') {
-        track?.stop();
-        stream = output.captureStream(framesPerSecond);
-        [track] = stream.getVideoTracks();
-      }
-      const mimeType = videoFormats.find((type) => MediaRecorder.isTypeSupported?.(type));
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      next = { recorder, stream, track, output, drawing, width, height, lastFrame: -Infinity, chunks: [] };
+      stream = output.captureStream(framesPerSecond);
+      const [track] = stream.getVideoTracks();
+      const recorder = new MediaRecorder(stream, { ...mimeType && { mimeType }, videoBitsPerSecond: Math.round(output.width * output.height * framesPerSecond * 0.2) });
+      const { width, height } = output;
+      current = { recorder, stream, track, output, drawing, width, height, lastFrame: -Infinity, chunks: [] };
       recorder.ondataavailable = ({ data }) => {
-        if (data.size) next.chunks.push(data);
+        if (data.size) current.chunks.push(data);
       };
-      recorder.onstop = () => save(next);
+      recorder.onstart = () => {
+        current.started = true;
+        if (current.stopping) end(current);
+      };
+      recorder.onstop = () => finish(current);
       recorder.onerror = () => {
-        next.error = true;
-        save(next);
+        current.failed = true;
+        finish(current);
       };
-      session = next;
-      // The download is available after stopping, so request a finalized recording.
+      session = current;
+      // The file is made after stopping, so request a finalized recording.
       recorder.start();
+      show('recording');
+      const start = performance.now();
+      current.clock = setInterval(() => {
+        const seconds = Math.floor((performance.now() - start) / 1000);
+        text.textContent = `停止 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      }, 500);
       drawFirstFrame();
-      status.textContent = '';
-      updateButton();
     } catch (error) {
       console.warn('Could not start recording.', error);
-      if (next) {
-        next.error = true;
-        if (next.recorder.state === 'recording') next.recorder.stop();
-        save(next);
-      } else {
-        for (const track of stream?.getTracks() ?? []) track.stop();
-      }
-      status.textContent = '録画を開始できませんでした。';
-      updateButton();
+      if (current) release(current);
+      else for (const track of stream?.getTracks() ?? []) track.stop();
+      session = undefined;
+      show('ready');
+      onDone(undefined, '録画を開始できませんでした。');
     }
   }
 
-  if (!supported) button.title = 'このブラウザーでは動画の録画に対応していません。';
-  button.onclick = () => {
-    if (session) stop();
-    else if (supported && ready) begin();
-  };
-  updateButton();
+  if (!supported) button.title = 'このブラウザーは録画に対応していません。';
+  show('ready');
   return {
     capture,
-    setReady(value) {
-      ready = value;
-      updateButton();
+    async toggle() {
+      if (session) return stop();
+      if (!supported || starting) return;
+      starting = true;
+      show('saving');
+      await warmUp();
+      starting = false;
+      begin();
     },
+    get active() { return Boolean(session); },
   };
 }

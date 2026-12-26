@@ -1,35 +1,93 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
-import { harperBands } from '../src/diagrams/hofstadter.js';
-import { alternatingLyapunov } from '../src/diagrams/lyapunov.js';
-import { logisticOrbit } from '../src/diagrams/logistic-bifurcation.js';
-import { projectTribonacci, tribonacciPrefix } from '../src/diagrams/rauzy.js';
-import { subdividePinwheel } from '../src/diagrams/pinwheel.js';
-import { ammannBeenkerSeed, subdivideAmmannBeenker } from '../src/diagrams/ammann-beenker.js';
-import { takagiAt, takagiVertices } from '../src/diagrams/takagi.js';
-import { lorenzDerivative, lorenzDuration, lorenzStep, lorenzTrajectory } from '../src/diagrams/lorenz.js';
-import { createGumowskiMiraOrbit, gumowskiMiraBurnIn, gumowskiMiraParameters, gumowskiMiraStep } from '../src/diagrams/gumowski-mira.js';
-import { circleInversionLevels, invertCircle } from '../src/diagrams/circle-inversion.js';
-import { drawApollonian, drawPenrose, fordCircle, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
+import { harperChain, locateEnergies, simplestFraction } from '../src/diagrams/hofstadter.js';
+import { findCycle } from '../src/diagrams/logistic-orbits.js';
+import { lyapunovExponent, lyapunovSequences } from '../src/diagrams/lyapunov.js';
+import { logisticColumn, logisticRows, logisticShare } from '../src/diagrams/logistic-density.js';
+import { rauzyRegion } from '../src/diagrams/rauzy-copies.js';
+import { flows, flowTrajectory, lorenzDerivative, rungeKuttaStep } from '../src/diagrams/flows.js';
+import { gumowskiMiraOrbits, gumowskiMiraParameters, gumowskiMiraStep } from '../src/diagrams/gumowski-mira.js';
+import { getExhibitPath } from '../src/diagrams/curves.js';
 import { toViewFixed } from '../src/view/classic-view.js';
 import { dlaPanels } from '../src/view/dla-layout.js';
 import { renderRaster } from '../src/rendering/raster/render-raster.js';
 import { palettes } from '../src/rendering/palettes.js';
 import { growDla, measureDla } from '../src/diagrams/dla.js';
-import { automatonRows } from '../src/diagrams/point-exhibits.js';
+import { cellAt } from '../src/diagrams/automaton.js';
 import { dlaMeasureMinParticles, measureDlaDimension } from '../src/diagrams/dla-dimension.js';
 import { advanceCca, ccaBox, ccaParticles, createCcaState } from '../src/diagrams/cca.js';
 import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
 
 test('logistic map reaches a fixed point, period doubling and the period-three window', () => {
-  for (const [r, period] of [[2.8, 1], [3.2, 2], [3.5, 4], [3.83, 3]]) {
-    const orbit = [];
-    logisticOrbit(r, 2048, 24, (x) => orbit.push(x));
-    assert.equal(orbit.length, 24);
-    assert.equal(new Set(orbit.map((x) => x.toFixed(9))).size, period, `r = ${r}`);
-    assert(orbit.slice(period).every((x, index) => Math.abs(x - orbit[index]) < 1e-10));
-    if (period === 1) assert(Math.abs(orbit[0] - (1 - 1 / r)) < 1e-10);
+  for (const [r, period] of [[2.8, 1], [3.2, 2], [3.5, 4], [3.83, 3], [3, 1]]) {
+    const { cycle } = logisticColumn(r, 1e-6, 1000);
+    if (r === 3) {
+      // The branch turns into two exactly here, which no finite orbit settles.
+      assert(cycle.length === 4 || cycle.length === 8);
+      continue;
+    }
+    assert.equal(cycle.length, 4 * period, `r = ${r}`);
+    const later = logisticColumn(r + 1e-6, 1e-6, 1000).cycle;
+    for (let i = 0; i < period; i++) {
+      const x = cycle[4 * i];
+      assert(Math.abs(r * x * (1 - x) - cycle[4 * ((i + 1) % period)]) < 1e-10);
+      let nearest = Infinity;
+      for (let j = 0; j < period; j++) nearest = Math.min(nearest, Math.abs(later[4 * j] - x - 1e-6 * cycle[4 * i + 1]));
+      assert(nearest < 1e-9);
+    }
+    if (period === 1) assert(Math.abs(cycle[0] - (1 - 1 / r)) < 1e-10);
+  }
+});
+
+test('logistic branches part at each fork without a gap, however close the look', () => {
+  // The branch of period 2 of x → r x (1 − x) is ((r + 1) ± √((r + 1)(r − 3))) / 2r.
+  for (const step of [1e-3, 1e-5, 1e-7, 4e-9]) {
+    let last = 2 / 3;
+    for (const since of [0.3, 1.3, 2.3, 3.3]) {
+      const r = 3 + since * step, { cycle } = logisticColumn(r, step / 2, 1000);
+      assert.equal(cycle.length, 8, `${since} steps of ${step}`);
+      const i = cycle[0] > cycle[4] ? 0 : 4, exact = (r + 1 + Math.sqrt((r + 1) * (r - 3))) / (2 * r);
+      assert(Math.abs(cycle[i] - exact) < 0.02 * (exact - 2 / 3), `${cycle[i]} ${exact}`);
+      const open = cycle[i + 2] < cycle[i + 3], half = 1.25 * cycle[i + 1] * step;
+      const [from, to] = open ? [cycle[i + 2], cycle[i + 3]] : [cycle[i] - half, cycle[i] + half];
+      assert(from <= last + 0.02 * (exact - 2 / 3) && to > exact);
+      last = to;
+    }
+  }
+});
+
+test('logistic densities agree with the exact one at r = 4 and with long orbits elsewhere', () => {
+  const full = logisticColumn(4, 1e-9, 48000);
+  for (const [low, width] of [[0, 0.01], [0.1, 0.002], [0.499, 0.002], [0.7, 1e-5], [0.99, 0.01]]) {
+    const exact = 2 / Math.PI * (Math.asin(Math.sqrt(Math.min(1, low + width))) - Math.asin(Math.sqrt(low)));
+    assert(Math.abs(logisticShare(full, 4, 1e-9, low, width, 8) / exact - 1) < 0.08);
+  }
+  for (const r of [3.62, 3.7, 3.9]) {
+    const column = logisticColumn(r, 1e-7, 48000), counts = new Float64Array(100), steps = 4000000;
+    if (column.cycle) continue;
+    let x = 0.42;
+    for (let i = -1000; i < steps; i++) {
+      x = r * x * (1 - x);
+      if (i >= 0) counts[Math.floor(100 * x)]++;
+    }
+    for (let i = 0; i < 100; i++) assert(Math.abs(logisticShare(column, r, 1e-7, i / 100, 0.01, 8) - counts[i] / steps) < 0.007);
+  }
+});
+
+test('logistic densities average over the factors of a column', () => {
+  const step = 4e-4, parts = 200;
+  for (const r of [3.7, 3.76, 3.9]) {
+    const column = logisticColumn(r, step / 2, 48000);
+    let error = 0, total = 0;
+    for (let i = 0; i < 100; i++) {
+      const x = 0.5 + i * step;
+      let mean = 0;
+      for (let k = 0; k < parts; k++) mean += logisticShare(column, r + ((k + 0.5) / parts - 0.5) * step, 0, x, step, 5) / parts;
+      error += Math.abs(logisticShare(column, r, step / 2, x, step, 5) - mean);
+      total += mean;
+    }
+    assert(error < 0.04 * total, `${r}: ${error / total}`);
   }
 });
 
@@ -47,176 +105,6 @@ test('space-filling curve generations visit every grid point and Moore closes wi
   }
 });
 
-test('neighboring reduced fractions have tangent Ford circles', () => {
-  const a = fordCircle(2, 5);
-  const b = fordCircle(3, 7);
-  assert(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - a.radius - b.radius) < 1e-12);
-});
-
-test('Penrose refinement preserves the covered area in both tiling modes', () => {
-  const previous = globalThis.Path2D;
-  globalThis.Path2D = class {
-    area = 0;
-    points = [];
-    moveTo(x, y) { this.points = [[x, y]]; }
-    lineTo(x, y) { this.points.push([x, y]); }
-    closePath() {
-      const [[ax, ay], [bx, by], [cx, cy]] = this.points;
-      this.area += Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
-    }
-  };
-  try {
-    for (const [mode, side] of [[0, 7], [1, 4.4]]) {
-      let area = 0;
-      drawPenrose({ fill: (path) => { area += path.area; }, stroke() {} }, mode, (x, y) => [x, y],
-        () => true, ['', '', '']);
-      const expected = 2 * side ** 2 * Math.sin(Math.PI / 5) / (1 + Math.sqrt(5));
-      assert(Math.abs(area - expected) < 1e-8);
-    }
-  } finally {
-    globalThis.Path2D = previous;
-  }
-});
-
-test('pinwheel covers both orientations with five similar, non-overlapping triangles', () => {
-  const sub = ([ax, ay], [bx, by]) => [ax - bx, ay - by];
-  const dot = ([ax, ay], [bx, by]) => ax * bx + ay * by;
-  const cross = ([ax, ay], [bx, by]) => ax * by - ay * bx;
-  const edges = (triangle) => triangle.map((point, i) => sub(triangle[(i + 1) % 3], point));
-  const signedArea = ([a, b, c]) => cross(sub(b, a), sub(c, a)) / 2;
-  const epsilon = 1e-9;
-
-  for (const mirror of [1, -1]) {
-    const parent = [[4, 2], [5, 0], [0, 0]].map(([x, y]) => [mirror * x, y]);
-    const children = subdividePinwheel(parent);
-    const area = signedArea(parent);
-    assert.equal(children.length, 5);
-    assert.equal(children.filter((tile) => Math.sign(signedArea(tile)) === Math.sign(area)).length, 2);
-    for (const [i, tile] of children.entries()) {
-      const [a, b, c] = tile;
-      assert(Math.abs(Math.abs(signedArea(tile)) - Math.abs(area) / 5) < epsilon);
-      assert(Math.abs(dot(sub(b, a), sub(c, a))) < epsilon);
-      assert(Math.abs(Math.hypot(...sub(b, a)) - 1) < epsilon);
-      assert(Math.abs(Math.hypot(...sub(c, a)) - 2) < epsilon);
-      for (const vertex of tile) {
-        assert(edges(parent).every((edge, index) =>
-          Math.sign(area) * cross(edge, sub(vertex, parent[index])) >= -epsilon));
-      }
-      for (const other of children.slice(i + 1)) {
-        const separated = [...edges(tile), ...edges(other)].some(([dx, dy]) => {
-          const axis = [-dy, dx];
-          const first = tile.map((vertex) => dot(vertex, axis));
-          const second = other.map((vertex) => dot(vertex, axis));
-          return Math.max(...first) <= Math.min(...second) + epsilon || Math.max(...second) <= Math.min(...first) + epsilon;
-        });
-        assert(separated, 'Child triangle interiors overlap');
-      }
-    }
-  }
-});
-
-const polygonEdges = (polygon) => polygon.map((point, index) => [point, polygon[(index + 1) % polygon.length]]);
-const difference = ([ax, ay], [bx, by]) => [ax - bx, ay - by];
-const crossProduct = ([x, y], [u, v]) => x * v - y * u;
-const polygonArea = (polygon) => polygonEdges(polygon).reduce((sum, [a, b]) => sum + crossProduct(a, b), 0) / 2;
-
-test('Ammann–Beenker substitution partitions both prototiles after rotation and reflection', () => {
-  const s = Math.SQRT1_2;
-  const rhombus = [[0, 0], [1, 0], [1 + s, s], [s, s]];
-  const halfSquare = [[0, 0], [0, 1], [1, 1]];
-  const epsilon = 1e-9;
-  const side = 1 / (1 + Math.SQRT2);
-  for (const [shape, rhombi, halves] of [[rhombus, 3, 4], [halfSquare, 2, 3]]) {
-    for (const mirror of [1, -1]) {
-      const parent = shape.map(([x, y]) => [2 + (mirror * x - y) * s, -3 + (mirror * x + y) * s]);
-      const children = subdivideAmmannBeenker(parent);
-      const area = polygonArea(parent);
-      assert.equal(children.filter((tile) => tile.length === 4).length, rhombi);
-      assert.equal(children.filter((tile) => tile.length === 3).length, halves);
-      assert(Math.abs(children.reduce((sum, tile) => sum + Math.abs(polygonArea(tile)), 0) - Math.abs(area)) < epsilon);
-      for (const [index, tile] of children.entries()) {
-        for (const [edge, [a, b]] of polygonEdges(tile).entries()) {
-          const length = tile.length === 3 && edge === 2 ? side * Math.SQRT2 : side;
-          assert(Math.abs(Math.hypot(...difference(a, b)) - length) < epsilon);
-          assert(polygonEdges(parent).every(([p, q]) =>
-            Math.sign(area) * crossProduct(difference(q, p), difference(a, p)) >= -epsilon));
-        }
-        for (const other of children.slice(index + 1)) {
-          const separated = [...polygonEdges(tile), ...polygonEdges(other)].some(([a, b]) => {
-            const axis = difference(b, a);
-            const first = tile.map((point) => crossProduct(axis, point));
-            const second = other.map((point) => crossProduct(axis, point));
-            return Math.max(...first) <= Math.min(...second) + epsilon || Math.max(...second) <= Math.min(...first) + epsilon;
-          });
-          assert(separated, 'Child tile interiors overlap');
-        }
-      }
-    }
-  }
-});
-
-test('Ammann–Beenker patch has an eight-rhombus star and pairs half squares in its interior', () => {
-  const patch = ammannBeenkerSeed.flatMap(subdivideAmmannBeenker)
-    .flatMap(subdivideAmmannBeenker).flatMap(subdivideAmmannBeenker);
-  const atOrigin = ([x, y]) => Math.hypot(x, y) < 1e-9;
-  const star = patch.filter((tile) => tile.some(atOrigin));
-  assert.equal(star.length, 8);
-  assert(star.every((tile) => tile.length === 4));
-
-  const pointKey = (point) => point.map((x) => Math.round(x * 1e8)).join(',');
-  const key = (a, b) => [pointKey(a), pointKey(b)].sort().join(':');
-  const onEdge = (p, [a, b]) => {
-    const edge = difference(b, a);
-    const relative = difference(p, a);
-    const offset = edge[0] * relative[0] + edge[1] * relative[1];
-    return Math.abs(crossProduct(edge, relative)) < 1e-9 && offset >= -1e-9 && offset <= 1 + 1e-9;
-  };
-  const outside = ammannBeenkerSeed.flatMap((tile) => polygonEdges(tile).slice(1, 3));
-  const edges = new Map();
-  for (const tile of patch) {
-    for (const [a, b] of polygonEdges(tile)) {
-      const id = key(a, b);
-      const edge = edges.get(id) ?? { a, b, count: 0 };
-      edge.count++;
-      edges.set(id, edge);
-    }
-  }
-  for (const { a, b, count } of edges.values()) {
-    assert.equal(count, outside.some((edge) => onEdge(a, edge) && onEdge(b, edge)) ? 1 : 2);
-  }
-  const halfSquares = new Map();
-  for (const [a, corner, b] of patch.filter((tile) => tile.length === 3)) {
-    const id = key(a, b);
-    const side = Math.sign(crossProduct(difference(b, a), difference(corner, a)));
-    const direction = pointKey(a) < pointKey(b) ? side : -side;
-    const pair = halfSquares.get(id) ?? [];
-    pair.push(direction);
-    halfSquares.set(id, pair);
-  }
-  for (const [id, pair] of halfSquares) {
-    assert.equal(pair.length, edges.get(id).count);
-    if (pair.length === 2) assert.equal(pair[0], -pair[1]);
-  }
-});
-
-test('Takagi midpoint refinement agrees with the triangular-wave sum', () => {
-  assert.deepEqual([...takagiVertices(1)], [0, 0.5, 0]);
-  for (const terms of [1, 2, 8, 14]) {
-    const vertices = takagiVertices(terms);
-    assert.equal(vertices.length, 2 ** terms + 1);
-    for (const x of [0, 1 / 9, 1 / 4, 1 / 3, 1 / 2, 1]) {
-      let sum = 0;
-      for (let k = 0; k < terms; k++) {
-        const u = x * 2 ** k;
-        sum += Math.abs(u - Math.round(u)) * 2 ** -k;
-      }
-      assert(Math.abs(takagiAt(x, terms) - sum) < 1e-12);
-      assert(Math.abs(takagiAt(x, terms) - takagiAt(1 - x, terms)) < 1e-12);
-    }
-  }
-  assert(Math.abs(takagiAt(1 / 3, 14) - 2 / 3) < 2 ** -14);
-});
-
 test('Gumowski–Mira uses the new x when updating y', () => {
   const expected = [
     [-0.012277227722772288, -0.09466712761870746],
@@ -231,23 +119,19 @@ test('Gumowski–Mira uses the new x when updating y', () => {
   }
 });
 
-test('Gumowski–Mira presets give distinct, reproducible, bounded bands', () => {
+test('every μ of the Gumowski–Mira map gives a distinct, reproducible, bounded figure', () => {
   const fingerprints = gumowskiMiraParameters.map((mu) => {
-    const first = createGumowskiMiraOrbit(mu);
-    const repeat = createGumowskiMiraOrbit(mu);
-    for (let i = 0; i < gumowskiMiraBurnIn; i++) {
-      first();
-      repeat();
-    }
+    const first = gumowskiMiraOrbits(mu, 100, 1), repeat = gumowskiMiraOrbits(mu, 100, 1);
     const bins = new Set();
-    for (let i = 0; i < 130000; i++) {
-      const [x, y, tint] = first();
-      assert(Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) < 2 && Math.abs(y) < 2);
-      assert(tint >= 0 && tint <= 1);
-      if (i < 20) assert.deepEqual([x, y, tint], repeat());
-      if (i >= 110000) bins.add(`${Math.floor(x * 40)},${Math.floor(y * 40)}`);
+    for (let step = 0; step < 1300; step++) {
+      const { x, y } = first();
+      if (step < 20) assert.deepEqual({ x, y }, (({ x, y }) => ({ x, y }))(repeat()));
+      for (let i = 0; i < x.length; i++) {
+        assert(Math.abs(x[i]) < 24 && Math.abs(y[i]) < 24);
+        if (step >= 1100) bins.add(`${Math.floor(x[i] * 4)},${Math.floor(y[i] * 4)}`);
+      }
     }
-    assert(bins.size > 250, `μ = ${mu} should still trace a band after a long orbit`);
+    assert(bins.size > 250, `μ = ${mu} should still spread after a long orbit`);
     return [...bins].sort().join(';');
   });
   assert.equal(new Set(fingerprints).size, gumowskiMiraParameters.length);
@@ -257,7 +141,7 @@ test('Lorenz integration agrees over short times when the step is halved', () =>
   assert.deepEqual(lorenzDerivative([1, 1, 1]), [0, 26, 1 - 8 / 3]);
   const iterate = (initial, dt) => {
     let point = initial;
-    for (let i = 0; i < Math.round(1 / dt); i++) point = lorenzStep(point, dt);
+    for (let i = 0; i < Math.round(1 / dt); i++) point = rungeKuttaStep(lorenzDerivative, point, dt);
     return point;
   };
   const coarse = iterate([1, 1, 1], 0.01);
@@ -269,9 +153,9 @@ test('Lorenz integration agrees over short times when the step is halved', () =>
 });
 
 test('the Lorenz display trajectory stays bounded and visits both wings', () => {
-  const vertices = lorenzTrajectory();
+  const vertices = flowTrajectory('lorenz');
   let left = 0, right = 0;
-  assert.equal(vertices.length, 3 * (lorenzDuration / 0.01 + 1));
+  assert.equal(vertices.length, 3 * (flows.lorenz.duration / flows.lorenz.step + 1));
   for (let i = 0; i < vertices.length; i += 3) {
     const x = vertices[i], y = vertices[i + 1], z = vertices[i + 2];
     // With the renderer's scale, the orbit remains in front of the closest camera.
@@ -282,80 +166,57 @@ test('the Lorenz display trajectory stays bounded and visits both wings', () => 
   assert(left > 300 && right > 300);
 });
 
-test('inverting a circle twice in the same mirror restores it', () => {
-  const mirror = { x: 1, y: -1, radius: 2 };
-  const original = { x: 4, y: -1, radius: 1 };
-  const image = invertCircle(original, mirror);
-  assert.deepEqual(image, { x: 2.5, y: -1, radius: 0.5 });
-  assert.deepEqual(invertCircle(image, mirror), original);
+test('Rauzy regions contain the projected prefixes before their letter', () => {
+  let word = [0];
+  while (word.length < 20000) word = word.flatMap((letter) => letter < 2 ? [0, letter + 1] : [0]);
+  assert.equal(word.slice(0, 13).join(''), '0102010010201');
+  // The projections 1, α − 1 and 1/α of the letters, for the root α of x³ = x² + x + 1.
+  const beta = 1.839286755214161, real = (1 - beta) / 2, imaginary = Math.sqrt(1 / beta - real ** 2);
+  assert(Math.hypot(real ** 3 - 3 * real * imaginary ** 2 - (real ** 2 - imaginary ** 2) - real - 1,
+    3 * real ** 2 * imaginary - imaginary ** 3 - 2 * real * imaginary - imaginary) < 1e-14);
+  const steps = [[1, 0], [real - 1, imaginary], [beta * real, -beta * imaginary]];
+  let x = 0, y = 0;
+  for (const letter of word) {
+    assert.equal(rauzyRegion(x, y), letter);
+    x += steps[letter][0];
+    y += steps[letter][1];
+  }
 });
 
-test('three disjoint mirrors produce two nested circles per parent through depth eight', () => {
-  const levels = circleInversionLevels();
-  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const roots = levels[0];
-  assert.equal(levels.length, 9);
-  for (const [index, root] of roots.entries()) {
-    for (const other of roots.slice(index + 1)) assert(distance(root, other) > root.radius + other.radius);
-  }
-  for (let depth = 1; depth < levels.length; depth++) {
-    const parents = levels[depth - 1];
-    const children = levels[depth];
-    assert.equal(children.length, 2 * parents.length);
-    for (const parent of parents) {
-      const inside = children.filter((child) => distance(parent, child) + child.radius <= parent.radius + 1e-12);
-      assert.equal(inside.length, 2);
-      assert(inside.every((child) => child.radius > 0 && child.radius < parent.radius));
-      assert(distance(...inside) > inside[0].radius + inside[1].radius);
+test('Rauzy regions have areas in the ratios of the letters and tile the plane', () => {
+  const beta = 1.839286755214161, real = (1 - beta) / 2, imaginary = Math.sqrt(1 / beta - real ** 2);
+  const shifts = [[2 - real, -imaginary], [1 - beta * real, beta * imaginary]];
+  const counts = [0, 0, 0], size = 160;
+  for (let i = 0; i < size; i++) {
+    for (let j = 0; j < size; j++) {
+      const u = (i + 0.5) / size, v = (j + 0.5) / size;
+      const x = u * shifts[0][0] + v * shifts[1][0], y = u * shifts[0][1] + v * shifts[1][1];
+      const found = [];
+      for (let a = -3; a <= 3; a++) {
+        for (let b = -3; b <= 3; b++) {
+          const region = rauzyRegion(x - a * shifts[0][0] - b * shifts[1][0], y - a * shifts[0][1] - b * shifts[1][1]);
+          if (region >= 0) found.push(region);
+        }
+      }
+      assert.equal(found.length, 1);
+      counts[found[0]]++;
     }
   }
-  assert.equal(levels.flat().length, 1533);
+  for (let region = 0; region < 3; region++) assert(Math.abs(counts[region] / size ** 2 - beta ** -(region + 1)) < 0.005);
 });
 
-test('Tribonacci prefixes use the fixed substitution and project onto its contracting plane', () => {
-  const prefix = tribonacciPrefix(13);
-  assert.equal(prefix.join(''), '0102010010201');
-  const { coordinates } = projectTribonacci(prefix.length);
-  assert.deepEqual([...coordinates.slice(0, 4)], [0, 0, 1, 0]);
-  const [real, imag] = coordinates.slice(4, 6);
-  // Substituting the first symbol 0 gives 01, whose displacement is α.
-  assert(Math.hypot(real ** 3 - 3 * real * imag ** 2 - (real ** 2 - imag ** 2) - real - 1,
-    3 * real ** 2 * imag - imag ** 3 - 2 * real * imag - imag) < 1e-7);
-  assert(Math.hypot(real, imag) < 1);
-  const extended = projectTribonacci(1000);
-  assert.deepEqual(extended.word.slice(0, prefix.length), prefix);
-  assert.deepEqual(extended.coordinates.slice(0, coordinates.length), coordinates);
-});
-
-test('Rauzy preview and detail draw all three regions and retain the palette', async () => {
-  const view = { x: toViewFixed(0.3), y: 0n, level: 0n, phase: 0 };
-  const palette = ['#000000', '#ff0000', '#00ff00', '#0000ff'];
-  const render = async (preview) => new Uint8Array(await renderRaster({
-    name: 'rauzy', view, palette, scale: 2.65, width: 72, height: 60, preview,
-  }, () => true));
-  const coarse = await render(true);
-  const detail = await render(false);
-  for (const pixels of [coarse, detail]) {
-    const packed = new Set();
-    for (let i = 0; i < pixels.length; i += 4) packed.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
-    for (const color of [0x000000, 0xff0000, 0x00ff00, 0x0000ff]) assert(packed.has(color));
-  }
-  assert.notDeepEqual(coarse, detail);
-  assert.deepEqual(await render(true), coarse);
-});
-
-test('Rauzy keeps the interior filled in a high-DPI view at maximum zoom', async () => {
-  const level = 3n;
-  const view = { x: toViewFixed(0.52) << level, y: toViewFixed(0.23) << level, level, phase: 0 };
-  const palette = ['#000000', '#ff0000', '#00ff00', '#0000ff'];
-  const width = 1580;
-  const height = 1012;
-  for (const preview of [true, false]) {
-    const pixels = new Uint32Array(await renderRaster({
-      name: 'rauzy', view, palette, scale: 2.65, width, height, preview,
-    }, () => true));
-    assert.equal(pixels.length, width * height);
-    assert(!pixels.includes(0xff000000));
+test('three Rauzy regions meet at the focus at every zoom level', async () => {
+  const [x, y] = diagrams.rauzy.focus;
+  for (const level of [3n, 14n, diagrams.rauzy.maxLevel]) {
+    const width = 48, height = 40, scale = 2.65, step = scale / height / 2 ** Number(level);
+    const found = new Set();
+    for (let i = 0; i < width * height; i++) {
+      found.add(rauzyRegion(0.5957439419765597 + (i % width - 24) * step, 0.2544258894163699 + (Math.floor(i / width) - 20) * step, 30 + 2 * Number(level)));
+    }
+    assert.deepEqual([...found].sort(), [0, 1, 2]);
+    const pixels = new Uint32Array(await renderRaster({ name: 'rauzy', view: { x: x << level, y: y << level, level, phase: 0 },
+      palette: palettes[0], scale, width, height, pass: 1 }, () => true));
+    assert(new Set(pixels).size > width * height / 4);
   }
 });
 
@@ -370,36 +231,107 @@ test('every diagram has a readable default shared view, including new option cho
   }
 });
 
-test('AB logistic map measures the derivative at each step in order', () => {
-  assert(Math.abs(alternatingLyapunov(2.8, 2.8, false) - Math.log(0.8)) < 1e-9);
-  assert.equal(alternatingLyapunov(0, 3.8, false), -Infinity);
-  for (const [a, b] of [[3.31, 3.76], [3.91, 3.73]]) {
-    let x = 0.42;
-    let sum = 0;
-    for (let step = 0; step < 288; step++) {
-      const r = step % 2 === 0 ? a : b;
-      if (step >= 96) sum += Math.log(Math.abs(r * (1 - 2 * x)));
+test('the Lyapunov exponent is the mean logarithm of the stretching along the sequence', () => {
+  assert(Math.abs(lyapunovExponent(2.8, 2.8) - Math.log(0.8)) < 1e-9);
+  for (const sequence of lyapunovSequences) {
+    let x = 0.5, sum = 0;
+    for (let step = 0; step < 60000 * sequence.length; step++) {
+      const r = sequence[step % sequence.length] === 'A' ? 3.31 : 3.76;
+      if (step >= 1200) sum += Math.log(Math.abs(r * (1 - 2 * x)));
       x = r * x * (1 - x);
     }
-    assert(Math.abs(alternatingLyapunov(a, b, false) - sum / 192) < 1e-12);
+    assert(Math.abs(lyapunovExponent(3.31, 3.76, sequence, 240000) - sum / (60000 * sequence.length - 1200)) < 5e-3);
   }
 });
 
-test('Newton colors 3–5 roots separately and leaves zero unclassified', async () => {
-  const sample = async (x, y, degree) => {
-    const view = { x: toViewFixed(x), y: toViewFixed(y), level: 0n, phase: 0 };
-    const pixels = await renderRaster({ name: 'newton', options: { degree }, view, scale: 1, palette: palettes[0].escape,
-      width: 1, height: 1, preview: true }, () => true);
-    return new Uint32Array(pixels)[0];
-  };
-  for (const degree of [3, 4, 5]) {
-    const roots = await Promise.all(Array.from({ length: degree }, (_, i) => {
-      const angle = 2 * Math.PI * i / degree;
-      return sample(Math.cos(angle), Math.sin(angle), degree);
-    }));
-    assert.equal(new Set([...roots, await sample(0, 0, degree)]).size, degree + 1);
+test('close views next to the end of the period doubling agree with long orbits', () => {
+  const r = 3.5722, top = 0.89375, step = 5e-6, rows = 800, near = 20;
+  const density = logisticRows(r, step / 2, 120000, top, step, rows);
+  const visits = new Float64Array(rows / near), length = 1e4, factors = 101;
+  for (let k = 0; k < factors; k++) {
+    const factor = r + ((k + 0.5) / factors - 0.5) * step;
+    let x = 0.3;
+    for (let i = -1000; i < length; i++) {
+      x = factor * x * (1 - x);
+      const row = (top - x) / step + 0.5;
+      if (i >= 0 && row >= 0 && row < rows) visits[Math.floor(row / near)] += 1 / factors;
+    }
   }
+  let difference = 0, total = 0;
+  for (let i = 0; i < visits.length; i++) {
+    let sum = 0;
+    for (let row = i * near; row < (i + 1) * near; row++) sum += density[row] * step;
+    difference += Math.abs(sum - visits[i] / length);
+    total += visits[i] / length;
+  }
+  assert.ok(total > 0.05 && difference < 0.06 * total, `${difference} of ${total}`);
+  assert.equal(logisticRows(3.9, step / 2, 120000, top, step, rows), undefined);
 });
+
+test('stable cycles of the alternating logistic map have their exact multiplier and its slope', () => {
+  const letters = [0, 1], cycle = {};
+  const settled = (a, b, rounds) => {
+    let u = 0;
+    for (let step = 0; step < 2 * rounds; step++) u = 1 - (step % 2 ? b : a) / 2 * (1 - u * u);
+    return u;
+  };
+  // The critical point belongs to the cycle of period three at this factor.
+  const superstable = 3.8318740552833157;
+  assert(findCycle(letters, superstable, superstable, settled(superstable, superstable, 300), 16, cycle));
+  assert.equal(cycle.period, 3);
+  assert(Math.abs(cycle.multiplier) < 1e-10);
+
+  for (const [a, b] of [[2.9, 3.1], [3.47, 3.565], [3.836, 3.84], [2.85, 3.8]]) {
+    const start = settled(a, b, 20000);
+    assert(findCycle(letters, a, b, start, 32, cycle));
+    const { period, multiplier, gradientA, gradientB } = cycle;
+    assert(Math.abs(multiplier) < 1);
+    // Its logarithm per step is the exponent of the orbit that has settled.
+    assert(Math.abs(Math.log(Math.abs(multiplier)) / (2 * period) - lyapunovExponent(a, b, 'AB', 96000)) < 2e-3);
+    const h = 1e-7, at = (x, y) => (findCycle(letters, x, y, start, 32, cycle), cycle.multiplier);
+    assert(Math.abs((at(a + h, b) - at(a - h, b)) / (2 * h) / gradientA - 1) < 1e-4);
+    assert(Math.abs((at(a, b + h) - at(a, b - h)) / (2 * h) / gradientB - 1) < 1e-4);
+  }
+  assert(!findCycle(letters, 4, 4, 0.3, 8, cycle));
+});
+
+// The bands from the eigenvalues of the periodic Harper matrix, independent of the recurrence that draws them.
+function harperBands(p, q) {
+  if (q === 1) return [[-4, 4]];
+  const extremum = (phase, twist) => {
+    const diagonal = Array.from({ length: q }, (_, index) => 2 * Math.cos(2 * Math.PI * p * index / q + phase));
+    // Count eigenvalues below an energy by eliminating the real cyclic tridiagonal matrix.
+    const countBelow = (energy) => {
+      let count = 0;
+      let pivot = diagonal[0] - energy;
+      let last = diagonal[q - 1] - energy;
+      let link = q === 2 ? 1 + twist : twist;
+      for (let i = 0; i < q - 1; i++) {
+        if (Math.abs(pivot) < 1e-12) pivot = -1e-12;
+        if (pivot < 0) count++;
+        last -= link * link / pivot;
+        if (i === q - 2) break;
+        link = (i === q - 3 ? 1 : 0) - link / pivot;
+        pivot = diagonal[i + 1] - energy - 1 / pivot;
+      }
+      return count + Number(last < 0);
+    };
+    return diagonal.map((_, index) => {
+      let low = -4.01;
+      let high = 4.01;
+      for (let i = 0; i < 23; i++) {
+        const middle = (low + high) / 2;
+        if (countBelow(middle) > index) high = middle;
+        else low = middle;
+      }
+      return (low + high) / 2;
+    });
+  };
+  // The two extremal values of cos(q kx) + cos(q ky) give all band edges.
+  const a = extremum(0, 1);
+  const b = extremum(Math.PI / q, -1);
+  return a.map((value, i) => [Math.min(value, b[i]), Math.max(value, b[i])]);
+}
 
 test('Harper bands match zero and half magnetic flux', () => {
   assert.deepEqual(harperBands(0, 1), [[-4, 4]]);
@@ -413,39 +345,57 @@ test('Harper bands match zero and half magnetic flux', () => {
   assert(Math.abs(third[1][0] + third[1][1]) < 1e-5);
 });
 
+const gapsAt = (p, q, energies) => {
+  const chain = harperChain(p, q), found = new Float64Array(12);
+  return energies.map((energy) => {
+    locateEnergies(chain, Float64Array.of(energy, -energy, energy, energy + 1e-6), found);
+    return { chern: found[0], mirrored: found[3], height: found[1], slope: found[2], nextHeight: found[10] };
+  });
+};
+
+test('butterfly gaps lie between the bands and carry the Chern numbers of the Diophantine equation', () => {
+  let gaps = 0;
+  for (let q = 2; q <= 25; q++) {
+    for (let p = 1; p < q; p++) {
+      if (simplestFraction(p / q, p / q + 1e-9)[1] !== q) continue;
+      const bands = harperBands(p, q);
+      for (let r = 1; r < q; r++) {
+        const low = bands[r - 1][1], high = bands[r][0];
+        const [below, above] = bands[r];
+        if (above - below > 1e-4) assert(Number.isNaN(gapsAt(p, q, [(below + above) / 2])[0].chern));
+        if (high - low < 1e-4) continue;
+        const [{ chern, mirrored, height, slope, nextHeight }] = gapsAt(p, q, [low + 0.4 * (high - low)]);
+        assert(Number.isInteger((r - chern * p) / q) && 2 * Math.abs(chern) < q);
+        assert.equal(mirrored, -chern);
+        assert(height > 0 && Math.abs((nextHeight - height) / 1e-6 - slope) < 0.2 * (1 + Math.abs(slope)));
+        gaps++;
+      }
+    }
+  }
+  assert(gaps > 1500);
+});
+
+test('a butterfly gap keeps its Chern number and its height varies continuously with the flux', () => {
+  let last;
+  for (let i = 0; i <= 200; i++) {
+    const [p, q] = simplestFraction(0.27 + i * 1e-4, 0.2700001 + i * 1e-4);
+    const [gap] = gapsAt(p, q, [1.4]);
+    assert.equal(gap.chern, -1);
+    if (last !== undefined) assert(Math.abs(gap.height - last) < 0.007);
+    last = gap.height;
+  }
+});
+
 test('the fixed Julia parameter keeps both sides of the unit circle distinct at 2^40', async () => {
   const level = 40n;
   const view = { x: toViewFixed(1) << level, y: 0n, level, phase: 0 };
   const image = await renderRaster({ name: 'julia', options: { x: 0n, y: 0n, level: 0n }, view,
-    scale: 2, palette: palettes[0].escape, width: 9, height: 1, preview: true }, () => true);
-  const pixels = new Uint32Array(image);
-  assert.equal(pixels[0], pixels[3]);
-  assert.notEqual(pixels[3], pixels[5]);
-});
-
-test('first-level Apollonian circles meet their three neighbors at both drawing scales', () => {
-  const previous = globalThis.Path2D;
-  try {
-    for (const scale of [150, 6000]) {
-      const circles = [];
-      globalThis.Path2D = class {
-        moveTo() {}
-        arc(x, y, radius) { circles.push({ x, y, radius }); }
-      };
-      const center = 4 / 15;
-      drawApollonian({ stroke() {} }, (x, y) => [x * scale, (y - center) * scale], scale, ['', '', '', ''],
-        (left, top, right, bottom) => left < 50 && top < 50 && right > -50 && bottom > -50, false);
-      const neighbors = [{ x: -0.5, y: 0, r: 0.5 }, { x: 0.5, y: 0, r: 0.5 }, { x: 0, y: 2 / 3, r: 1 / 3 }];
-      const first = circles.find(({ x, y, radius }) => Math.abs(x) < 1e-9 && Math.abs(y) < 1e-9 &&
-        Math.abs(radius / scale - 1 / 15) < 1e-9);
-      assert(first);
-      for (const { x, y, r } of neighbors) {
-        assert(Math.abs(Math.hypot(first.x - scale * x, first.y - scale * (y - center)) - first.radius - scale * r) < 1e-9);
-      }
-    }
-  } finally {
-    globalThis.Path2D = previous;
-  }
+    scale: 2, palette: palettes[0], width: 9, height: 1, pass: 0 }, () => true);
+  // Noise below one level hides the steps of gradients, so equal tones may differ by one.
+  const pixels = new Uint8Array(image);
+  const contrast = (a, b) => Math.max(...[0, 1, 2].map((channel) => Math.abs(pixels[4 * a + channel] - pixels[4 * b + channel])));
+  assert(contrast(0, 3) <= 1);
+  assert(contrast(3, 5) > 8);
 });
 
 // Each particle of a point-seeded cluster sits on a new site next to a particle one
@@ -493,24 +443,28 @@ test('DLA comparison renders each seed at the same scale and marks only newly ad
   const options = { seed: 207, particles: 2, shape: 0, compare: 1, showRecent: 1, highlightFrom: 1 };
   const job = {
     name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 },
-    scale, palette: palettes[7].escape, options,
+    scale, palette: palettes[7], options,
   };
   const render = async (changes) => new Uint32Array(await renderRaster({ ...job, ...changes }, () => true));
-  for (const [width, height] of [[99, 51], [51, 99]]) {
+  for (const [width, height] of [[360, 180], [180, 360]]) {
     const comparison = await render({ width, height });
     for (const panel of dlaPanels(width, height)) {
       const single = await render({ width: panel.width, height: panel.height,
         scale: scale * panel.height / Math.min(panel.width, panel.height),
         options: { ...options, compare: 0, shape: panel.shape } });
-      assert(single.includes(0xff72edff));
-      for (let row = 0; row < panel.height; row++) {
+      const plain = await render({ width: panel.width, height: panel.height,
+        scale: scale * panel.height / Math.min(panel.width, panel.height),
+        options: { ...options, compare: 0, shape: panel.shape, highlightFrom: undefined } });
+      assert.notDeepEqual(single, plain);
+      // The glow fades near the seams between the panels.
+      const seam = 28;
+      for (let row = seam; row < panel.height - seam; row++) {
         const start = (panel.y + row) * width + panel.x;
-        assert.deepEqual(comparison.subarray(start, start + panel.width),
-          single.subarray(row * panel.width, (row + 1) * panel.width));
+        assert.deepEqual(comparison.subarray(start + seam, start + panel.width - seam),
+          single.subarray(row * panel.width + seam, (row + 1) * panel.width - seam));
       }
     }
     const seedOnly = await render({ width, height, options: { ...options, particles: 1, highlightFrom: undefined } });
-    assert(!seedOnly.includes(0xff72edff));
     assert.notDeepEqual(comparison, seedOnly);
     assert.deepEqual(await render({ width, height }), comparison);
   }
@@ -526,23 +480,23 @@ test('a lower DLA sticking probability grows a connected, more compact cluster w
   assert.deepEqual(await growDla({ seed: 31, particles: 300, stick: 10 }, () => true), sticky.slice(0, 300));
 });
 
-test('DLA color modes paint the same particles with different palette positions', async () => {
+test('DLA color modes differ, and a cluster that grew in steps looks like one drawn at once', async () => {
   const job = {
-    name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 80, height: 80,
-    scale: 0.06, palette: palettes[7].escape,
+    name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 120, height: 100,
+    scale: 0.9, palette: palettes[7],
   };
-  const background = new Uint32Array(await renderRaster({ ...job,
-    options: { seed: 9, particles: 1, shape: 0, compare: 0, showRecent: 0 } }, () => true))[0];
-  const frames = [];
-  for (const color of [0, 1, 2]) {
-    frames.push(new Uint32Array(await renderRaster({ ...job,
-      options: { seed: 9, particles: 400, shape: 0, compare: 0, showRecent: 0, stick: 100, color } }, () => true)));
-  }
-  const filled = (frame) => frame.map((value) => Number(value !== background));
-  assert.deepEqual(filled(frames[1]), filled(frames[0]));
-  assert.deepEqual(filled(frames[2]), filled(frames[0]));
+  const render = async (options) => new Uint32Array(await renderRaster({ ...job,
+    options: { seed: 9, particles: 400, shape: 0, compare: 0, showRecent: 0, stick: 100, color: 0, ...options } }, () => true));
+  const frames = [await render({}), await render({ color: 1 }), await render({ color: 2 })];
   assert.notDeepEqual(frames[1], frames[0]);
   assert.notDeepEqual(frames[2], frames[1]);
+  await render({ particles: 40 });
+  await render({ particles: 250 });
+  assert.deepEqual(await render({}), frames[0]);
+  // Far more light comes from the crystal than from the empty corners.
+  const brightness = (word) => (word & 255) + (word >> 8 & 255) + (word >> 16 & 255);
+  assert(Math.max(...frames[0].map(brightness)) > 400);
+  assert(brightness(frames[0][0]) < 160);
 });
 
 test('the sandbox dimension recovers a line, a filled square, and the DLA range', async () => {
@@ -634,14 +588,31 @@ test('cluster-cluster aggregation merges connected clusters and rewinds reproduc
   assert.equal(final.clusters, 1);
   assert.equal(final.largest, ccaParticles);
   assert(final.dimension > 1.35 && final.dimension < 1.75, String(final.dimension));
-  const job = { name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 60, height: 40, scale: 3.25, palette: palettes[7].escape };
+  const job = { name: 'dla', view: { x: 0n, y: 0n, level: 0n, phase: 0 }, width: 60, height: 40, scale: 3.25, palette: palettes[7] };
   const options = { seed: 5, particles: 1200, shape: 0, compare: 0, showRecent: 0, color: 0, model: 2 };
   const single = new Uint32Array(await renderRaster({ ...job, options }, () => true));
   assert.deepEqual(new Uint32Array(await renderRaster({ ...job, options: { ...options, compare: 1 } }, () => true)), single);
   assert(new Set(single).size > 3);
 });
 
-test('automaton rules 90 and 150 produce different first rows', () => {
-  assert.deepEqual([...automatonRows(90)[1].slice(254, 257)], [1, 0, 1]);
-  assert.deepEqual([...automatonRows(150)[1].slice(254, 257)], [1, 1, 1]);
+test('cells computed from binary digits match automaton rules 90 and 150', () => {
+  const levels = 8, count = 2 ** levels, gap = {};
+  for (const rule of [90, 150]) {
+    let row = new Uint8Array(2 * count + 1);
+    row[count] = 1;
+    for (let generation = 0; generation < count; generation++) {
+      for (let column = 0; column <= generation; column++) {
+        const empty = cellAt(rule, generation, column, levels, gap);
+        assert.equal(empty, !row[count + column]);
+        if (!empty) continue;
+        // The gap narrows by one column on each side in every generation, between filled cells.
+        const depth = generation - gap.top;
+        assert(depth >= 0 && gap.top + gap.width / 2 > generation);
+        for (let c = gap.left + depth; c <= gap.left + gap.width - depth; c++) {
+          assert.equal(row[count + c], Number(c === gap.left + depth || c === gap.left + gap.width - depth));
+        }
+      }
+      row = row.map((_, i) => (rule >> (4 * (row[i - 1] ?? 0) + 2 * row[i] + (row[i + 1] ?? 0))) & 1);
+    }
+  }
 });

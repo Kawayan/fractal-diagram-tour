@@ -2,365 +2,396 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="拡大しても模様が続く、色鮮やかなフラクタルを探索。">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>フラクタル探索室</title>
-  <style>
-    :root { color-scheme: dark; font-family: system-ui, 'Yu Gothic UI', sans-serif; background: #0b0d15; color: #f0f2fc; }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-width: 280px; }
-    button { font: inherit; cursor: pointer; }
-    button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid #a7f0e8; outline-offset: 3px; }
-    .shell { max-width: 1500px; margin: auto; padding: clamp(15px, 3.2vw, 48px); }
-    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 22px; }
-    h1 { font-size: clamp(1.65rem, 4.4vw, 3rem); margin: 0; letter-spacing: -.055em; line-height: 1.1; }
-    .title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
-    .version { color: #acb5ce; font: .75rem ui-monospace, monospace; border: 1px solid #383e55; border-radius: 999px; padding: 4px 8px; }
-    header p { color: #a5abc1; font-size: .9rem; margin: 10px 0 0; }
-    .zoom-readout { flex-shrink: 0; text-align: right; }
-    .zoom-readout span { display: block; color: #aeb4cb; font-size: .75rem; margin-bottom: 4px; }
-    output { color: #a7f0e8; font: 600 clamp(.9rem, 2vw, 1.2rem) ui-monospace, Consolas, monospace; }
-    .stage { position: sticky; top: 12px; min-height: 310px; height: clamp(310px, 62svh, 900px); overflow: hidden; border: 1px solid #383b53; border-radius: 20px; background: #151424; isolation: isolate; box-shadow: 0 18px 50px #0006; }
-    .stage:is(:fullscreen, .explorer-fullscreen .stage) { position: fixed; z-index: 10; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
-    .explorer-fullscreen { overflow: hidden; }
-    .explorer-fullscreen :is(header, .exploration-panel, .panel-toggle) { visibility: hidden; }
-    canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
-    canvas.dragging { cursor: grabbing; }
-    canvas.picking { cursor: crosshair; }
-    canvas:focus-visible { outline-offset: -4px; }
-    .classic-view { position: absolute; inset: 0; pointer-events: none; }
-    .stage::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 40px #05061055; pointer-events: none; }
-    .message { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 2rem; text-align: center; color: #dedff1; background: #151424e8; }
-    .message p { margin: 0; }
-    [hidden] { display: none !important; }
-    .zoom-buttons { position: absolute; z-index: 1; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; }
-    .zoom-buttons button { width: 46px; height: 46px; padding: 0; font-size: 1.4rem; }
-    #julia-pick-hint { position: absolute; z-index: 1; left: 14px; bottom: 14px; max-width: calc(100% - 132px); margin: 0; padding: 8px 10px; border-radius: 8px; background: #151827; color: #f0f2fc; font-size: .85rem; pointer-events: none; }
-    #julia-pick-hint:empty { display: none; }
-    .fullscreen-button { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); font-size: .85rem; }
-    .recording-controls { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top, 0px)); left: max(14px, env(safe-area-inset-left, 0px)); max-width: 54%; display: grid; justify-items: start; gap: 6px; font-size: .85rem; }
-    .recording-controls .recording { border-color: #f58f9d; background: #3c1826; color: #ffe2e6; }
-    .recording-controls .recording::before { content: ''; display: inline-block; width: .65em; height: .65em; margin-right: .5em; border-radius: 50%; background: #ff7c91; }
-    .recording-controls a, .recording-controls p { margin: 0; padding: 8px 10px; border-radius: 8px; background: #151827; color: #f0f2fc; }
-    .recording-controls p:empty { display: none; }
-    button { border: 1px solid #3a3d57; border-radius: 10px; background: #151827; padding: 9px 13px; min-height: 42px; color: #e8eaf8; }
-    button:hover { background: #23283c; border-color: #848bac; }
-    select, input[type="number"], input[type="search"] { min-height: 42px; border: 1px solid #3a3d57; border-radius: 10px; background-color: #151827; color: #e8eaf8; font: inherit; font-size: .9rem; }
-    select { appearance: none; padding: 8px 34px 8px 11px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, #a5abc1 50%), linear-gradient(135deg, #a5abc1 50%, transparent 50%); background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat; }
-    input[type="number"], input[type="search"] { padding: 8px 10px; }
-    select:hover, input[type="number"]:hover, input[type="search"]:hover { border-color: #848bac; }
-    select:disabled, input[type="number"]:disabled { opacity: 0.5; cursor: default; }
-    option { background: #151827; color: #e8eaf8; }
-    button[aria-pressed="true"], button.moving { background: #253a46; border-color: #77c6bd; color: #dbfef5; }
-    button:disabled { opacity: 0.5; cursor: default; }
-    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 310px); gap: 18px; align-items: start; }
-    .exploration-panel, .controls, .diagram-bar { display: grid; gap: 14px; }
-    #exhibit-controls { display: contents; }
-    .panel-toggle { display: none; }
-    .diagram-picker summary { cursor: pointer; border: 1px solid #40465e; background: #171b2a; border-radius: 10px; padding: 11px 12px; }
-    .diagram-filter { display: grid; gap: 5px; margin: 8px 0 0; }
-    .diagram-empty { margin: 8px 0 0; }
-    .diagram-empty:empty { display: none; }
-    .diagram-list { overscroll-behavior: contain; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; max-height: min(56svh, 480px); overflow-y: auto; }
-    .diagram-list button { display: grid; gap: 5px; align-content: start; text-align: left; font-size: .82rem; line-height: 1.35; padding: 6px; overflow-wrap: anywhere; }
-    .diagram-list canvas { aspect-ratio: 16 / 9; height: auto; border-radius: 4px; cursor: inherit; touch-action: auto; background: #0b0d15; }
-    .diagram-list button[aria-pressed="true"] span::before { content: '✓ '; }
-    .diagram-list canvas.drawing { background: linear-gradient(100deg, #0b0d15 35%, #1d2235 50%, #0b0d15 65%) 0 0 / 300% 100%; animation: thumbnail-drawing 1.4s linear infinite; }
-    @keyframes thumbnail-drawing { from { background-position: 100% 0; } to { background-position: 0 0; } }
-    @media (prefers-reduced-motion: reduce) { .diagram-list canvas.drawing { animation: none; background: #1d2235; } }
-    .diagram-info h2 { margin: 0; font-size: 1rem; }
-    .diagram-info small { color: #a7f0e8; font: .73rem ui-monospace, monospace; }
-    .diagram-info p { margin: 4px 0 0; color: #b6bed4; font-size: .83rem; line-height: 1.5; }
-    .highlight { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .highlight button { font-weight: 600; }
-    .group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .group-label, .group > label { color: #a5abc1; font-size: .85rem; }
-    /* Section names and select captions sit on their own line above the controls they name. */
-    :is(.group, .highlight) > .group-label, .group > label[for] { flex: 1 1 100%; margin: 4px 0 -2px; }
-    .group > label[for] + select { flex: 1 1 100%; }
-    .group > label:has(> input) { display: inline-flex; align-items: center; gap: 7px; }
-    .group > label:has(> input[type="checkbox"]) { color: #e8eaf8; font-size: .9rem; }
-    input[type="range"] { accent-color: #a7f0e8; }
-    #dla-seed { width: 12ch; }
-    .dla-note { flex: 1 1 100%; margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
-    .dla-measure { display: grid; gap: 4px; flex: 1 1 100%; margin: 4px 0 0; }
-    .dla-measure-value { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
-    .dla-measure output { display: flex; flex-wrap: wrap; gap: 2px 10px; font-variant-numeric: tabular-nums; }
-    .dla-measure output span { color: var(--series); }
-    .dla-measure p { margin: 0; color: #b6bed4; font-size: .78rem; line-height: 1.5; }
-    .swatch { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: 6px; background: var(--swatch); }
-    .range-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; flex: 1 1 100%; }
-    .range-value { color: #a7f0e8; font: 600 .95rem ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
-    .range-control input { grid-column: 1 / -1; width: 100%; min-height: 28px; margin: 0; accent-color: #a7f0e8; }
-    [data-palette][aria-pressed="true"]::after { content: ' ✓'; }
-    .sharing { display: grid; gap: 7px; }
-    .sharing input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid #40465e; border-radius: 10px; background: #171b2a; color: inherit; font: inherit; }
-    .sharing p { margin: 0; color: #b6bed4; font-size: .83rem; }
-    @media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
-      .workspace { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-      .stage { position: relative; top: auto; }
-      .diagram-list { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: none; overflow: visible; }
-      .diagram-list button { min-height: 0; padding: 5px; font-size: .74rem; }
-      .panel-toggle { display: block; justify-self: end; }
-      .workspace.panel-collapsed .stage:not(:fullscreen, .explorer-fullscreen .stage) { height: min(76svh, 900px); }
-      .workspace.panel-collapsed .exploration-panel { display: none; }
-    }
-    @media (max-width: 580px) {
-      header { flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
-      .zoom-readout { text-align: left; }
-      .zoom-readout span { display: inline; margin-right: 6px; }
-      header p { line-height: 1.55; }
-      .stage { height: 49svh; border-radius: 14px; }
-    }
-  </style>
+  <meta name="description" content="拡大しても模様が続く73のフラクタル図形を、ホイールとドラッグで自由に探索できます。">
+  <meta name="theme-color" content="#161c3f">
+  <link rel="stylesheet" href="./src/explorer.css">
+  <!-- For the web only. fractal-explorer.html does without. -->
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="canonical" href="https://kawayan.github.io/fractal-diagram-tour/">
+  <link rel="apple-touch-icon" href="./assets/icon-180.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="フラクタル探索室">
+  <meta property="og:title" content="フラクタル探索室">
+  <meta property="og:description" content="拡大しても模様が続く73のフラクタル図形を、ホイールとドラッグで自由に探索できます。">
+  <meta property="og:url" content="https://kawayan.github.io/fractal-diagram-tour/">
+  <meta property="og:image" content="https://kawayan.github.io/fractal-diagram-tour/assets/card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Modules in the order in which they are needed, written by scripts/build-standalone.mjs. -->
+  <link rel="modulepreload" href="./src/explorer.js">
+  <link rel="modulepreload" href="./src/diagrams/diagram-catalog.js">
+  <link rel="modulepreload" href="./src/diagrams/kleinian.js">
+  <link rel="modulepreload" href="./src/diagrams/maskit.js">
+  <link rel="modulepreload" href="./src/rendering/palettes.js">
+  <link rel="modulepreload" href="./src/rendering/picture.js">
+  <link rel="modulepreload" href="./src/ui/catalogue.js">
+  <link rel="modulepreload" href="./src/ui/dialogs.js">
+  <link rel="modulepreload" href="./src/ui/elements.js">
+  <link rel="modulepreload" href="./src/ui/exhibit-controls.js">
+  <link rel="modulepreload" href="./src/ui/fullscreen.js">
+  <link rel="modulepreload" href="./src/ui/gauge.js">
+  <link rel="modulepreload" href="./src/ui/grand-tour.js">
+  <link rel="modulepreload" href="./src/ui/help.js">
+  <link rel="modulepreload" href="./src/ui/label.js">
+  <link rel="modulepreload" href="./src/ui/lens.js">
+  <link rel="modulepreload" href="./src/ui/magnitude.js">
+  <link rel="modulepreload" href="./src/view/solid-camera.js">
+  <link rel="modulepreload" href="./src/ui/notice.js">
+  <link rel="modulepreload" href="./src/ui/palette-picker.js">
+  <link rel="modulepreload" href="./src/ui/preferences.js">
+  <link rel="modulepreload" href="./src/ui/recording.js">
+  <link rel="modulepreload" href="./src/ui/saving.js">
+  <link rel="modulepreload" href="./src/ui/sharing.js">
+  <link rel="modulepreload" href="./src/ui/shortcuts.js">
+  <link rel="modulepreload" href="./src/ui/sight-list.js">
+  <link rel="modulepreload" href="./src/ui/theme.js">
+  <link rel="modulepreload" href="./src/ui/wake-lock.js">
+  <link rel="modulepreload" href="./src/view/address.js">
+  <link rel="modulepreload" href="./src/view/camera.js">
+  <link rel="modulepreload" href="./src/view/classic-view.js">
+  <link rel="modulepreload" href="./src/view/detail.js">
+  <link rel="modulepreload" href="./src/view/dla-layout.js">
+  <link rel="modulepreload" href="./src/view/gestures.js">
+  <link rel="modulepreload" href="./src/view/navigator.js">
+  <link rel="modulepreload" href="./src/view/shared-view.js">
+  <link rel="modulepreload" href="./src/view/sights.js">
+  <link rel="modulepreload" href="./src/diagrams/julia-center.js">
+  <link rel="modulepreload" href="./src/diagrams/hyperbolic.js">
+  <link rel="modulepreload" href="./src/diagrams/turing.js">
+  <link rel="modulepreload" href="./src/diagrams/buddhabrot-orbits.js">
+  <link rel="modulepreload" href="./src/diagrams/flame.js">
+  <link rel="modulepreload" href="./src/diagrams/gumowski-mira.js">
+  <link rel="modulepreload" href="./src/diagrams/planar-maps.js">
+  <link rel="modulepreload" href="./src/diagrams/curve-rules.js">
+  <link rel="modulepreload" href="./src/diagrams/exact-places.js">
+  <link rel="modulepreload" href="./src/diagrams/mobius.js">
+  <link rel="modulepreload" href="./src/rendering/canvas-renderer.js">
+  <link rel="modulepreload" href="./src/rendering/classic-renderer.js">
+  <link rel="modulepreload" href="./src/rendering/pattern-webgl-renderer.js">
+  <link rel="modulepreload" href="./src/view/pattern-view.js">
+  <link rel="modulepreload" href="./src/ui/thumbnails.js">
+  <link rel="modulepreload" href="./src/ui/diagram-search.js">
+  <link rel="modulepreload" href="./src/diagrams/circle-packings.js">
+  <link rel="modulepreload" href="./src/diagrams/flows.js">
+  <link rel="modulepreload" href="./src/ui/curve-playback.js">
+  <link rel="modulepreload" href="./src/ui/dla-controls.js">
+  <link rel="modulepreload" href="./src/ui/option-texts.js">
+  <link rel="modulepreload" href="./src/diagrams/exhibit-notes.js">
+  <link rel="modulepreload" href="./src/rendering/still.js">
+  <link rel="modulepreload" href="./src/rendering/color-ramp.js">
+  <link rel="modulepreload" href="./src/view/camera-motion.js">
+  <link rel="modulepreload" href="./src/rendering/raster/pixel-sampler.js">
+  <link rel="modulepreload" href="./src/diagrams/shades.js">
+  <link rel="modulepreload" href="./src/diagrams/smooth.js">
+  <link rel="modulepreload" href="./src/diagrams/random.js">
+  <link rel="modulepreload" href="./src/diagrams/yield-task.js">
+  <link rel="modulepreload" href="./src/rendering/raster/density-cells.js">
+  <link rel="modulepreload" href="./src/diagrams/chaos-game.js">
+  <link rel="modulepreload" href="./src/diagrams/fast-math.js">
+  <link rel="modulepreload" href="./src/rendering/glsl-to-js.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/scenes.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/tones.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/turing-tiles.js">
+  <link rel="modulepreload" href="./src/rendering/raster/viewport.js">
+  <link rel="modulepreload" href="./src/rendering/raster/raster-renderer.js">
+  <link rel="modulepreload" href="./src/rendering/vector-exhibits.js">
+  <link rel="modulepreload" href="./src/diagrams/solids.js">
+  <link rel="modulepreload" href="./src/rendering/trajectory-renderer.js">
+  <link rel="modulepreload" href="./src/diagrams/logistic-bifurcation.js">
+  <link rel="modulepreload" href="./src/rendering/shader-surface.js">
+  <link rel="modulepreload" href="./src/diagrams/disk-view.js">
+  <link rel="modulepreload" href="./src/diagrams/enamel.js">
+  <link rel="modulepreload" href="./src/diagrams/dla-dimension.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/asanoha.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/bloom.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/common.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/kikko.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/labyrinth.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/ripples.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/rosette.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/seigaiha.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/shippo.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/turing.js">
+  <link rel="modulepreload" href="./src/rendering/raster/worker-pool.js">
+  <link rel="modulepreload" href="./src/rendering/raster/compositor.js">
+  <link rel="modulepreload" href="./src/rendering/raster/frames.js">
+  <link rel="modulepreload" href="./src/rendering/raster/plan-motion.js">
+  <link rel="modulepreload" href="./src/rendering/raster/plan-rest.js">
+  <link rel="modulepreload" href="./src/rendering/raster/scene.js">
+  <link rel="modulepreload" href="./src/diagrams/ammann-beenker.js">
+  <link rel="modulepreload" href="./src/diagrams/plants.js">
+  <link rel="modulepreload" href="./src/diagrams/cantor-dust.js">
+  <link rel="modulepreload" href="./src/diagrams/circle-inversion.js">
+  <link rel="modulepreload" href="./src/diagrams/curves.js">
+  <link rel="modulepreload" href="./src/diagrams/kleinian-picture.js">
+  <link rel="modulepreload" href="./src/diagrams/penrose.js">
+  <link rel="modulepreload" href="./src/diagrams/pinwheel.js">
+  <link rel="modulepreload" href="./src/diagrams/pythagoras.js">
+  <link rel="modulepreload" href="./src/diagrams/self-similar.js">
+  <link rel="modulepreload" href="./src/diagrams/takagi.js">
+  <link rel="modulepreload" href="./src/diagrams/sample-sequence.js">
+  <link rel="modulepreload" href="./src/diagrams/solid-light.js">
+  <link rel="modulepreload" href="./src/diagrams/solid-shaders.js">
+  <link rel="modulepreload" href="./src/diagrams/solid-shapes.js">
+  <link rel="modulepreload" href="./src/rendering/light-threads.js">
+  <link rel="modulepreload" href="./src/rendering/orbit-veil.js">
+  <link rel="modulepreload" href="./src/diagrams/logistic-density.js">
+  <link rel="modulepreload" href="./src/diagrams/logistic-exposure.js">
+  <link rel="modulepreload" href="./src/rendering/display-encoder.js">
+  <link rel="modulepreload" href="./src/rendering/shader-program.js">
+  <link rel="modulepreload" href="./src/rendering/patterns/lattice.js">
+  <link rel="modulepreload" href="./src/rendering/raster/raster-worker-assets.js">
+  <link rel="modulepreload" href="./src/rendering/raster/worker-lanes.js">
+  <link rel="modulepreload" href="./src/rendering/raster/regions.js">
+  <link rel="modulepreload" href="./src/rendering/raster/pace.js">
+  <link rel="modulepreload" href="./src/rendering/raster/grid-picture.js">
+  <link rel="modulepreload" href="./src/rendering/raster/sampled-picture.js">
+  <link rel="modulepreload" href="./src/diagrams/mosaic.js">
+  <link rel="modulepreload" href="./src/diagrams/substitution-tiling.js">
+  <link rel="modulepreload" href="./src/rendering/figure-colors.js">
+  <link rel="modulepreload" href="./src/rendering/light.js">
+  <link rel="modulepreload" href="./src/diagrams/plant-shapes.js">
+  <link rel="modulepreload" href="./src/diagrams/curve-walk.js">
+  <link rel="modulepreload" href="./src/diagrams/koch-curve.js">
+  <link rel="modulepreload" href="./src/rendering/outline.js">
+  <link rel="modulepreload" href="./src/rendering/strands.js">
+  <link rel="modulepreload" href="./src/diagrams/fixed-plane.js">
+  <link rel="modulepreload" href="./src/diagrams/logistic-cycles.js">
+  <link rel="modulepreload" href="./src/diagrams/logistic-orbits.js">
+  <link rel="modulepreload" href="./src/rendering/raster/pictures.js">
+  <link rel="modulepreload" href="./src/rendering/light-mixer.js">
+  <link rel="modulepreload" href="./src/rendering/raster/raster-worker.js">
+  <link rel="modulepreload" href="./src/rendering/raster/task-runner.js">
+  <link rel="modulepreload" href="./src/diagrams/dla.js">
+  <link rel="modulepreload" href="./src/rendering/raster/computations.js">
+  <link rel="modulepreload" href="./src/rendering/raster/kernel.js">
+  <link rel="modulepreload" href="./src/rendering/raster/render-raster.js">
+  <link rel="modulepreload" href="./src/diagrams/cca.js">
+  <link rel="modulepreload" href="./src/diagrams/dbm.js">
+  <link rel="modulepreload" href="./src/diagrams/dla-picture.js">
+  <link rel="modulepreload" href="./src/diagrams/automaton.js">
+  <link rel="modulepreload" href="./src/diagrams/buddhabrot.js">
+  <link rel="modulepreload" href="./src/diagrams/invertible-maps.js">
+  <link rel="modulepreload" href="./src/diagrams/point-exhibits.js">
+  <link rel="modulepreload" href="./src/diagrams/hofstadter.js">
+  <link rel="modulepreload" href="./src/diagrams/lyapunov.js">
+  <link rel="modulepreload" href="./src/diagrams/rauzy.js">
+  <link rel="modulepreload" href="./src/diagrams/maskit-picture.js">
+  <link rel="modulepreload" href="./src/rendering/raster/complex-maps.js">
+  <link rel="modulepreload" href="./src/rendering/raster/quadratic.js">
+  <link rel="modulepreload" href="./src/rendering/raster/density-picture.js">
+  <link rel="modulepreload" href="./src/diagrams/dla-rods.js">
+  <link rel="modulepreload" href="./src/rendering/raster/shading.js">
+  <link rel="modulepreload" href="./src/rendering/raster/density.js">
+  <link rel="modulepreload" href="./src/diagrams/buddhabrot-walks.js">
+  <link rel="modulepreload" href="./src/diagrams/pull-back.js">
+  <link rel="modulepreload" href="./src/diagrams/fern.js">
+  <link rel="modulepreload" href="./src/diagrams/rauzy-copies.js">
+  <link rel="modulepreload" href="./src/diagrams/maskit-boundary.js">
+  <link rel="modulepreload" href="./src/rendering/raster/complex-paint.js">
+  <link rel="modulepreload" href="./src/rendering/raster/folded-maps.js">
+  <link rel="modulepreload" href="./src/rendering/raster/magnet-map.js">
+  <link rel="modulepreload" href="./src/rendering/raster/newton-maps.js">
+  <link rel="modulepreload" href="./src/rendering/raster/phoenix-map.js">
+  <link rel="modulepreload" href="./src/rendering/raster/power-maps.js">
+  <link rel="modulepreload" href="./src/rendering/raster/escape-shading.js">
+  <link rel="modulepreload" href="./src/rendering/raster/point-orbits.js">
+  <link rel="modulepreload" href="./src/rendering/raster/quadratic-picture.js">
+  <link rel="modulepreload" href="./src/rendering/raster/tone-table.js">
+  <link rel="modulepreload" href="./src/rendering/raster/orbit-point.js">
+  <link rel="modulepreload" href="./src/rendering/raster/cycle.js">
+  <link rel="modulepreload" href="./src/rendering/raster/deep-orbits.js">
+  <link rel="modulepreload" href="./src/rendering/raster/julia-domes.js">
+  <link rel="modulepreload" href="./src/rendering/raster/orbit-skips.js">
+  <link rel="modulepreload" href="./src/rendering/raster/quadratic-kernel.js">
+  <link rel="modulepreload" href="./src/rendering/raster/reference-orbit.js">
+  <!-- End of the part for the web. -->
+  <link rel="icon" type="image/svg+xml" sizes="any" href="./assets/icon.svg">
+  <script type="module" src="./src/explorer.js"></script>
 </head>
 <body>
-  <main class="shell">
-    <header>
-      <div>
-        <div class="title"><h1>フラクタル探索室</h1><span class="version">v1.6.3</span></div>
-        <p id="instructions">ホイール・ピンチでズーム、ドラッグで移動</p>
-      </div>
-      <div class="zoom-readout">
-        <span id="zoom-label">倍率</span><output id="zoom" aria-labelledby="zoom-label" aria-live="off">1.00×</output>
-      </div>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-figures" viewBox="0 0 24 24"><path d="M4 4h8v8H4zM15 4h5v5h-5zM4 15h5v5H4zM14.5 14.5h2.5v2.5h-2.5zM19.4 19.4h.6v.6h-.6z"/></symbol>
+    <symbol id="i-tour" viewBox="0 0 24 24"><circle cx="6" cy="19" r="1.8"/><circle cx="18" cy="5" r="1.8"/><path d="M8.2 19h7.3a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7h7.2"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.8 12 15.3l4.5-4.5M4.5 20h15"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle class="solid" cx="12" cy="12" r="3.4"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="17.8" cy="5.8" r="2.4"/><circle cx="6" cy="12" r="2.4"/><circle cx="17.8" cy="18.2" r="2.4"/><path d="m8.2 10.9 7.4-4M8.2 13.1l7.4 4"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-unfull" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.7a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6v.1"/></symbol>
+    <symbol id="i-label" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></symbol>
+    <symbol id="i-sights" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM9 9.6h6v4.8H9zM4 5l5 4.6M20 5l-5 4.6M4 19l5-4.6M20 19l-5-4.6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8.6M17.4 7H20M4 17h2.6M11.4 17H20"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="8.6" cy="9.4" r="4.8"/><circle cx="15.4" cy="9.4" r="4.8"/><circle cx="12" cy="15.2" r="4.8"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5.5v.1M12 12v.1M12 18.5v.1" stroke-width="3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path class="solid" d="M8 5.5v13l10.5-6.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="2.6"/></symbol>
+    <symbol id="i-previous" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5.5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h13.5M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v13.5M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="crest" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="29.2" fill="none" stroke="currentColor" stroke-width="3"/>
+      <path fill="currentColor" fill-rule="evenodd" d="M32 8.6L34.3 12.5L38.8 12.5L36.5 16.4L38.8 20.3L43.3 20.3L45.5 16.4L47.8 20.3L52.3 20.3L50 24.2L52.3 28.1L47.8 28.1L45.5 32L47.8 35.9L52.3 35.9L50 39.8L52.3 43.7L47.8 43.7L45.5 47.6L43.3 43.7L38.8 43.7L36.5 47.6L38.8 51.5L34.3 51.5L32 55.4L29.7 51.5L25.2 51.5L27.5 47.6L25.2 43.7L20.7 43.7L18.5 47.6L16.2 43.7L11.7 43.7L14 39.8L11.7 35.9L16.2 35.9L18.5 32L16.2 28.1L11.7 28.1L14 24.2L11.7 20.3L16.2 20.3L18.5 16.4L20.7 20.3L25.2 20.3L27.5 16.4L25.2 12.5L29.7 12.5ZM37.8 22L37.8 28.7L43.6 32L37.8 35.3L37.8 42L32 38.7L26.2 42L26.2 35.3L20.4 32L26.2 28.7L26.2 22L32 25.3Z"/>
+    </symbol>
+  </svg>
+
+  <div class="room" id="room">
+    <header class="rail">
+      <h1 class="wordmark"><svg class="crest" aria-hidden="true"><use href="#crest"/></svg><span>フラクタル探索室</span></h1>
+      <button type="button" class="nameplate" data-action="nameplate"><span id="nameplate"></span></button>
+      <button type="button" class="more" data-action="more" aria-label="その他の操作" aria-expanded="false" aria-controls="tools"><svg><use href="#i-more"/></svg></button>
+      <nav class="tools" id="tools" aria-label="主な操作">
+        <button type="button" data-action="catalogue" aria-haspopup="dialog"><svg><use href="#i-figures"/></svg><span>図形</span></button>
+        <button type="button" data-action="grand-tour" aria-pressed="false"><svg><use href="#i-tour"/></svg><span><span class="more-text">見どころ</span>めぐり</span></button>
+        <button type="button" data-action="save" aria-haspopup="dialog"><svg><use href="#i-save"/></svg><span>保存</span></button>
+        <button type="button" data-action="record"><svg><use href="#i-record"/></svg><span>録画</span></button>
+        <button type="button" data-action="share" aria-haspopup="dialog"><svg><use href="#i-share"/></svg><span>共有</span></button>
+        <button type="button" data-action="fullscreen"><svg><use href="#i-full"/></svg><span>全画面</span></button>
+        <button type="button" data-action="help" aria-haspopup="dialog"><svg><use href="#i-help"/></svg><span>使い方</span></button>
+        <button type="button" data-action="panel" aria-expanded="true" aria-controls="panel"><svg><use href="#i-label"/></svg><span>解説・設定</span></button>
+      </nav>
     </header>
-    <div class="workspace" id="workspace">
-      <button type="button" class="panel-toggle" aria-expanded="true" aria-controls="exploration-panel">操作パネルを閉じる</button>
-      <div class="stage" id="stage">
-        <canvas id="view" tabindex="0" aria-label="フラクタル。矢印キーで移動、プラス・マイナスキーでズーム" aria-describedby="instructions"></canvas>
-        <canvas id="classic-view" class="classic-view" aria-hidden="true" hidden></canvas>
-        <div class="message" id="message">
-          <p id="message-text" role="status">フラクタルを読み込み中…</p>
-          <button type="button" data-action="retry" hidden>描画を再試行</button>
-        </div>
-        <div class="recording-controls">
-          <button type="button" data-action="record" disabled>録画</button>
-          <a id="recording-download" hidden>動画を保存</a>
-          <p id="recording-status" role="status"></p>
-        </div>
-        <button type="button" class="fullscreen-button" data-action="fullscreen">全画面</button>
-        <p id="julia-pick-hint" role="status"></p>
-        <div class="zoom-buttons" role="group" aria-label="ズーム操作">
-          <button type="button" data-action="out" aria-label="縮小" disabled>−</button>
-          <button type="button" data-action="in" aria-label="拡大" disabled>+</button>
-        </div>
+
+    <main class="stage" id="stage" data-state="loading">
+      <canvas id="pattern-view" aria-hidden="true"></canvas>
+      <canvas id="classic-view" aria-hidden="true"></canvas>
+      <canvas id="last-view" aria-hidden="true"></canvas>
+      <div id="view" class="view" tabindex="0" role="application" aria-label="図" aria-describedby="view-keys"></div>
+      <p id="view-keys" hidden>矢印キーで移動、プラスとマイナスのキーで拡大と縮小、0キーで最初の画面に戻ります。</p>
+      <div class="progress" id="progress" aria-hidden="true"></div>
+      <i class="lens-mark" id="lens-mark" hidden></i>
+      <button type="button" class="lens" id="lens" title="この点の図形を開く" hidden><canvas aria-hidden="true"></canvas><span></span></button>
+      <p class="flag" id="flag" aria-hidden="true"></p>
+      <p class="caption" id="caption" aria-hidden="true"><span></span><small lang="en"></small></p>
+      <p class="notice" id="notice" role="status"></p>
+      <p class="unseen" id="announcement" role="status"></p>
+      <div class="failure" id="failure" hidden>
+        <p id="failure-text" role="alert"></p>
+        <button type="button" class="button" data-action="retry">もう一度描く</button>
       </div>
-      <aside id="exploration-panel" class="exploration-panel" aria-label="探索操作">
-        <div class="diagram-bar">
-          <details class="diagram-picker" id="diagram-picker" open>
-            <summary>図形を選ぶ</summary>
-            <label class="group-label diagram-filter">名前で探す
-              <input type="search" id="diagram-search" placeholder="例：コッホ、julia" autocomplete="off" spellcheck="false">
-            </label>
-            <label class="group-label diagram-filter">系統で絞り込む
-              <select id="diagram-filter">
-                <option value="all">すべて</option><option value="recent">最近見た図形</option>
-                <option value="patterns">画面模様</option>
-                <option value="complex">複素平面</option><option value="geometry">線・円・平面図形</option>
-                <option value="growth">成長・数理</option><option value="solid">立体</option>
-              </select>
-            </label>
-            <p class="dla-note diagram-empty" id="diagram-empty" role="status"></p>
-            <div class="diagram-list" role="group" aria-label="図形"></div>
-          </details>
-          <div class="diagram-info" aria-live="polite">
-            <h2 id="diagram-name">オーロラ模様</h2>
-            <small id="diagram-english" lang="en">Aurora Pattern</small>
-            <p id="diagram-detail">異なる尺度の模様が重なり、拡大すると細部が現れます。</p>
-          </div>
-          <div class="highlight" role="group" aria-labelledby="highlight-label">
-            <span class="group-label" id="highlight-label">見どころ</span>
-            <button type="button" data-highlight disabled>光の分岐</button>
-            <button type="button" data-highlight disabled>色の波</button>
-            <button type="button" data-action="tour" hidden disabled>一時停止</button>
-          </div>
-          <div class="group" id="grand-tour" role="group" aria-labelledby="grand-tour-label">
-            <span class="group-label" id="grand-tour-label">見どころめぐり</span>
-            <button type="button" data-action="grand-tour" aria-pressed="false" disabled>めぐりを始める</button>
-            <button type="button" data-action="grand-tour-pause" hidden>一時停止</button>
-            <button type="button" data-action="grand-tour-skip" hidden>次の見どころへ</button>
-            <p class="dla-note" id="grand-tour-status" role="status">系統を切り替えながら、全図形の見どころを順に自動で巡ります。</p>
-          </div>
-          <div id="exhibit-controls">
-            <div id="julia-source" class="group" hidden>
-              <button type="button" data-action="julia-pick" aria-pressed="false" disabled>点を選んでジュリア集合を開く</button>
-            </div>
-            <div id="maskit-source" class="group" hidden>
-              <button type="button" data-action="maskit-pick" aria-pressed="false" disabled>点を選んで極限集合を開く</button>
-            </div>
-            <div id="julia-options" class="group" hidden>
-              <label for="julia-preset">ジュリア集合の形</label>
-              <select id="julia-preset" disabled>
-                <option value="custom" disabled>共有・選択した点</option>
-              </select>
-              <button type="button" data-action="julia-back" hidden disabled>元のマンデルブロ集合へ戻る</button>
-            </div>
-            <div id="degree-options" class="group" hidden>
-              <label for="iteration-degree">次数</label>
-              <select id="iteration-degree" disabled></select>
-            </div>
-            <div id="buddha-options" class="group" hidden>
-              <output id="buddha-samples" aria-label="試行した軌道数"></output>
-              <button type="button" data-action="buddha-play" disabled>積算を再生</button>
-            </div>
-            <div id="path-options" class="group" hidden>
-              <div class="range-control">
-                <label class="group-label" for="path-generation">描画世代</label>
-                <output class="range-value" id="path-generation-value" aria-hidden="true"></output>
-                <input id="path-generation" type="range" step="1" disabled>
-              </div>
-              <label for="path-playback">再生方法</label>
-              <select id="path-playback" disabled></select>
-              <div class="range-control" id="trajectory-progress-control" hidden>
-                <label class="group-label" for="trajectory-progress">軌道の時刻</label>
-                <output class="range-value" id="trajectory-progress-value" aria-hidden="true"></output>
-                <input id="trajectory-progress" type="range" min="0" step="1" disabled>
-              </div>
-              <button type="button" data-action="path-play" disabled>線を描き始める</button>
-            </div>
-            <div id="takagi-options" class="range-control" hidden>
-              <label class="group-label" for="takagi-terms">項数</label>
-              <output class="range-value" id="takagi-terms-value" for="takagi-terms" aria-hidden="true"></output>
-              <input id="takagi-terms" type="range" step="1" disabled>
-            </div>
-            <form id="ford-options" class="group" hidden>
-              <label>分子 <input id="ford-numerator" type="number" step="1" required disabled></label>
-              <label>分母 <input id="ford-denominator" type="number" step="1" required disabled></label>
-              <button type="submit" disabled>分数の接点へ移動</button>
-            </form>
-            <div id="tree-options" class="group" hidden>
-              <div class="range-control">
-                <label class="group-label" for="tree-angle">枝の角度</label>
-                <output class="range-value" id="tree-angle-value" aria-hidden="true"></output>
-                <input id="tree-angle" type="range" step="1" disabled>
-              </div>
-            </div>
-            <div id="dla-options" class="group" hidden>
-              <label>乱数シード <input id="dla-seed" type="number" step="1" disabled></label>
-              <label for="dla-shape">種の形</label>
-              <select id="dla-shape" disabled></select>
-              <label for="dla-model">成長モデル</label>
-              <select id="dla-model" disabled></select>
-              <button type="button" data-action="dla-play" disabled>成長を再生</button>
-              <button type="button" data-action="dla-reset" disabled>粒子をリセット</button>
-              <div class="range-control">
-                <label class="group-label" for="dla-timeline">成長の履歴</label>
-                <output class="range-value" id="dla-particles" aria-label="付着した粒子数"></output>
-                <input id="dla-timeline" type="range" step="1" disabled>
-              </div>
-              <button type="button" data-action="dla-back" disabled>1粒子戻る</button>
-              <button type="button" data-action="dla-step" disabled>1粒子進む</button>
-              <div class="range-control">
-                <label class="group-label" for="dla-speed">成長速度</label>
-                <span class="range-value" id="dla-speed-value" aria-hidden="true">120 粒子/秒</span>
-                <input id="dla-speed" type="range" min="10" max="3000" step="10" value="120" aria-valuetext="毎秒120粒子" disabled>
-              </div>
-              <div class="range-control" id="dla-stick-control">
-                <label class="group-label" for="dla-stick">付着確率</label>
-                <span class="range-value" id="dla-stick-value" aria-hidden="true">100%</span>
-                <input id="dla-stick" type="range" step="5" disabled>
-              </div>
-              <div class="range-control" id="dla-eta-control" hidden>
-                <label class="group-label" for="dla-eta">電位の指数 η</label>
-                <span class="range-value" id="dla-eta-value" aria-hidden="true">2.0</span>
-                <input id="dla-eta" type="range" step="1" disabled>
-              </div>
-              <p class="dla-note" id="dla-model-hint" hidden>枝先の電位 φ の η 乗に比例する確率で伸びます。η = 0 で塊、η = 1 でDLAと同じ性質、大きくすると稲妻状になります。</p>
-              <p class="dla-note" id="dla-cca-hint" hidden>箱の中の10,000粒子がクラスターごとに動き、触れると合体します。箱の端は反対側とつながっています。粒子の密度が高めなので、次元は理論値の約1.44より大きめに出ます。</p>
-              <p class="dla-note" id="dla-cca-status" role="status" hidden></p>
-              <label for="dla-color">色分け</label>
-              <select id="dla-color" disabled></select>
-              <label><input id="dla-recent" type="checkbox" disabled> 新しい粒子を強調</label>
-              <label><input id="dla-compare" type="checkbox" disabled> 種の形を比較</label>
-              <div id="dla-measure" class="dla-measure">
-                <div class="dla-measure-value"><span class="group-label">フラクタル次元</span><output id="dla-dimension" aria-live="polite"></output></div>
-                <p id="dla-dimension-note"></p>
-              </div>
-            </div>
-            <div id="plant-options" class="group" hidden>
-              <label for="plant-preset">植物</label>
-              <select id="plant-preset" disabled></select>
-            </div>
-            <div id="kleinian-options" class="group" hidden>
-              <label for="kleinian-preset">群</label>
-              <select id="kleinian-preset" disabled></select>
-            </div>
-            <div id="hyperbolic-options" class="group" hidden>
-              <label for="hyperbolic-tiling">タイルの形</label>
-              <select id="hyperbolic-tiling" disabled></select>
-            </div>
-            <div id="turing-options" class="group" hidden>
-              <label for="turing-kind">模様の種類</label>
-              <select id="turing-kind" disabled></select>
-            </div>
-            <div id="automaton-options" class="group" hidden>
-              <label for="automaton-rule">更新ルール</label>
-              <select id="automaton-rule" disabled></select>
-            </div>
-            <div id="flame-options" class="group" hidden>
-              <label for="flame-preset">形</label>
-              <select id="flame-preset" disabled></select>
-            </div>
-            <div id="gumowski-mira-options" class="group" hidden>
-              <label for="gumowski-mira-mu">係数 μ</label>
-              <select id="gumowski-mira-mu" disabled></select>
-            </div>
-            <div id="sponge-options" class="group" hidden>
-              <div class="range-control">
-                <label class="group-label" for="sponge-depth" id="solid-depth-label">細分化の段階</label>
-                <output class="range-value" id="sponge-depth-value" aria-hidden="true"></output>
-                <input id="sponge-depth" type="range" step="1" disabled>
-              </div>
-              <div class="range-control" hidden>
-                <label class="group-label" for="solid-slice">断面の位置</label>
-                <output class="range-value" id="solid-slice-value" aria-hidden="true"></output>
-                <input id="solid-slice" type="range" step="1" disabled>
-              </div>
-              <button type="button" data-action="sponge-inside" aria-pressed="false" disabled>穴の中に入る</button>
-            </div>
-            <div id="penrose-options" class="group" hidden>
-              <label for="penrose-mode">タイルの種類</label>
-              <select id="penrose-mode" disabled></select>
-            </div>
-          </div>
-        </div>
-        <div class="controls">
-          <div class="group" role="group" aria-label="配色">
-            <span class="group-label" aria-hidden="true">配色</span>
-            <button type="button" data-palette="0" aria-pressed="true" disabled><i class="swatch" style="--swatch:#b597ff" aria-hidden="true"></i>オーロラ</button>
-            <button type="button" data-palette="1" aria-pressed="false" disabled><i class="swatch" style="--swatch:#ff9a71" aria-hidden="true"></i>サンセット</button>
-            <button type="button" data-palette="2" aria-pressed="false" disabled><i class="swatch" style="--swatch:#43dce1" aria-hidden="true"></i>深海</button>
-            <button type="button" data-palette="3" aria-pressed="false" disabled><i class="swatch" style="--swatch:#78b8ff" aria-hidden="true"></i>氷晶</button>
-            <button type="button" data-palette="4" aria-pressed="false" disabled><i class="swatch" style="--swatch:#f8a519" aria-hidden="true"></i>琥珀</button>
-            <button type="button" data-palette="5" aria-pressed="false" disabled><i class="swatch" style="--swatch:#bcbcbc" aria-hidden="true"></i>モノクロ</button>
-            <button type="button" data-palette="6" aria-pressed="false" disabled><i class="swatch" style="--swatch:#2988ff" aria-hidden="true"></i>蒼光</button>
-            <button type="button" data-palette="7" aria-pressed="false" disabled><i class="swatch" style="--swatch:#ffc526" aria-hidden="true"></i>金環</button>
-          </div>
-          <div class="group" role="group" aria-label="表示操作">
-            <button type="button" data-action="auto" aria-pressed="false" disabled>自動ズーム</button>
-            <button type="button" data-action="reset" disabled>初期位置</button>
-            <div class="range-control">
-              <label class="group-label" for="auto-speed">自動ズームの速度</label>
-              <span class="range-value" id="auto-speed-value" aria-hidden="true">1×</span>
-              <input id="auto-speed" type="range" min="0.1" max="10" step="0.1" value="1" aria-valuetext="標準速度の1倍" disabled>
-            </div>
-          </div>
-          <div class="sharing">
-            <div class="group" role="group" aria-label="共有と保存">
-              <button type="button" data-action="share" aria-expanded="false" aria-controls="share-link" disabled>共有リンクを作る</button>
-              <button type="button" data-action="png" disabled>PNGを保存</button>
-            </div>
-            <div class="group" id="share-link" hidden>
-              <input type="url" aria-label="現在の構図のURL" readonly>
-              <button type="button" data-action="copy" disabled>コピー</button>
-            </div>
-            <p id="share-status" role="status"></p>
-          </div>
-        </div>
-      </aside>
+      <svg class="loading" aria-hidden="true"><use href="#crest"/></svg>
+      <div class="tour-bar" id="tour-bar" role="group" aria-label="見どころめぐり" hidden>
+        <p id="grand-tour-status" role="status"><b></b> <small></small> <small class="count"></small></p>
+        <button type="button" class="round" data-action="grand-tour-pause" aria-label="一時停止"><svg><use href="#i-pause"/></svg></button>
+        <button type="button" class="round" data-action="grand-tour-skip" aria-label="次の見どころへ"><svg><use href="#i-next"/></svg></button>
+        <button type="button" class="round" data-action="grand-tour-stop" aria-label="めぐりを終える"><svg><use href="#i-close"/></svg></button>
+      </div>
+    </main>
+
+    <div class="gauge" id="gauge" role="group" aria-label="倍率">
+      <button type="button" class="round" data-action="in" aria-label="拡大"><svg><use href="#i-plus"/></svg></button>
+      <div class="tape" id="tape" role="slider" tabindex="0" aria-label="倍率" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+        <div class="ticks"></div>
+        <div class="marks"></div>
+        <div class="reading" id="zoom"><b></b><span></span></div>
+      </div>
+      <button type="button" class="round" data-action="out" aria-label="縮小"><svg><use href="#i-minus"/></svg></button>
     </div>
-  </main>
-  <script type="module" src="./src/explorer.js"></script>
+
+    <aside class="panel" id="panel" tabindex="-1" aria-label="解説と設定">
+      <section class="topic" data-topic="about">
+        <div class="title">
+          <h2 id="diagram-name" tabindex="-1"></h2>
+          <p id="diagram-english" lang="en"></p>
+          <div class="turn">
+            <button type="button" class="round" data-action="previous" aria-label="前の図形"><svg><use href="#i-previous"/></svg></button>
+            <button type="button" class="round" data-action="next" aria-label="次の図形"><svg><use href="#i-next"/></svg></button>
+          </div>
+        </div>
+        <p id="diagram-detail"></p>
+      </section>
+      <section class="topic" data-topic="sights" aria-labelledby="sights-heading">
+        <h3 id="sights-heading">見どころ</h3>
+        <ul class="sights" id="sights"></ul>
+        <div class="motion">
+          <button type="button" class="button" data-action="auto" aria-pressed="false"><svg><use href="#i-play"/></svg><span>自動ズーム</span></button>
+          <label class="field speed" for="auto-speed"><span>速さ</span><output id="auto-speed-value" for="auto-speed" aria-hidden="true">1×</output>
+            <input id="auto-speed" type="range" autocomplete="off" min="-1" max="1" step="0.05" value="0" aria-valuetext="標準の1倍"></label>
+          <button type="button" class="button plain" data-action="reset">最初の画面に戻る</button>
+          <div class="arrows" role="group" aria-label="図を動かす">
+            <button type="button" class="round" data-action="left" aria-label="左へ動かす"><svg><use href="#i-left"/></svg></button>
+            <button type="button" class="round" data-action="up" aria-label="上へ動かす"><svg><use href="#i-up"/></svg></button>
+            <button type="button" class="round" data-action="down" aria-label="下へ動かす"><svg><use href="#i-down"/></svg></button>
+            <button type="button" class="round" data-action="right" aria-label="右へ動かす"><svg><use href="#i-right"/></svg></button>
+          </div>
+        </div>
+      </section>
+      <section class="topic" data-topic="settings" id="settings" aria-labelledby="settings-heading">
+        <h3 id="settings-heading">設定</h3>
+        <div id="exhibit-controls"></div>
+      </section>
+      <section class="topic" data-topic="palette" aria-labelledby="palette-heading">
+        <h3 id="palette-heading">配色</h3>
+        <div class="swatches" id="palettes" role="radiogroup" aria-labelledby="palette-heading"></div>
+      </section>
+      <section class="topic story" data-topic="about" aria-labelledby="story-heading">
+        <h3 id="story-heading">この図形について</h3>
+        <dl class="facts" id="diagram-facts"></dl>
+        <p id="diagram-story"></p>
+        <p id="diagram-look"></p>
+        <div class="related" id="diagram-related"></div>
+      </section>
+    </aside>
+
+    <nav class="topics" id="topics" aria-label="解説と設定の切り替え">
+      <button type="button" data-action="catalogue" aria-haspopup="dialog"><svg><use href="#i-figures"/></svg><span>図形</span></button>
+      <button type="button" data-show="about" aria-expanded="false" aria-controls="panel"><svg><use href="#i-label"/></svg><span>解説</span></button>
+      <button type="button" data-show="sights" aria-expanded="false" aria-controls="panel"><svg><use href="#i-sights"/></svg><span>見どころ</span></button>
+      <button type="button" data-show="settings" aria-expanded="false" aria-controls="panel"><svg><use href="#i-settings"/></svg><span>設定</span></button>
+      <button type="button" data-show="palette" aria-expanded="false" aria-controls="panel"><svg><use href="#i-palette"/></svg><span>配色</span></button>
+    </nav>
+  </div>
+
+  <dialog class="catalogue" id="catalogue" aria-labelledby="catalogue-heading">
+    <header>
+      <h2 id="catalogue-heading">図形を選ぶ</h2>
+      <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="diagram-search" aria-label="名前で探す" placeholder="名前で探す" autocomplete="off" spellcheck="false"></label>
+      <div class="filters" id="diagram-filter" role="group" aria-label="系統で絞り込む"></div>
+      <button type="button" class="round" data-close aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+    </header>
+    <div class="shelves" id="shelves"></div>
+    <p class="empty" id="diagram-empty" role="status"></p>
+    <p class="unseen" id="diagram-count" role="status"></p>
+  </dialog>
+
+  <dialog class="sheet" id="save-dialog" aria-labelledby="save-heading">
+    <form method="dialog">
+      <header><h2 id="save-heading">画像を保存</h2><button type="button" class="round" data-close aria-label="閉じる"><svg><use href="#i-close"/></svg></button></header>
+      <fieldset id="save-sizes"><legend>大きさ</legend></fieldset>
+      <label class="check"><input type="checkbox" id="save-caption"> 図形の名前と倍率を下の余白に入れる</label>
+      <p class="hint" id="save-status" role="status"></p>
+      <button type="submit" class="button primary" data-action="save-picture">PNGを保存</button>
+    </form>
+  </dialog>
+
+  <dialog class="sheet" id="share-dialog" aria-labelledby="share-heading">
+    <header><h2 id="share-heading">この構図を共有</h2><button type="button" class="round" data-close aria-label="閉じる"><svg><use href="#i-close"/></svg></button></header>
+    <p>リンクを開くと、図形、位置、倍率、配色、設定がそのまま再現されます。</p>
+    <div class="link" id="share-link">
+      <input type="url" aria-label="この構図のリンク" readonly>
+      <button type="button" class="button primary" data-action="copy">コピー</button>
+    </div>
+    <button type="button" class="button" data-action="send" hidden>ほかのアプリで共有</button>
+    <p class="hint" id="share-status" role="status"></p>
+  </dialog>
+
+  <dialog class="sheet help" id="help-dialog" aria-labelledby="help-heading">
+    <header><h2 id="help-heading">使い方</h2><button type="button" class="round" data-close aria-label="閉じる"><svg><use href="#i-close"/></svg></button></header>
+    <div id="help-content"></div>
+  </dialog>
+
+  <noscript><p class="noscript">フラクタル探索室は JavaScript で図形を描きます。ブラウザーの設定で JavaScript を有効にしてください。</p></noscript>
 </body>
 </html>

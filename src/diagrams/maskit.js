@@ -7,87 +7,119 @@
 // where W_{p/q} becomes parabolic, tr W_{p/q}(μ) = 2, in the order of p/q. Traces follow
 // the Farey tree: the mediant of two neighbors has tr(UV) = tr U tr V − tr(U⁻¹V).
 
-const sub = ([a, b], [c, d]) => [a - c, b - d];
-const mul = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
-// A trace and its derivative in μ, so that Newton's method can find the cusps.
-const dualMul = ([u, du], [v, dv]) => {
-  const left = mul(du, v), right = mul(u, dv);
-  return [mul(u, v), [left[0] + right[0], left[1] + right[1]]];
-};
-const dualSub = ([u, du], [v, dv]) => [sub(u, v), sub(du, dv)];
+// A trace and its derivative in μ, as [re, im, re', im'], so that Newton's method can find
+// the cusps.
+const times = (u, v) => [
+  u[0] * v[0] - u[1] * v[1], u[0] * v[1] + u[1] * v[0],
+  u[2] * v[0] - u[3] * v[1] + u[0] * v[2] - u[1] * v[3], u[2] * v[1] + u[3] * v[0] + u[0] * v[3] + u[1] * v[2],
+];
+const minus = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2], u[3] - v[3]];
+const scaled = (u, factor) => [u[0] * factor, u[1] * factor, u[2] * factor, u[3] * factor];
+const next = (t, first, before) => minus(times(t, first), before);
 
 // The view is centered on this height so the boundary sits in the middle of the canvas.
 export const maskitCenter = 1.75;
 
-// tr W_{p/q} for 0 <= p/q <= 1, found by descending the Farey tree from 0/1 and 1/0.
-export function maskitTrace(mu, p, q) {
-  // tr a = −iμ, tr b = 2 and tr(a b⁻¹) = −iμ + 2i.
-  const traceA = [mu[1], -mu[0]];
-  let left = [traceA, [0, -1]];
-  let right = [[2, 0], [0, 0]];
-  let across = [[traceA[0], traceA[1] + 2], [0, -1]];
-  if (p === 0) return left;
-  let [a, b, c, d] = [0, 1, 1, 0];
-  for (;;) {
-    const middle = dualSub(dualMul(left, right), across);
-    const mp = a + c, mq = b + d;
-    if (mp * q === p * mq) return middle;
-    if (p * mq < mp * q) {
-      across = right;
-      right = middle;
-      [c, d] = [mp, mq];
-    } else {
-      across = left;
-      left = middle;
-      [a, b] = [mp, mq];
-    }
+// Multiplying by the same word count times gives the traces x(n + 1) = t x(n) − x(n − 1).
+// Returns x(count) and x(count − 1) for given x(0) and x(−1), in a number of steps that
+// grows with the logarithm of the count. Traces of more than 1e40 come out divided by a
+// common factor: only their direction and their ratio to the derivative matter.
+function repeatTrace(first, before, t, count) {
+  if (count < 8) {
+    for (let step = 0; step < count; step++) [first, before] = [next(t, first, before), first];
+    return [first, before];
   }
+  // The same sequence from 0 and 1 on has a formula for doubling its index.
+  let low = [0, 0, 0, 0], high = [1, 0, 0, 0];
+  for (const digit of count.toString(2)) {
+    const square = times(low, low), across = times(low, high);
+    const doubled = minus(scaled(across, 2), times(t, square));
+    const middle = minus(times(high, high), square);
+    [low, high] = digit === '1' ? [middle, next(t, middle, doubled)] : [doubled, middle];
+    const size = Math.abs(high[0]) + Math.abs(high[1]) + Math.abs(low[0]) + Math.abs(low[1]);
+    if (size > 1e40) [low, high] = [scaled(low, 1e20 / size), scaled(high, 1e20 / size)];
+  }
+  return [minus(times(high, first), times(low, before)), minus(times(low, first), times(next(t, low, high), before))];
 }
 
-export function maskitCusp(p, q, guess) {
-  let mu = guess;
-  for (let step = 0; step < 60; step++) {
-    const [trace, derivative] = maskitTrace(mu, p, q);
-    const error = sub(trace, [2, 0]);
-    const norm = derivative[0] ** 2 + derivative[1] ** 2;
-    const move = [(error[0] * derivative[0] + error[1] * derivative[1]) / norm,
-      (error[1] * derivative[0] - error[0] * derivative[1]) / norm];
-    mu = sub(mu, move);
-    if (Math.hypot(move[0], move[1]) < 1e-13) break;
+// tr W_{p/q} at μ and its derivative for 0 <= p/q <= 1, found by descending the Farey tree
+// from 0/1 and 1/0.
+export function maskitTrace([x, y], p, q) {
+  // tr a = −iμ, tr b = 2 and tr(a b⁻¹) = −iμ + 2i.
+  let left = [y, -x, 0, -1], right = [2, 0, 0, 0], across = [y, 2 - x, 0, -1];
+  if (p === 0) return left;
+  // p/q is the sum of the left fraction, taken `lefts` times, and the right one, taken
+  // `rights` times, by numerator and denominator. Both count down to the last mediant.
+  let lefts = q, rights = p;
+  while (lefts !== rights) {
+    if (rights > lefts) {
+      const count = Math.floor((rights - 1) / lefts);
+      [left, across] = repeatTrace(left, across, right, count);
+      rights -= count * lefts;
+    } else {
+      const count = Math.floor((lefts - 1) / rights);
+      [right, across] = repeatTrace(right, across, left, count);
+      lefts -= count * rights;
+    }
   }
-  return mu;
+  return next(left, right, across);
+}
+
+// The point near the guess where W_{p/q} becomes parabolic.
+export function maskitCusp(p, q, guess) {
+  let [x, y] = guess;
+  for (let step = 0; step < 60; step++) {
+    const [re, im, dre, dim] = maskitTrace([x, y], p, q), norm = dre * dre + dim * dim;
+    const moveX = ((re - 2) * dre + im * dim) / norm, moveY = (im * dre - (re - 2) * dim) / norm;
+    x -= moveX;
+    y -= moveY;
+    // The error left over is the square of the step, compared with the size of the cusp.
+    if ((moveX * moveX + moveY * moveY) * Math.sqrt(norm) < 1e-17) break;
+  }
+  return [x, y];
 }
 
 // Cusps by fraction, computed on demand. Each new cusp starts Newton's method between the
 // cusps of its two Farey parents, which keeps it on the right root of the trace polynomial.
-const cusps = new Map([['0/1', [0, 2]], ['1/1', [-2, 2]]]);
+// In a long row of mediants with the same fraction, the distance to the cusp of that one
+// shrinks like the inverse square of the denominator.
+const cusps = new Map();
+const firstCusp = [0, 2], lastCusp = [-2, 2];
 
-function cuspBetween(a, b, c, d) {
-  const key = `${a + c}/${b + d}`;
+function cuspBetween(p, q, left, leftQ, right, rightQ) {
+  const key = `${p}/${q}`;
   let mu = cusps.get(key);
   if (!mu) {
-    const left = cusps.get(`${a}/${b}`), right = cusps.get(`${c}/${d}`);
-    mu = maskitCusp(a + c, b + d, [(left[0] + right[0]) / 2, Math.max(left[1], right[1])]);
+    if (cusps.size > 60000) cusps.clear();
+    const from = leftQ < rightQ ? left : right, to = leftQ < rightQ ? right : left;
+    const share = (Math.max(leftQ, rightQ) / q) ** 2;
+    const guess = share > 0.5
+      ? [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]
+      : [(left[0] + right[0]) / 2, Math.max(left[1], right[1])];
+    mu = maskitCusp(p, q, guess);
     cusps.set(key, mu);
   }
   return mu;
 }
 
 // Visits the boundary of one period, from μ = 2i (p/q = 0) to μ = −2 + 2i (p/q = 1),
-// refining a Farey interval until refine(left, right) declines or q reaches maxDenominator.
-export function traceMaskitBoundary(point, refine, maxDenominator = 4000) {
-  function visit(a, b, c, d) {
-    const left = cusps.get(`${a}/${b}`), right = cusps.get(`${c}/${d}`);
-    if (b + d > maxDenominator || !refine(left, right)) {
+// refining a Farey interval until refine(left, right, ratio) declines or q reaches
+// maxDenominator. The ratio is that of the larger denominator to the smaller one: the
+// boundary leaves the line between two cusps by about their distance divided by it.
+export function traceMaskitBoundary(point, refine, maxDenominator = Infinity) {
+  let left = firstCusp, a = 0, b = 1;
+  point(left);
+  // The right ends of the intervals that are still to be visited, the nearest one last.
+  const ends = [[1, 1, lastCusp]];
+  while (ends.length) {
+    const [c, d, right] = ends.at(-1);
+    if (b + d <= maxDenominator && refine(left, right, b < d ? d / b : b / d)) {
+      ends.push([a + c, b + d, cuspBetween(a + c, b + d, left, b, right, d)]);
+    } else {
       point(right);
-      return;
+      [a, b, left] = ends.pop();
     }
-    cuspBetween(a, b, c, d);
-    visit(a, b, a + c, b + d);
-    visit(a + c, b + d, c, d);
   }
-  point(cusps.get('0/1'));
-  visit(0, 1, 1, 1);
 }
 
 // Whether μ lies above the boundary, judged from a polyline through the cusps up to q = 40.
@@ -109,52 +141,3 @@ export function insideMaskitSlice([x, y]) {
 
 // The group of μ as traces for Grandma's recipe: tr a = −iμ, tr b = 2 and tr ab = tr a − 2i.
 export const maskitTraces = ([x, y]) => ({ ta: [y, -x], tb: [2, 0], sign: -1 });
-
-export function drawMaskit(context, project, factor, palette, visible, preview) {
-  const [, low, mid, high] = palette;
-  const { width, height } = context.canvas;
-  const toScreen = ([x, y], shift) => project(x + shift, y - maskitCenter);
-  // Periods that reach the canvas; each covers 2 units of Re μ to the left of its shift.
-  const [screenLeft] = project(0, 0);
-  const unit = factor;
-  const firstShift = 2 * Math.floor(-screenLeft / unit / 2);
-  const lastShift = 2 * Math.ceil((width - screenLeft) / unit / 2) + 2;
-  const tolerance = preview ? 3 : 1.2;
-  const boundary = new Path2D();
-  let started = false;
-  let first, last;
-  for (let shift = lastShift; shift >= firstShift; shift -= 2) {
-    traceMaskitBoundary((mu) => {
-      const [x, y] = toScreen(mu, shift);
-      if (!started) {
-        boundary.moveTo(x, y);
-        first = [x, y];
-        started = true;
-      } else boundary.lineTo(x, y);
-      last = [x, y];
-    }, (left, right) => {
-      const [x0, y0] = toScreen(left, shift), [x1, y1] = toScreen(right, shift);
-      const size = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-      // The boundary between two cusps stays within a few chord lengths of them.
-      const margin = 3 * size + 4;
-      if (!visible(Math.min(x0, x1) - margin, Math.min(y0, y1) - margin, Math.max(x0, x1) + margin, Math.max(y0, y1) + margin)) return false;
-      return size > tolerance;
-    }, preview ? 900 : 4000);
-  }
-  // Fill the slice above the boundary, then stroke the boundary over it.
-  const slice = new Path2D(boundary);
-  slice.lineTo(last[0], -height);
-  slice.lineTo(first[0], -height);
-  slice.closePath();
-  const fill = context.createLinearGradient(0, height, 0, 0);
-  fill.addColorStop(0, mid);
-  fill.addColorStop(1, low);
-  context.globalAlpha = 0.5;
-  context.fillStyle = fill;
-  context.fill(slice);
-  context.globalAlpha = 1;
-  context.lineWidth = 1.4;
-  context.lineJoin = 'round';
-  context.strokeStyle = high;
-  context.stroke(boundary);
-}

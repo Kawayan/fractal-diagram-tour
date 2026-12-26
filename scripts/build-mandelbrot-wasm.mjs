@@ -10,7 +10,8 @@ const result = spawnSync('rustc', [
   '-C', 'codegen-units=1',
   '-C', 'panic=abort',
   '-C', 'strip=symbols',
-  '-C', 'target-feature=+simd128',
+  // Without bulk memory, small copies stay plain loads and stores instead of slow calls.
+  '-C', 'target-feature=+simd128,-bulk-memory',
   'native/mandelbrot.rs',
   '-o', 'native/mandelbrot.wasm',
 ], { cwd: root, stdio: 'inherit' });

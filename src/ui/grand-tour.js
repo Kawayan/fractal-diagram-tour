@@ -1,10 +1,10 @@
 import { diagrams } from '../diagrams/diagram-catalog.js';
 
-// The picker's group order. The grand tour switches group at every stop.
+// The order in which the grand tour takes the groups. It switches group at every stop.
 export const groupOrder = ['patterns', 'complex', 'geometry', 'growth', 'solid'];
 
-// Lists the stops of the grand tour: every exhibit's first highlight, then every second
-// highlight. Within a lap the stops take one exhibit from each group in turn, so
+// Lists the stops of the grand tour: every exhibit's first highlight, then every second one, and
+// so on. Within a lap the stops take one exhibit from each group in turn, so
 // neighboring stops come from different groups while a group still has exhibits left.
 export function planGrandTour(catalog = diagrams) {
   const groups = groupOrder.map((group) => Object.keys(catalog).filter((name) => catalog[name].group === group));

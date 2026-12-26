@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { curvePlaybackModes, diagrams } from '../src/diagrams/diagram-catalog.js';
-import { drawExhibitPath, getExhibitPath } from '../src/diagrams/geometric-exhibits.js';
+import { getExhibitPath } from '../src/diagrams/curves.js';
 import { advanceCurvePlayback } from '../src/ui/curve-playback.js';
 import { decodeSharedView } from '../src/view/shared-view.js';
 
@@ -39,12 +39,4 @@ test('new curves have the expected segment counts and the Koch island closes', (
     assert(path.flat().every(Number.isFinite));
     if (name === 'kochisland') assert(Math.hypot(path[0][0] - path.at(-1)[0], path[0][1] - path.at(-1)[1]) < 1e-12);
   }
-});
-
-test('the visible tip advances through a partially drawn segment', () => {
-  const segments = [];
-  drawExhibitPath({ beginPath() {}, moveTo() {}, lineTo: (...point) => segments.push(point), stroke() {} },
-    'kochline', { generation: 1, progress: 0.125 }, (x, y) => [x, y], ['', '', ''], () => true);
-  const [start, next] = getExhibitPath('kochline', 1);
-  assert.deepEqual(segments, [start.map((value, axis) => value + (next[axis] - value) / 2)]);
 });

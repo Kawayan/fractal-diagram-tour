@@ -1,4 +1,5 @@
 import { classicMinLevel, diagrams } from '../diagrams/diagram-catalog.js';
+import { viewUnit } from './classic-view.js';
 
 export function encodeSharedView(diagram, palette, { x, y, level, phase }, options) {
   const params = new URLSearchParams({
@@ -41,6 +42,9 @@ export function decodeSharedView(hash, diagramCatalog, paletteCount) {
   const minLevel = exhibit.pattern === undefined ? classicMinLevel : -65536n;
   const maxLevel = exhibit.maxLevel ?? 65536n;
   if (level < minLevel || level > maxLevel || (exhibit.maxLevel === level && phase > 0)) return;
+  // Nobody gets this far away from an exhibit; some of them could not be drawn there.
+  const far = viewUnit << level + 32n;
+  if (exhibit.pattern === undefined && [x, y].some((value) => value > far || value < -far)) return;
   const shared = { diagram, palette, camera: { x, y, level, phase } };
   if (diagram === 'julia') {
     const parts = ['cx', 'cy', 'cl'].map((key) => params.get(key) ?? '');
