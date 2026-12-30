@@ -76,6 +76,7 @@ export function setupGestures(surface, { frame, picking = () => false, onGrab, o
       surface.classList.add('dragging');
     } else {
       started.fingers = 2;
+      started.pinch = grip();
       scrubbing = false;
     }
   });
@@ -85,14 +86,15 @@ export function setupGestures(surface, { frame, picking = () => false, onGrab, o
     if (!pointer) return;
     // The release of a mouse button can get lost, for example to a menu.
     if (event.pointerType === 'mouse' && !event.buttons) return release(event);
-    const before = grip();
+    // Until the gesture leaves the tap threshold, accumulate small changes.
+    const before = !started.moved && pointers.size === 2 ? started.pinch : grip();
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     const after = grip(), mouse = event.pointerType === 'mouse';
     if (!started.moved) {
       // Small movements of a finger still belong to a tap; the drag then starts from there.
-      const reach = started.fingers === 2 ? Math.abs(after.spread - before.spread) + Math.hypot(after.x - before.x, after.y - before.y)
-        : Math.hypot(event.clientX - started.x, event.clientY - started.y);
+      const reach = pointers.size === 2 ? Math.abs(after.spread - before.spread) + Math.hypot(after.x - before.x, after.y - before.y)
+        : Math.hypot(event.clientX - (started.remaining ?? started).x, event.clientY - (started.remaining ?? started).y);
       if (reach < (mouse ? picking() ? clickStillness : 0 : stillness)) return;
       started.moved = true;
     }
@@ -113,9 +115,14 @@ export function setupGestures(surface, { frame, picking = () => false, onGrab, o
     if (!pointers.has(event.pointerId)) return;
     const { x, y } = grip();
     pointers.delete(event.pointerId);
-    if (pointers.size) return;
+    if (event.type === 'pointercancel') started.cancelled = true;
+    if (pointers.size) {
+      started.remaining = grip();
+      started.midpoint = { x, y };
+      return;
+    }
     surface.classList.remove('dragging');
-    if (event.type !== 'pointerup') return;
+    if (started.cancelled || event.type !== 'pointerup') return;
     const { moved, fingers: contacts, time } = started, now = event.timeStamp;
     if (moved) {
       lastTap = undefined;
@@ -125,7 +132,7 @@ export function setupGestures(surface, { frame, picking = () => false, onGrab, o
       return;
     }
     if (now - time > tapTime && contacts === 2) return;
-    const point = at(x, y);
+    const point = contacts === 2 ? at(started.midpoint.x, started.midpoint.y) : at(x, y);
     if (contacts === 2) onStep(-1, ...point);
     else if (scrubbing) onStep(1, ...point);
     else {

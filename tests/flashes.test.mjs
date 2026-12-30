@@ -37,3 +37,26 @@ test('only complete pairs in a rolling second and a large enough area count', ()
   assert.equal(sample((frame, row) => row < frame * 4 ? white : black).general, 0);
   assert.equal(sample((frame) => frame % 2 ? white : [0.85, 0.85, 0.85]).general, 0);
 });
+
+test('a transition before the window cannot split a simultaneous flash into two small areas', () => {
+  for (const prior of [false, true]) {
+    const result = sample((frame, row) => {
+      if (row >= 10) return black;
+      const bright = Math.max(0, frame - 12) % 2 === 1;
+      if (row < 5) return (prior && !frame) || bright ? white : black;
+      return bright ? black : white;
+    }, 100, 21);
+    assert.equal(result.general, 4);
+  }
+});
+
+test('rapid red flashes use each edge once even when adjacent pairs end within 50 ms', () => {
+  const red = [1, 0, 0], green = [0, 0.3, 0];
+  const result = sample((frame, row) => {
+    if (row >= 10) return green;
+    const bright = Math.max(0, frame - 52) % 2 === 1;
+    if (row < 5) return !frame || bright ? red : green;
+    return bright ? green : red;
+  }, 20, 62);
+  assert.deepEqual(result, { general: 0, red: 4 });
+});

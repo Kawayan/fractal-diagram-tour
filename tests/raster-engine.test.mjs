@@ -545,3 +545,19 @@ test('part 0 does not wait for parts that have ended, nor after a stop', async (
   await early.until(({ final }) => final);
   assert.equal(new Float64Array(early.messages.find(({ final }) => final).pixels)[0], 3);
 });
+
+test('a long export gets a turn despite continuous animation on one worker', async (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const { workers, run, start, running } = setUpPool({ size: 1 });
+  run('export', { background: true, long: true });
+  await start();
+  now = 500;
+  run('animation', { pinned: 'dla', long: true });
+  await settle(1);
+  assert.deepEqual(running(), ['export']);
+  assert(!workers[0].messages.some(({ stop }) => stop));
+  workers[0].finish(workers[0].jobs[0]);
+  await settle(1);
+  assert.deepEqual(running(), ['animation']);
+});

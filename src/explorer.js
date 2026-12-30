@@ -55,7 +55,7 @@ const reducedMotion = () => calm.matches;
 function explore() {
   let name;
   let palette;
-  let choice = readPreference('palette', automatic);
+  let choice = readPreference('palette', automatic, (value) => Number.isInteger(value) && Boolean(palettes[value]));
   let letters = readPreference('letter-keys', true);
   let width = 1;
   let height = 1;
@@ -67,7 +67,7 @@ function explore() {
   let drawn; // the view on the stage
   let origin; // the view of the Mandelbrot set that a Julia set was opened from
   let dismissPassing; // takes away a notice that goes with the next movement
-  if (choice !== automatic && !palettes[choice]) choice = automatic;
+  let resumePlayback = false;
 
   const solid = () => Boolean(diagrams[name].solid);
   const suited = (exhibit = name) => diagrams[exhibit].palette ?? 6;
@@ -136,6 +136,7 @@ function explore() {
 
   const controls = setupExhibitControls(element('exhibit-controls'), {
     redraw(other) {
+      if (controls.playing) resumePlayback = false;
       followGrowth();
       if (other) picture.fade();
       address.update();
@@ -353,8 +354,9 @@ function explore() {
   // Choosing -------------------------------------------------------------------------------
 
   // Shows an exhibit, at its opening view and with its first options unless they are given.
-  function select(next, { options, view = initialClassicView(next, options), palette: given } = {}) {
-    if (next !== 'julia' || !options) origin = undefined;
+  function select(next, { options, view = initialClassicView(next, options), palette: given, from } = {}) {
+    origin = from;
+    resumePlayback = false;
     clearTimeout(quietTimer);
     quietTimer = 0;
     gestures.cancel();
@@ -465,8 +467,7 @@ function explore() {
     ignoreSecondClick();
     grandTour.stop();
     address.leave();
-    if (name === 'mandelbrot') origin = from;
-    select(found.name, { options: found.options });
+    select(found.name, { options: found.options, from: name === 'mandelbrot' ? from : undefined });
     return true;
   }
 
@@ -543,7 +544,15 @@ function explore() {
   function togglePause() {
     if (grandTour.active) grandTour.togglePause();
     else if (['auto', 'tour'].includes(pilot.motion)) {
-      pilot.setPaused(!pilot.paused);
+      const pausing = !pilot.paused;
+      pilot.setPaused(pausing);
+      if (pausing) {
+        resumePlayback = controls.playing;
+        if (resumePlayback) controls.stop();
+      } else if (resumePlayback) {
+        resumePlayback = false;
+        controls.togglePlaying();
+      }
       showMotion();
       requestDraw();
     } else controls.togglePlaying();

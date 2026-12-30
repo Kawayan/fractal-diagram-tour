@@ -5326,24 +5326,28 @@ let offset=px-.25,q=offset*offset+py*py;if(q*(q+offset)<=.25*py*py){let x=1-4*px
 gn(
 y)*Math.sqrt((length-x)/2);return out[at]=1-real2,out[at+1]=-imaginary2,out[at+2]=2*step*real2/length,out[at+3]=-2*step*imaginary2/length,!0}return(px+1)**2+py*\
 
-py>.0625?!1:(describePeriodTwo(out,at,px+1,py,step),!0)}function describePeriodTwo(out,at,x,y,step){return out[at]=4*x,out[at+1]=4*y,out[at+2]=4*step,out[at+3]=\
+py>.0625?!1:(describePeriodTwo(out,at,px+1,py,step),!0)}function describeCardioid(out,at,px,py,step){let x=1-4*px,y=-4*py,length=Math.hypot(x,y),real2=Math.sqrt\
+(
+(length+x)/2),imaginary2=real2?-2*py/real2:Math.sign(y)*Math.sqrt((length-x)/2),divisor=1+2*real2+length;return out[at]=4*(px*(1+real2)+py*imaginary2)/divisor,o\
+ut[at+
+1]=-imaginary2,out[at+2]=2*step*real2/length,out[at+3]=-2*step*imaginary2/length,2}function describePeriodTwo(out,at,x,y,step){return out[at]=4*x,out[at+1]=4*y,\
 
-0,2}function createShallowFollower({julia,cx,cy,left,top,step},limit,trap){let bailout5=julia?bailoutFor(cx,cy):bailoutFor(0,0),returns=[];return(column,row2,ou\
-t,at)=>{
-let px=left+column*step,py=top-row2*step,ax=julia?cx:px,ay=julia?cy:py,h=julia?0:step,x=px,y=py,wx=step,wy=0,steps2=julia?0:1;if(!julia&&describeLargest(out,at,\
+out[at+2]=4*step,out[at+3]=0,2}function createShallowFollower({julia,cx,cy,left,top,step},limit,trap){let bailout5=julia?bailoutFor(cx,cy):bailoutFor(0,0),retur\
+ns=[];
+return(column,row2,out,at)=>{let px=left+column*step,py=top-row2*step,ax=julia?cx:px,ay=julia?cy:py,h=julia?0:step,x=px,y=py,wx=step,wy=0,steps2=julia?0:1;if(!j\
+ulia&&
+describeLargest(out,at,px,py,step))return 2;let nearest=1/0,test=64,mark=0;for(returns.length=0;steps2<limit;steps2++){let xx=x*x,yy=y*y,size2=xx+yy;if(size2>ba\
+ilout5)
+return describeEscape2(out,at,steps2,x,y,wx,wy);if(size2<16&&wx*wx+wy*wy>16e4)return out[at]=steps2,3;if(julia){if(trap&&(x-trap.x)**2+(y-trap.y)**2<trap.radius\
+)
+return 2}else if(size2<nearest&&(nearest=size2,returns.push(steps2)),steps2>=test&&steps2%returns.at(-1)===0){let growth=Math.hypot(wx,wy),periods=mayBeCaught2(\
 
-px,py,step))return 2;let nearest=1/0,test=64,mark=0;for(returns.length=0;steps2<limit;steps2++){let xx=x*x,yy=y*y,size2=xx+yy;if(size2>bailout5)return describeE\
-scape2(
-out,at,steps2,x,y,wx,wy);if(size2<16&&wx*wx+wy*wy>16e4)return out[at]=steps2,3;if(julia){if(trap&&(x-trap.x)**2+(y-trap.y)**2<trap.radius)return 2}else if(size2\
-<
-nearest&&(nearest=size2,returns.push(steps2)),steps2>=test&&steps2%returns.at(-1)===0){let growth=Math.hypot(wx,wy),periods=mayBeCaught2(mark,growth)?possiblePe\
-riods(
-returns):[];mark=growth;for(let period of periods){let found=findCycle2(ax,ay,x,y,period,1);if(!isAttracting(found))continue;let cycle=shortestCycle(found,(from\
-,shorter)=>findCycle2(
-ax,ay,from.x,from.y,shorter));return describeCycle(out,at,cycle,findCycle2(ax+step,ay,cycle.x,cycle.y,cycle.period))}test=2*steps2}let nextWx=2*(x*wx-y*wy)+h;wy\
-=
-2*(x*wy+y*wx),wx=nextWx,y=2*x*y+ay,x=xx-yy+ax}return 0}}var closeness2=6103515625e-14,steepest2=2**480;function createSkips({re,im,length},largestC){let steps2=\
-length-2,starts=[],counts=[],size2=0;for(let k=3;steps2>>
+mark,growth)?possiblePeriods(returns):[];mark=growth;for(let period of periods){let found=findCycle2(ax,ay,x,y,period,1);if(!isAttracting(found))continue;let cy\
+cle=shortestCycle(
+found,(from,shorter)=>findCycle2(ax,ay,from.x,from.y,shorter));return describeCycle(out,at,cycle,findCycle2(ax+step,ay,cycle.x,cycle.y,cycle.period))}test=2*ste\
+ps2}
+let nextWx=2*(x*wx-y*wy)+h;wy=2*(x*wy+y*wx),wx=nextWx,y=2*x*y+ay,x=xx-yy+ax}return 0}}var closeness2=6103515625e-14,steepest2=2**480;function createSkips({re,im\
+,length},largestC){let steps2=length-2,starts=[],counts=[],size2=0;for(let k=3;steps2>>
 k>0;k++)starts[k]=size2,counts[k]=steps2>>k,size2+=counts[k]*7;let table=new Float64Array(size2),largest=0,ax,ay,bx,by,cx,cy,reach2;function append(a2x,a2y,b2x,\
 b2y,c2x,c2y,reach22){
 let a=Math.hypot(ax,ay),b=Math.hypot(bx,by);reach2=Math.min(reach2,Math.max(0,(reach22-b*largestC)/a)),Math.hypot(c2x,c2y)*b*largestC>2**-26*Math.hypot(a2x,a2y)\
@@ -5570,29 +5574,30 @@ largestC||(orbit.skips=createSkips(orbit,largestC),orbit.skippedLength=orbit.len
 ical,
 limit,bailout5,trap))},describe3;return{followUpTo,describeInside:trap&&((out,at,column,row2)=>(describe3??=createDomeFollower(plane,trap,main,reach2)??(()=>!1)\
 ,
-describe3(out,at,column,row2)))}}function periodTwoPicture({view,scale:scale2,width,height:height2}){let x=fromViewFixedAt(view.x+(viewUnit<<view.level),view.le\
-vel),
-y=fromViewFixedAt(view.y,view.level),step=scale2/height2*2**-Number(view.level);return Math.hypot(Math.abs(x)+width*step/2,Math.abs(y)+height2*step/2)>=.25-Numb\
-er.
-EPSILON?void 0:{limit:0,follow:inBatches((column,row2,out,at)=>describePeriodTwo(out,at,x+(column-(width-1)/2)*step,y-(row2-(height2-1)/2)*step,step)),settles:!\
-1}}
-async function preparePicture(job,pause,kernel){let{name,options,width,height:height2}=job,julia=name==="julia";if(!julia&&job.view.level>=deepLevel){let disc=p\
-eriodTwoPicture(
-job);if(disc)return disc}let[cx,cy]=julia?toFixed(options,64).map(value=>toDouble(value,64)):[0,0],trap=julia?findTrap(cx,cy):void 0,{followUpTo,describeInside}\
-=chooseFollower(
-job,{julia,cx,cy,trap},kernel,pause),total=gridColumns*gridRows,columns=Float64Array.from({length:total},(_,index)=>(index%gridColumns+.5)/gridColumns*width-.5)\
-,
-rows=Float64Array.from({length:total},(_,index)=>(Math.floor(index/gridColumns)+.5)/gridRows*height2-.5),fates=new Uint8Array(total),values=new Float64Array(4*t\
-otal),
-limit=firstLimit,open=total,follow,quiet=0,anyEscaped=!1;for(;;){if(follow=await followUpTo(limit),!follow)return;let left=0;for(let from=0;from<open;from+=grid\
-Columns){
-let to=Math.min(open,from+gridColumns);follow(columns,rows,from,to,fates,values);for(let index=from;index<to;index++)anyEscaped||=fates[index-from]===1,fates[in\
-dex-
-from]===0&&(columns[left]=columns[index],rows[left++]=rows[index]);if(!await pause())return}if(quiet=left<open||!anyEscaped?0:quiet+1,open=left,!open||quiet===2\
-||
-limit>=largestLimit)break;limit*=2}return limit<largestLimit&&(follow=await followUpTo(limit*=8)),follow&&{limit,follow,describeInside,settles:trap===null}}var \
-batchSize2=4096,latest4={key:void 0,picture:void 0,kernel:void 0},describe2=({name,options,view,scale:scale2,width,height:height2})=>[name,name==="julia"?\`\${opt\
-ions.
+describe3(out,at,column,row2)))}}function interiorPicture({view,scale:scale2,width,height:height2}){let unit=viewUnit<<view.level,cardioid=view.x>-(unit>>1n),x=\
+fromViewFixedAt(
+cardioid?view.x:view.x+unit,view.level),y=fromViewFixedAt(view.y,view.level),step=scale2/height2*2**-Number(view.level);if(Math.hypot(Math.abs(x)+width*step/2,M\
+ath.
+abs(y)+height2*step/2)>=.25-Number.EPSILON)return;let describe3=cardioid?describeCardioid:describePeriodTwo;return{limit:0,follow:inBatches((column,row2,out,at)\
+=>describe3(
+out,at,x+(column-(width-1)/2)*step,y-(row2-(height2-1)/2)*step,step)),settles:!1}}async function preparePicture(job,pause,kernel){let{name,options,width,height:\
+height2}=job,
+julia=name==="julia";if(!julia&&job.view.level>=deepLevel){let disc=interiorPicture(job);if(disc)return disc}let[cx,cy]=julia?toFixed(options,64).map(value=>toD\
+ouble(
+value,64)):[0,0],trap=julia?findTrap(cx,cy):void 0,{followUpTo,describeInside}=chooseFollower(job,{julia,cx,cy,trap},kernel,pause),total=gridColumns*gridRows,co\
+lumns=Float64Array.
+from({length:total},(_,index)=>(index%gridColumns+.5)/gridColumns*width-.5),rows=Float64Array.from({length:total},(_,index)=>(Math.floor(index/gridColumns)+.5)/\
+
+gridRows*height2-.5),fates=new Uint8Array(total),values=new Float64Array(4*total),limit=firstLimit,open=total,follow,quiet=0,anyEscaped=!1;for(;;){if(follow=awa\
+it followUpTo(
+limit),!follow)return;let left=0;for(let from=0;from<open;from+=gridColumns){let to=Math.min(open,from+gridColumns);follow(columns,rows,from,to,fates,values);fo\
+r(let index=from;index<
+to;index++)anyEscaped||=fates[index-from]===1,fates[index-from]===0&&(columns[left]=columns[index],rows[left++]=rows[index]);if(!await pause())return}if(quiet=l\
+eft<
+open||!anyEscaped?0:quiet+1,open=left,!open||quiet===2||limit>=largestLimit)break;limit*=2}return limit<largestLimit&&(follow=await followUpTo(limit*=8)),follow\
+&&
+{limit,follow,describeInside,settles:trap===null}}var batchSize2=4096,latest4={key:void 0,picture:void 0,kernel:void 0},describe2=({name,options,view,scale:scal\
+e2,width,height:height2})=>[name,name==="julia"?\`\${options.
 x},\${options.y},\${options.level}\`:"",view.x,view.y,view.level,scale2,width,height2].join();async function findPicture(job,isCurrent,kernel){let key=describe2(jo\
 b);
 if(latest4.key===key&&latest4.kernel===kernel)return latest4.picture;latest4.key=void 0;let picture=await preparePicture(job,timeSlicer(isCurrent,8),kernel);ret\
@@ -6515,17 +6520,19 @@ return null}function trapRadius(cx,cy,{x,y,period:period2}){let staysInside=radi
 return!0},radius=.5;for(;radius>1e-9&&!staysInside(radius);)radius*=.7;return radius*radius}function describeLargest(out,at,px,py,step){let offset2=px-.25,q=offset2*
 offset2+py*py;if(q*(q+offset2)<=.25*py*py){let x=1-4*px,y=-4*py,length=Math.hypot(x,y),real2=Math.sqrt((length+x)/2),imaginary2=Math.sign(y)*Math.sqrt((length-x)/
 2);return out[at]=1-real2,out[at+1]=-imaginary2,out[at+2]=2*step*real2/length,out[at+3]=-2*step*imaginary2/length,!0}return(px+1)**2+py*py>.0625?!1:(describePeriodTwo(
-out,at,px+1,py,step),!0)}function describePeriodTwo(out,at,x,y,step){return out[at]=4*x,out[at+1]=4*y,out[at+2]=4*step,out[at+3]=0,2}function createShallowFollower({
-julia,cx,cy,left,top,step},limit,trap){let bailout5=julia?bailoutFor(cx,cy):bailoutFor(0,0),returns=[];return(column,row2,out,at)=>{let px=left+column*step,py=top-
-row2*step,ax=julia?cx:px,ay=julia?cy:py,h=julia?0:step,x=px,y=py,wx=step,wy=0,steps4=julia?0:1;if(!julia&&describeLargest(out,at,px,py,step))return 2;let nearest=1/0,
-test=64,mark=0;for(returns.length=0;steps4<limit;steps4++){let xx=x*x,yy=y*y,size2=xx+yy;if(size2>bailout5)return describeEscape2(out,at,steps4,x,y,wx,wy);if(size2<
-16&&wx*wx+wy*wy>16e4)return out[at]=steps4,3;if(julia){if(trap&&(x-trap.x)**2+(y-trap.y)**2<trap.radius)return 2}else if(size2<nearest&&(nearest=size2,returns.push(
-steps4)),steps4>=test&&steps4%returns.at(-1)===0){let growth=Math.hypot(wx,wy),periods=mayBeCaught2(mark,growth)?possiblePeriods(returns):[];mark=growth;for(let period2 of periods){
-let found=findCycle2(ax,ay,x,y,period2,1);if(!isAttracting(found))continue;let cycle=shortestCycle(found,(from,shorter)=>findCycle2(ax,ay,from.x,from.y,shorter));
-return describeCycle(out,at,cycle,findCycle2(ax+step,ay,cycle.x,cycle.y,cycle.period))}test=2*steps4}let nextWx=2*(x*wx-y*wy)+h;wy=2*(x*wy+y*wx),wx=nextWx,y=2*x*
-y+ay,x=xx-yy+ax}return 0}}var bailoutFor,possiblePeriods,mayBeCaught2,isAttracting,init_point_orbits=__esm({"src/rendering/raster/point-orbits.js"(){bailoutFor=
-(cx,cy)=>Math.max(1e10,1e6*(cx*cx+cy*cy));possiblePeriods=returns=>returns.filter((period2,index)=>returns.every((later,place)=>place<index||later%period2===0)),
-mayBeCaught2=(before,now)=>now<2.1*before;isAttracting=cycle=>cycle!==void 0&&cycle.lx*cycle.lx+cycle.ly*cycle.ly<1}});function createSkips({re,im,length},largestC){let steps4=length-2,starts=[],counts=[],size2=0;for(let k=3;steps4>>k>0;k++)starts[k]=size2,counts[k]=steps4>>k,size2+=
+out,at,px+1,py,step),!0)}function describeCardioid(out,at,px,py,step){let x=1-4*px,y=-4*py,length=Math.hypot(x,y),real2=Math.sqrt((length+x)/2),imaginary2=real2?
+-2*py/real2:Math.sign(y)*Math.sqrt((length-x)/2),divisor=1+2*real2+length;return out[at]=4*(px*(1+real2)+py*imaginary2)/divisor,out[at+1]=-imaginary2,out[at+2]=
+2*step*real2/length,out[at+3]=-2*step*imaginary2/length,2}function describePeriodTwo(out,at,x,y,step){return out[at]=4*x,out[at+1]=4*y,out[at+2]=4*step,out[at+3]=
+0,2}function createShallowFollower({julia,cx,cy,left,top,step},limit,trap){let bailout5=julia?bailoutFor(cx,cy):bailoutFor(0,0),returns=[];return(column,row2,out,at)=>{
+let px=left+column*step,py=top-row2*step,ax=julia?cx:px,ay=julia?cy:py,h=julia?0:step,x=px,y=py,wx=step,wy=0,steps4=julia?0:1;if(!julia&&describeLargest(out,at,
+px,py,step))return 2;let nearest=1/0,test=64,mark=0;for(returns.length=0;steps4<limit;steps4++){let xx=x*x,yy=y*y,size2=xx+yy;if(size2>bailout5)return describeEscape2(
+out,at,steps4,x,y,wx,wy);if(size2<16&&wx*wx+wy*wy>16e4)return out[at]=steps4,3;if(julia){if(trap&&(x-trap.x)**2+(y-trap.y)**2<trap.radius)return 2}else if(size2<
+nearest&&(nearest=size2,returns.push(steps4)),steps4>=test&&steps4%returns.at(-1)===0){let growth=Math.hypot(wx,wy),periods=mayBeCaught2(mark,growth)?possiblePeriods(
+returns):[];mark=growth;for(let period2 of periods){let found=findCycle2(ax,ay,x,y,period2,1);if(!isAttracting(found))continue;let cycle=shortestCycle(found,(from,shorter)=>findCycle2(
+ax,ay,from.x,from.y,shorter));return describeCycle(out,at,cycle,findCycle2(ax+step,ay,cycle.x,cycle.y,cycle.period))}test=2*steps4}let nextWx=2*(x*wx-y*wy)+h;wy=
+2*(x*wy+y*wx),wx=nextWx,y=2*x*y+ay,x=xx-yy+ax}return 0}}var bailoutFor,possiblePeriods,mayBeCaught2,isAttracting,init_point_orbits=__esm({"src/rendering/raster/\
+point-orbits.js"(){bailoutFor=(cx,cy)=>Math.max(1e10,1e6*(cx*cx+cy*cy));possiblePeriods=returns=>returns.filter((period2,index)=>returns.every((later,place)=>place<
+index||later%period2===0)),mayBeCaught2=(before,now)=>now<2.1*before;isAttracting=cycle=>cycle!==void 0&&cycle.lx*cycle.lx+cycle.ly*cycle.ly<1}});function createSkips({re,im,length},largestC){let steps4=length-2,starts=[],counts=[],size2=0;for(let k=3;steps4>>k>0;k++)starts[k]=size2,counts[k]=steps4>>k,size2+=
 counts[k]*7;let table=new Float64Array(size2),largest3=0,ax,ay,bx,by,cx,cy,reach2;function append(a2x,a2y,b2x,b2y,c2x,c2y,reach22){let a=Math.hypot(ax,ay),b=Math.
 hypot(bx,by);reach2=Math.min(reach2,Math.max(0,(reach22-b*largestC)/a)),Math.hypot(c2x,c2y)*b*largestC>2**-26*Math.hypot(a2x,a2y)&&(reach2=0);let aax=ax*ax-ay*ay,
 aay=2*ax*ay,nextCx=a2x*cx-a2y*cy+c2x*aax-c2y*aay;cy=a2x*cy+a2y*cx+c2x*aay+c2y*aax,cx=nextCx;let nextBx=a2x*bx-a2y*by+b2x;by=a2x*by+a2y*bx+b2y,bx=nextBx;let nextAx=a2x*
@@ -6640,22 +6647,22 @@ for(let orbit of new Set([main,critical]))if(!await orbit.extend(limit+2,pause2)
 largestC,roughest:16e4,trap});for(let orbit of new Set([main,critical]))orbit.skippedLength===orbit.length&&orbit.largestC===largestC||(orbit.skips=createSkips(
 orbit,largestC),orbit.skippedLength=orbit.length,orbit.largestC=largestC);return inBatches(createDeepFollower(plane,main,critical,limit,bailout5,trap))},describe4;
 return{followUpTo,describeInside:trap&&((out,at,column,row2)=>(describe4??=createDomeFollower(plane,trap,main,reach2)??(()=>!1),describe4(out,at,column,row2)))}}
-function periodTwoPicture({view,scale:scale2,width,height:height2}){let x=fromViewFixedAt(view.x+(viewUnit<<view.level),view.level),y=fromViewFixedAt(view.y,view.
-level),step=scale2/height2*2**-Number(view.level);return Math.hypot(Math.abs(x)+width*step/2,Math.abs(y)+height2*step/2)>=.25-Number.EPSILON?void 0:{limit:0,follow:inBatches(
-(column,row2,out,at)=>describePeriodTwo(out,at,x+(column-(width-1)/2)*step,y-(row2-(height2-1)/2)*step,step)),settles:!1}}async function preparePicture(job,pause2,kernel){
-let{name,options,width,height:height2}=job,julia=name==="julia";if(!julia&&job.view.level>=deepLevel){let disc=periodTwoPicture(job);if(disc)return disc}let[cx,
-cy]=julia?toFixed(options,64).map(value=>toDouble(value,64)):[0,0],trap=julia?findTrap(cx,cy):void 0,{followUpTo,describeInside}=chooseFollower(job,{julia,cx,cy,
-trap},kernel,pause2),total=gridColumns*gridRows,columns=Float64Array.from({length:total},(_,index)=>(index%gridColumns+.5)/gridColumns*width-.5),rows=Float64Array.
-from({length:total},(_,index)=>(Math.floor(index/gridColumns)+.5)/gridRows*height2-.5),fates=new Uint8Array(total),values2=new Float64Array(4*total),limit=firstLimit,
-open=total,follow,quiet=0,anyEscaped=!1;for(;;){if(follow=await followUpTo(limit),!follow)return;let left=0;for(let from=0;from<open;from+=gridColumns){let to=Math.
-min(open,from+gridColumns);follow(columns,rows,from,to,fates,values2);for(let index=from;index<to;index++)anyEscaped||=fates[index-from]===1,fates[index-from]===
-0&&(columns[left]=columns[index],rows[left++]=rows[index]);if(!await pause2())return}if(quiet=left<open||!anyEscaped?0:quiet+1,open=left,!open||quiet===2||limit>=
-largestLimit)break;limit*=2}return limit<largestLimit&&(follow=await followUpTo(limit*=8)),follow&&{limit,follow,describeInside,settles:trap===null}}var deepLevel,
-guard,leastGuard,farthestReference,firstLimit,largestLimit,gridColumns,gridRows,toDouble,kept2,inBatches,init_quadratic_picture=__esm({"src/rendering/raster/qua\
-dratic-picture.js"(){init_classic_view();init_deep_orbits();init_julia_domes();init_orbit_skips();init_point_orbits();init_quadratic_kernel();init_reference_orbit();
-init_viewport();deepLevel=18,guard=144,leastGuard=44,farthestReference=2**10,firstLimit=1024,largestLimit=1<<18,gridColumns=28,gridRows=16;toDouble=(value,precision)=>Number(
-value>>BigInt(precision-60))/2**60;inBatches=followPoint=>(columns,rows,start2,end,fates,values2)=>{for(let index=start2,at=0;index<end;index++,at++)fates[at]=followPoint(
-columns[index],rows[index],values2,4*at)}}});async function findPicture(job,isCurrent,kernel){let key=describe2(job);if(latest4.key===key&&latest4.kernel===kernel)return latest4.picture;latest4.key=void 0;
+function interiorPicture({view,scale:scale2,width,height:height2}){let unit2=viewUnit<<view.level,cardioid=view.x>-(unit2>>1n),x=fromViewFixedAt(cardioid?view.x:
+view.x+unit2,view.level),y=fromViewFixedAt(view.y,view.level),step=scale2/height2*2**-Number(view.level);if(Math.hypot(Math.abs(x)+width*step/2,Math.abs(y)+height2*
+step/2)>=.25-Number.EPSILON)return;let describe4=cardioid?describeCardioid:describePeriodTwo;return{limit:0,follow:inBatches((column,row2,out,at)=>describe4(out,
+at,x+(column-(width-1)/2)*step,y-(row2-(height2-1)/2)*step,step)),settles:!1}}async function preparePicture(job,pause2,kernel){let{name,options,width,height:height2}=job,
+julia=name==="julia";if(!julia&&job.view.level>=deepLevel){let disc=interiorPicture(job);if(disc)return disc}let[cx,cy]=julia?toFixed(options,64).map(value=>toDouble(
+value,64)):[0,0],trap=julia?findTrap(cx,cy):void 0,{followUpTo,describeInside}=chooseFollower(job,{julia,cx,cy,trap},kernel,pause2),total=gridColumns*gridRows,columns=Float64Array.
+from({length:total},(_,index)=>(index%gridColumns+.5)/gridColumns*width-.5),rows=Float64Array.from({length:total},(_,index)=>(Math.floor(index/gridColumns)+.5)/
+gridRows*height2-.5),fates=new Uint8Array(total),values2=new Float64Array(4*total),limit=firstLimit,open=total,follow,quiet=0,anyEscaped=!1;for(;;){if(follow=await followUpTo(
+limit),!follow)return;let left=0;for(let from=0;from<open;from+=gridColumns){let to=Math.min(open,from+gridColumns);follow(columns,rows,from,to,fates,values2);for(let index=from;index<
+to;index++)anyEscaped||=fates[index-from]===1,fates[index-from]===0&&(columns[left]=columns[index],rows[left++]=rows[index]);if(!await pause2())return}if(quiet=
+left<open||!anyEscaped?0:quiet+1,open=left,!open||quiet===2||limit>=largestLimit)break;limit*=2}return limit<largestLimit&&(follow=await followUpTo(limit*=8)),follow&&
+{limit,follow,describeInside,settles:trap===null}}var deepLevel,guard,leastGuard,farthestReference,firstLimit,largestLimit,gridColumns,gridRows,toDouble,kept2,inBatches,
+init_quadratic_picture=__esm({"src/rendering/raster/quadratic-picture.js"(){init_classic_view();init_deep_orbits();init_julia_domes();init_orbit_skips();init_point_orbits();
+init_quadratic_kernel();init_reference_orbit();init_viewport();deepLevel=18,guard=144,leastGuard=44,farthestReference=2**10,firstLimit=1024,largestLimit=1<<18,gridColumns=
+28,gridRows=16;toDouble=(value,precision)=>Number(value>>BigInt(precision-60))/2**60;inBatches=followPoint=>(columns,rows,start2,end,fates,values2)=>{for(let index=start2,
+at=0;index<end;index++,at++)fates[at]=followPoint(columns[index],rows[index],values2,4*at)}}});async function findPicture(job,isCurrent,kernel){let key=describe2(job);if(latest4.key===key&&latest4.kernel===kernel)return latest4.picture;latest4.key=void 0;
 let picture=await preparePicture(job,timeSlicer(isCurrent,8),kernel);return picture&&Object.assign(latest4,{key,picture,kernel}),picture}async function render(job,isCurrent,kernel){
 let picture=await findPicture(job,isCurrent,kernel);if(!picture)return;let{follow,describeInside,limit,settles}=picture,julia=job.name==="julia",viewHeight=job.
 viewHeight??job.height,paint=createEscapePaint(job.palette,{scale:job.scale*viewHeight/job.height,height:viewHeight,level:job.view.level,dot:job.dot}),fates=new Uint8Array(
@@ -7552,17 +7559,17 @@ floor(lanes.length/2)):lanesFor.length),idle=lanesFor.filter(lane=>!lane.live.le
 filter(lane=>hasRoom(lane,task));if(!free.length)return;if(task.pinned){let home=homeOf(task.pinned);return hasRoom(home,task)?[home]:void 0}let cost=lane=>4*lane.
 live.length+(lane.runs.length?1:0)-(lane.index===task.home?1.5:0);return[free.reduce((best,lane)=>cost(lane)<cost(best)?lane:best)]}function makeRoom(task,lanesFor){
 let inTheWay=(task.pinned?[homeOf(task.pinned)]:lanesFor).map(lane=>lane.live.find(run=>run.task.background&&run.task.long));if(!inTheWay.length||inTheWay.includes(
-void 0))return;let{task:other}=inTheWay[0];dropRuns(other),waiting.push(other)}function balance(){for(let lane of lanes){if(!lane.up||lane.live.length)continue;
-let run=lanes.flatMap(({live})=>live.slice(1)).findLast(({task:task2})=>task2.runs.length===1&&!task2.pinned);if(!run)return;let{task}=run;dropRuns(task),start2(
-task,[lane])}}function distribute(){scheduled=!1;let now=performance.now(),late=waiting.find(task=>task.background&&!task.long),urgent=late&&now-Math.max(lastBackground,
-late.since)>longestWait?late:void 0;waiting.sort((a,b)=>(b===urgent)-(a===urgent)||a.background-b.background||a.rank-b.rank||a.order-b.order);let kept4=lanes.length>=
-4&&waiting.some(({background})=>background)?Math.floor(lanes.length/4):0,foreground=lanes.slice(0,lanes.length-kept4);for(let task of[...waiting]){let lanesFor=task.
-background?lanes:foreground,chosen=choose(task,lanesFor);if(!chosen&&!task.background&&(makeRoom(task,lanesFor),chosen=choose(task,lanesFor)),chosen)remove(waiting,
-task),start2(task,chosen);else if(task.parts>1)break}balance()}function schedule(){scheduled||(scheduled=!0,queueMicrotask(distribute))}function add2(task){return workers.
-open(),Object.assign(task,{rank:task.rank??1,order:task.order??0,background:!!task.background,long:!!task.long,runs:[],losses:0,since:performance.now()}),waiting.
-push(task),schedule(),{cancel(){remove(waiting,task),dropRuns(task)}}}return{get size(){return workers.count},get up(){return workers.complete&&lanes.some(({up:up2})=>up2)},
-run:add2,compute:(name,...args)=>new Promise((resolve,reject)=>{add2({compute:name,args,long:!0,onResult:resolve,onError:reject})})}}var shared;function sharedPool(){
-return shared??=createWorkerPool(),shared}var compute=(name,...args)=>sharedPool().compute(name,...args);var tiles=new Map,flat={width:1,height:1,data:new Float32Array(4)};async function grow(kind,tile){try{let state;for(;tile.growing;){let stage2=await compute("tu\
+void 0))return;let{task:other}=inTheWay[0];performance.now()-other.since>=longestWait||(dropRuns(other),waiting.push(other))}function balance(){for(let lane of lanes){
+if(!lane.up||lane.live.length)continue;let run=lanes.flatMap(({live})=>live.slice(1)).findLast(({task:task2})=>task2.runs.length===1&&!task2.pinned);if(!run)return;
+let{task}=run;dropRuns(task),start2(task,[lane])}}function distribute(){scheduled=!1;let now=performance.now(),late=waiting.find(task=>task.background),urgent=late&&
+now-Math.max(lastBackground,late.since)>longestWait?late:void 0;waiting.sort((a,b)=>(b===urgent)-(a===urgent)||a.background-b.background||a.rank-b.rank||a.order-
+b.order);let kept4=lanes.length>=4&&waiting.some(({background})=>background)?Math.floor(lanes.length/4):0,foreground=lanes.slice(0,lanes.length-kept4);for(let task of[
+...waiting]){let lanesFor=task.background?lanes:foreground,chosen=choose(task,lanesFor);if(!chosen&&!task.background&&(makeRoom(task,lanesFor),chosen=choose(task,
+lanesFor)),chosen)remove(waiting,task),start2(task,chosen);else if(task.parts>1)break}balance()}function schedule(){scheduled||(scheduled=!0,queueMicrotask(distribute))}
+function add2(task){return workers.open(),Object.assign(task,{rank:task.rank??1,order:task.order??0,background:!!task.background,long:!!task.long,runs:[],losses:0,
+since:performance.now()}),waiting.push(task),schedule(),{cancel(){remove(waiting,task),dropRuns(task)}}}return{get size(){return workers.count},get up(){return workers.
+complete&&lanes.some(({up:up2})=>up2)},run:add2,compute:(name,...args)=>new Promise((resolve,reject)=>{add2({compute:name,args,long:!0,onResult:resolve,onError:reject})})}}
+var shared;function sharedPool(){return shared??=createWorkerPool(),shared}var compute=(name,...args)=>sharedPool().compute(name,...args);var tiles=new Map,flat={width:1,height:1,data:new Float32Array(4)};async function grow(kind,tile){try{let state;for(;tile.growing;){let stage2=await compute("tu\
 ringTile",kind,state);({state}=stage2),tile.surface=stage2.surface,tile.growing=state.steps<turingSteps;for(let listener of tile.listeners)listener();await yieldTask()}}catch(error){
 console.error(error),tile.growing=!1}tile.listeners.clear()}function turingTileOf(kind,onGrowth){let tile=tiles.get(kind);return tile||(tile={surface:flat,growing:!0,
 listeners:new Set},tiles.set(kind,tile),grow(kind,tile)),onGrowth&&tile.growing&&tile.listeners.add(onGrowth),tile}var frameTime=20,sliceTime=10,mostPixels=13e5,noise2=(x,y)=>{let value=52.9829189*((.06711056*x+.00583715*y)%1);return value-Math.floor(value)-.5};function createCanvasRenderer(canvas,{
@@ -16049,9 +16056,10 @@ checked=!!value}}}function actionButton({action:action2,label,icon:name,pressed,
 plain?"button plain":"button","data-action":action2,"aria-pressed":pressed===void 0?void 0:String(pressed),"aria-label":round?label:void 0},name&&icon(name),!round&&
 el("span",{},label));return button.addEventListener("click",onClick),button}function playerField({action:action2,labels,onToggle,...range2}){let field=rangeField(
 range2),button=actionButton({action:action2,label:labels[0],icon:"play",round:!0,onClick:onToggle});return{...field,button,element:el("div",{class:"player"},button,
-field.element),setPlaying(playing){button.setAttribute("aria-label",labels[playing?1:0]),setIcon(button.firstChild,playing?"pause":"play")}}}var prefix="fractal-explorer:",values=new Map;function readPreference(key,fallback){if(values.has(key))return values.get(key);try{let text2=localStorage.getItem(
-prefix+key);return text2===null?fallback:JSON.parse(text2)}catch{return fallback}}function writePreference(key,value){values.set(key,value);try{localStorage.setItem(
-prefix+key,JSON.stringify(value))}catch{}}var recentKey="recent",groups2={complex:"複素平面",geometry:"線・円・平面図形",growth:"成長・数理",solid:"立体",patterns:"画面模様"};function setupCatalogue(dialog,onPick){
+field.element),setPlaying(playing){button.setAttribute("aria-label",labels[playing?1:0]),setIcon(button.firstChild,playing?"pause":"play")}}}var prefix="fractal-explorer:",values=new Map;function readPreference(key,fallback,valid=value=>Array.isArray(fallback)?Array.isArray(value)&&value.every(entry2=>typeof entry2==
+"string"):typeof value==typeof fallback){if(values.has(key))return values.get(key);try{let text2=localStorage.getItem(prefix+key),value=text2===null?void 0:JSON.
+parse(text2);return valid(value)?value:fallback}catch{return fallback}}function writePreference(key,value){values.set(key,value);try{localStorage.setItem(prefix+
+key,JSON.stringify(value))}catch{}}var recentKey="recent",groups2={complex:"複素平面",geometry:"線・円・平面図形",growth:"成長・数理",solid:"立体",patterns:"画面模様"};function setupCatalogue(dialog,onPick){
 let search=dialog.querySelector("#diagram-search"),filter=dialog.querySelector("#diagram-filter"),shelves=dialog.querySelector("#shelves"),empty=dialog.querySelector(
 "#diagram-empty"),count=dialog.querySelector("#diagram-count"),recent=[readPreference(recentKey,[])].flat().filter(name=>Object.hasOwn(diagrams,name)),group="al\
 l",selected,filled=!1,countTimer=0;function plate(name){let{label,english}=diagrams[name];return el("button",{type:"button",class:"plate","data-diagram":name,"a\
@@ -16594,8 +16602,9 @@ input.focus(),input.select(),input.scrollLeft=0}return copy.addEventListener("cl
 "リンクをコピーしました。"}catch{selectLink(),status.textContent="ここからはコピーできません。選択したリンクを、キーボードかメニューでコピーしてください。"}}),
 send.addEventListener("click",async()=>{try{await navigator.share({title,url:input.value}),dialog.close()}catch(error){error.name!=="AbortError"&&(status.textContent=
 "ほかのアプリを開けませんでした。リンクをコピーしてください。")}}),{open(){let{title:name,hash}=describe4(),url=new URL(location.protocol===
-"file:"?publicAddress:location.href);url.hash=hash??"",title=name,input.value=url.href,input.disabled=copy.disabled=!hash,send.hidden=!hash||!navigator.canShare?.(
-{title,url:url.href}),status.textContent=hash?"":"この倍率の構図は、桁数が多すぎてリンクにできません。",dialog.showModal(),hash&&selectLink()}}}init_diagram_catalog();function setupSightList(list2,onVisit){let buttons=[],shown={};return{select(name){shown={},buttons=diagrams[name].highlights.map(({label,zoom},index)=>el("butt\
+"file:"?publicAddress:location.href);url.search="",url.hash=hash??"",title=name,input.value=url.href,input.disabled=copy.disabled=!hash,send.hidden=!hash||!navigator.
+canShare?.({title,url:url.href}),status.textContent=hash?"":"この倍率の構図は、桁数が多すぎてリンクにできません。",dialog.showModal(),
+hash&&selectLink()}}}init_diagram_catalog();function setupSightList(list2,onVisit){let buttons=[],shown={};return{select(name){shown={},buttons=diagrams[name].highlights.map(({label,zoom},index)=>el("butt\
 on",{type:"button","data-highlight":index,"aria-pressed":"false",onclick:()=>onVisit(index)},el("span",{},label),el("small",{},diagrams[name].solid&&zoom<=1?"":
 magnification(zoom,diagrams[name].startZoom)))),list2.replaceChildren(...buttons.map(button=>el("li",{},button)))},update(index,share,paused){if(index!==shown.index||
 paused!==shown.paused){for(let[place,button]of buttons.entries()){let here=place===index;if(button.setAttribute("aria-pressed",String(here)),here||button.style.
@@ -16631,24 +16640,26 @@ ize",()=>{surface2.style.touchAction=pageZoomed()?"auto":""}),surface2.addEventL
 pointers.size>=2||pointerType==="touch"&&pageZoomed()||pointerType==="mouse"&&ctrlKey||(pointers.set(event.pointerId,{x:event.clientX,y:event.clientY}),fingers=
 event.pointerType!=="mouse",surface2.setPointerCapture(event.pointerId),size2=frame(event.clientX,event.clientY).size,pointers.size===1?(started={x:event.clientX,
 y:event.clientY,time:event.timeStamp,moved:!1,fingers:1},motion={x:0,y:0,pace:0,time:event.timeStamp},scrubbing=event.pointerType!=="mouse"&&!!lastTap&&event.timeStamp-
-lastTap.time<300&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<24,onGrab(),surface2.classList.add("dragging")):(started.fingers=2,scrubbing=!1))}),
-surface2.addEventListener("pointermove",event=>{let pointer=pointers.get(event.pointerId);if(!pointer)return;if(event.pointerType==="mouse"&&!event.buttons)return release2(
-event);let before=grip();pointer.x=event.clientX,pointer.y=event.clientY;let after=grip(),mouse2=event.pointerType==="mouse";if(!started.moved){if((started.fingers===
-2?Math.abs(after.spread-before.spread)+Math.hypot(after.x-before.x,after.y-before.y):Math.hypot(event.clientX-started.x,event.clientY-started.y))<(mouse2?picking()?
-4:0:6))return;started.moved=!0}if(scrubbing){let levels3=(after.y-before.y)/90;remember(0,0,levels3,event.timeStamp),onZoom(levels3,...at(started.x,started.y));
-return}let x=(before.x-after.x)/size2,y=(after.y-before.y)/size2,levels2=after.spread&&before.spread?clamp5(Math.log2(after.spread/before.spread),4):0;remember(
-x,y,levels2,event.timeStamp),(x||y)&&onPan(x,y,mouse2),levels2&&onZoom(levels2,...at(after.x,after.y))});function release2(event){if(!pointers.has(event.pointerId))
-return;let{x,y}=grip();if(pointers.delete(event.pointerId),pointers.size||(surface2.classList.remove("dragging"),event.type!=="pointerup"))return;let{moved,fingers:contacts,
-time}=started,now=event.timeStamp;if(moved){if(lastTap=void 0,now-motion.time>60)return;contacts===2||scrubbing?onSpin(motion.pace,...at(x,y)):onGlide(motion.x,
-motion.y,event.pointerType==="mouse");return}if(now-time>300&&contacts===2)return;let point=at(x,y);if(contacts===2)onStep(-1,...point);else if(scrubbing)onStep(
-1,...point);else{lastTap={x,y,time:now},onTap(...point);return}lastTap=void 0}for(let type of["pointerup","pointercancel"])surface2.addEventListener(type,release2);
-surface2.addEventListener("dblclick",event=>{event.preventDefault(),fingers||onStep(event.shiftKey?-1:1,...at(event.clientX,event.clientY))}),surface2.addEventListener(
-"wheel",event=>{event.preventDefault();let unit2=event.deltaMode===1?33:event.deltaMode===2?size2:1,travel=-(event.deltaY||event.deltaX)*unit2;travel&&onWheel(event.
-ctrlKey?clamp5(travel/70,.5):clamp5(travel/380,1.4),...at(event.clientX,event.clientY))},{passive:!1});let scale2=1;return surface2.addEventListener("gesturesta\
-rt",event=>{pageZoomed()||(event.preventDefault(),scale2=1,pointers.size||onGrab())}),surface2.addEventListener("gesturechange",event=>{pageZoomed()||(event.preventDefault(),
-!pointers.size&&(onZoom(Math.log2(event.scale/scale2),...at(event.clientX,event.clientY)),scale2=event.scale))}),surface2.addEventListener("gestureend",event=>{
-pageZoomed()||event.preventDefault()}),{cancel(){for(let id of[...pointers.keys()])surface2.hasPointerCapture(id)&&surface2.releasePointerCapture(id);pointers.clear(),
-lastTap=void 0,surface2.classList.remove("dragging")}}}var curvature=1.4,speed=1.15,longest2=9e3,log2=Math.LN2;function logMagnitude(value){let magnitude=value<0n?-value:value;if(magnitude===0n)return-1/0;let extra=Math.
+lastTap.time<300&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<24,onGrab(),surface2.classList.add("dragging")):(started.fingers=2,started.pinch=grip(),
+scrubbing=!1))}),surface2.addEventListener("pointermove",event=>{let pointer=pointers.get(event.pointerId);if(!pointer)return;if(event.pointerType==="mouse"&&!event.
+buttons)return release2(event);let before=!started.moved&&pointers.size===2?started.pinch:grip();pointer.x=event.clientX,pointer.y=event.clientY;let after=grip(),
+mouse2=event.pointerType==="mouse";if(!started.moved){if((pointers.size===2?Math.abs(after.spread-before.spread)+Math.hypot(after.x-before.x,after.y-before.y):Math.
+hypot(event.clientX-(started.remaining??started).x,event.clientY-(started.remaining??started).y))<(mouse2?picking()?4:0:6))return;started.moved=!0}if(scrubbing){
+let levels3=(after.y-before.y)/90;remember(0,0,levels3,event.timeStamp),onZoom(levels3,...at(started.x,started.y));return}let x=(before.x-after.x)/size2,y=(after.
+y-before.y)/size2,levels2=after.spread&&before.spread?clamp5(Math.log2(after.spread/before.spread),4):0;remember(x,y,levels2,event.timeStamp),(x||y)&&onPan(x,y,
+mouse2),levels2&&onZoom(levels2,...at(after.x,after.y))});function release2(event){if(!pointers.has(event.pointerId))return;let{x,y}=grip();if(pointers.delete(event.
+pointerId),event.type==="pointercancel"&&(started.cancelled=!0),pointers.size){started.remaining=grip(),started.midpoint={x,y};return}if(surface2.classList.remove(
+"dragging"),started.cancelled||event.type!=="pointerup")return;let{moved,fingers:contacts,time}=started,now=event.timeStamp;if(moved){if(lastTap=void 0,now-motion.
+time>60)return;contacts===2||scrubbing?onSpin(motion.pace,...at(x,y)):onGlide(motion.x,motion.y,event.pointerType==="mouse");return}if(now-time>300&&contacts===
+2)return;let point=contacts===2?at(started.midpoint.x,started.midpoint.y):at(x,y);if(contacts===2)onStep(-1,...point);else if(scrubbing)onStep(1,...point);else{
+lastTap={x,y,time:now},onTap(...point);return}lastTap=void 0}for(let type of["pointerup","pointercancel"])surface2.addEventListener(type,release2);surface2.addEventListener(
+"dblclick",event=>{event.preventDefault(),fingers||onStep(event.shiftKey?-1:1,...at(event.clientX,event.clientY))}),surface2.addEventListener("wheel",event=>{event.
+preventDefault();let unit2=event.deltaMode===1?33:event.deltaMode===2?size2:1,travel=-(event.deltaY||event.deltaX)*unit2;travel&&onWheel(event.ctrlKey?clamp5(travel/
+70,.5):clamp5(travel/380,1.4),...at(event.clientX,event.clientY))},{passive:!1});let scale2=1;return surface2.addEventListener("gesturestart",event=>{pageZoomed()||
+(event.preventDefault(),scale2=1,pointers.size||onGrab())}),surface2.addEventListener("gesturechange",event=>{pageZoomed()||(event.preventDefault(),!pointers.size&&
+(onZoom(Math.log2(event.scale/scale2),...at(event.clientX,event.clientY)),scale2=event.scale))}),surface2.addEventListener("gestureend",event=>{pageZoomed()||event.
+preventDefault()}),{cancel(){for(let id of[...pointers.keys()])surface2.hasPointerCapture(id)&&surface2.releasePointerCapture(id);pointers.clear(),lastTap=void 0,
+surface2.classList.remove("dragging")}}}var curvature=1.4,speed=1.15,longest2=9e3,log2=Math.LN2;function logMagnitude(value){let magnitude=value<0n?-value:value;if(magnitude===0n)return-1/0;let extra=Math.
 max(0,magnitude.toString(16).length*4-53);return extra*log2+Math.log(Number(magnitude>>BigInt(extra)))}var logAdd=(a,b)=>a===-1/0?b:b===-1/0?a:Math.max(a,b)+Math.
 log1p(Math.exp(-Math.abs(a-b))),logCosh=x=>Math.abs(x)+Math.log1p(Math.exp(-2*Math.abs(x)))-log2,logSinh=x=>x<.001?Math.log(x)+x*x/6:x+Math.log1p(-Math.exp(-2*x))-
 log2,arsinh=(sign,log)=>sign*(log>18?log+log2:Math.asinh(Math.exp(log)));function scaled5(value,logFactor){if(logFactor===-1/0)return 0n;let exponent=Math.floor(
@@ -16723,141 +16734,143 @@ y:toViewFixedText(at[1],level),level,zoom}}let value=coordinate=>toFixed2(typeof
 y),level:0n,zoom}}var opening="mandelbrot",quietTime=90,introduction=1100,longestReset=1100,keyStep=.12,zoomStep=.5,holdSpeed=.0016,buttonMove=.25,unreadable="リンクを読み取れなかったので、マンデル\
 ブロ集合を表示しています。",element=id=>document.getElementById(id),action=name=>document.querySelector(`.room [data-action="${name}"]`),room=element(
 "room"),stage=element("stage"),surface=element("view"),failure=element("failure"),speedInput=element("auto-speed"),calm=matchMedia("(prefers-reduced-motion: red\
-uce)"),reducedMotion=()=>calm.matches;function explore(){let name,palette,choice=readPreference("palette",automatic),letters2=readPreference("letter-keys",!0),width=1,
-height2=1,frame=0,started=!1,inputDrawn=!1,quietTimer=0,telling=!1,drawn,origin,dismissPassing;choice!==automatic&&!palettes[choice]&&(choice=automatic);let solid2=()=>!!diagrams[name].
-solid,suited=(exhibit=name)=>diagrams[exhibit].palette??6,paletteOf=exhibit=>choice===automatic?suited(exhibit):choice,comparing=()=>name==="dla"&&dlaComparing(
-controls.options);setupDialogs();let notice=setupNotice(element("notice"),()=>surface.focus({preventScroll:!0})),{notify,dismiss}=notice,pilot=createNavigator({
-speed:()=>10**speedInput.valueAsNumber,turn(x,y){let closer2=solidMagnification(2**zoomLevel(pilot.view));controls.turn(x/closer2,y/closer2),address.update()},findDetail:lookAround,
-reducedMotion,onEnd(kind){kind==="tour"&&(followGrowth(),grandTour.arrived()),kind==="auto"&&tellLimit(1)}}),picture=createPicture(stage,{requestDraw,reducedMotion,
-onFrame(){recording.active&&recording.capture(picture.canvas,requestDraw)},onProgress(share){let bar=element("progress");bar.classList.toggle("busy",share!==void 0),
-share!==void 0&&bar.style.setProperty("--done",share.toFixed(3))},onMeasure:measures2=>controls.showMeasure(measures2),onFailure(){pilot.stop(),controls.stop();
-let needsWebGL=solid2()&&!diagrams[name].trajectory;setText(element("failure-text"),`${diagrams[name].label}を描けませんでした。${needsWebGL?"この図形にはWe\
-bGL 2が必要です。WebGL 2を使えるブラウザーでもう一度描くか、":"もう一度描くか、"}別の図形を選んでください。`),failure.
-hidden=!1,grandTour.arrived()}}),recording=setupRecording(action("record"),{viewSize:()=>({width,height:height2}),drawFirstFrame(){picture.canvas&&recording.capture(
-picture.canvas),requestDraw()},onDone(file,detail){if(isShown(document.activeElement)||focusOn(action("more"),surface),!file)return notify(detail);let href=download(
+uce)"),reducedMotion=()=>calm.matches;function explore(){let name,palette,choice=readPreference("palette",automatic,value=>Number.isInteger(value)&&!!palettes[value]),
+letters2=readPreference("letter-keys",!0),width=1,height2=1,frame=0,started=!1,inputDrawn=!1,quietTimer=0,telling=!1,drawn,origin,dismissPassing,resumePlayback=!1,
+solid2=()=>!!diagrams[name].solid,suited=(exhibit=name)=>diagrams[exhibit].palette??6,paletteOf=exhibit=>choice===automatic?suited(exhibit):choice,comparing=()=>name===
+"dla"&&dlaComparing(controls.options);setupDialogs();let notice=setupNotice(element("notice"),()=>surface.focus({preventScroll:!0})),{notify,dismiss}=notice,pilot=createNavigator(
+{speed:()=>10**speedInput.valueAsNumber,turn(x,y){let closer2=solidMagnification(2**zoomLevel(pilot.view));controls.turn(x/closer2,y/closer2),address.update()},
+findDetail:lookAround,reducedMotion,onEnd(kind){kind==="tour"&&(followGrowth(),grandTour.arrived()),kind==="auto"&&tellLimit(1)}}),picture=createPicture(stage,{
+requestDraw,reducedMotion,onFrame(){recording.active&&recording.capture(picture.canvas,requestDraw)},onProgress(share){let bar=element("progress");bar.classList.
+toggle("busy",share!==void 0),share!==void 0&&bar.style.setProperty("--done",share.toFixed(3))},onMeasure:measures2=>controls.showMeasure(measures2),onFailure(){
+pilot.stop(),controls.stop();let needsWebGL=solid2()&&!diagrams[name].trajectory;setText(element("failure-text"),`${diagrams[name].label}を描けませんでした。${needsWebGL?
+"この図形にはWebGL 2が必要です。WebGL 2を使えるブラウザーでもう一度描くか、":"もう一度描くか、"}別の図形を選んでください。`),
+failure.hidden=!1,grandTour.arrived()}}),recording=setupRecording(action("record"),{viewSize:()=>({width,height:height2}),drawFirstFrame(){picture.canvas&&recording.
+capture(picture.canvas),requestDraw()},onDone(file,detail){if(isShown(document.activeElement)||focusOn(action("more"),surface),!file)return notify(detail);let href=download(
 file,`${name}.${detail}`);notify("動画を保存しました。",{action:{label:"もう一度保存",href,download:`${name}.${detail}`}})}}),controls=setupExhibitControls(
-element("exhibit-controls"),{redraw(other){followGrowth(),other&&picture.fade(),address.update(),requestDraw()},resetView(){grandTour.stop(),picture.fade(),dismissPassing?.(),
-openingView=initialClassicView(name,controls.options),pilot.show(name,openingView),gauge.setHome(zoomLevel(openingView)),address.update(),requestDraw()},visit(target){
-takeOver(),pilot.visit(sightTarget(target,controls.options,pilot.camera)),requestDraw()},onPicking(on,hint2){surface.classList.toggle("picking",on),on?(takeOver(),
-closeSheet(),notify(hint2,{time:0,action:{label:"やめる",onClick:cancelPicking}}),surface.focus({preventScroll:!0}),lens.open()):(dismiss(),document.activeElement===
-element("lens")&&surface.focus({preventScroll:!0}),lens.close())},openPoint,returnToMandelbrot(){origin&&(grandTour.stop(),address.leave(),select("mandelbrot",origin))}}),
-lens=setupLens(stage,{find(point){let found=exhibitAt(point);return found&&{...found,palette:paletteOf(found.name)}},onPick:point=>controls.pick(point)}),catalogue=setupCatalogue(
-element("catalogue"),next2=>{ignoreSecondClick(),open(next2)}),label=setupLabel(open),sights=setupSightList(element("sights"),chooseSight),gauge=setupGauge(element(
-"gauge"),element("flag"),{onGrab:takeOver,onScrub(levels2){pilot.zoom(levels2,0,0),drawInput()},onFling(pace){pilot.spin(pace),requestDraw()},onStep(levels2){grandTour.
-stop(),pilot.zoomSmoothly(levels2),drawInput()},onHome:reset}),palettePicker=setupPalettePicker(element("palettes"),choosePalette),fullscreen=setupFullscreen(room,
-action("fullscreen"),on=>{toggleMenu(!1),on&&closeSheet(),isShown(document.activeElement)||surface.focus({preventScroll:!0}),showKeys()}),saving=setupSaving(element(
-"save-dialog"),{notify,describe:()=>({name,title:diagrams[name].label,subtitle:diagrams[name].english,note:magnification(zoomLevel(pilot.view),zoomLevel(initialClassicView(
-name))),view:pilot.view,palette,options:controls.options&&{...controls.renderOptions},width,height:height2,failed:picture.failed})}),sharing=setupSharing(element(
-"share-dialog"),()=>({title:`${diagrams[name].label}（フラクタル探索室）`,hash:hashOfView()})),address=createAddress({describe:hashOfView,restore(hash){
-openLink(hash)||(grandTour.stop(),select(opening),hash.length>1&&notify(unreadable))}}),grandTour=createGrandTour({stops:planGrandTour(),onChange:showGrandTour,
-visit({diagram,index}){let other=diagram!==name;other&&select(diagram),visitSight(index,{delay:other&&!reducedMotion()?introduction:0}),grandTour.paused&&pilot.
-setPaused(!0),picture.failed&&grandTour.arrived()}});function draw(now){if(frame=0,picture.failed)return;pilot.motion==="auto"&&(telling=!0),pilot.advance(now),
-controls.advance(now);let travelling=pilot.moving&&!pilot.waiting,more=picture.draw(pilot.view,palette,controls.renderOptions,{moving:travelling||controls.playing||
-quietTimer!==0,ahead:travelling?pilot.ahead:void 0});(pilot.view!==drawn||controls.playing)&&address.update(),pilot.view!==drawn&&lens.update(),drawn=pilot.view,
-showMotion(),(more||pilot.moving||controls.playing)&&requestDraw()}function requestDraw(){frame||=requestAnimationFrame(draw)}function drawInput(){if(clearTimeout(
-quietTimer),quietTimer=setTimeout(()=>{quietTimer=0,requestDraw()},quietTime),telling=!0,dismissPassing?.(),inputDrawn)return requestDraw();inputDrawn=!0,requestAnimationFrame(
-()=>{inputDrawn=!1}),cancelAnimationFrame(frame),draw(performance.now())}function resize(){let{clientWidth,clientHeight}=stage;!clientWidth||!clientHeight||(width=
-clientWidth,height2=clientHeight,pilot.setAspect(width/height2),picture.resize(width,height2),cancelAnimationFrame(frame),draw(performance.now()))}let sample=Object.
-assign(document.createElement("canvas"),{height:64}).getContext("2d",{willReadFrequently:!0});function lookAround(){let{canvas}=picture;if(!canvas||diagrams[name].
-pattern!==void 0)return;let rows=sample.canvas.height,columns=Math.max(16,Math.round(rows*width/height2));return sample.canvas.width!==columns&&(sample.canvas.width=
-columns),sample.imageSmoothingQuality="medium",sample.drawImage(canvas,0,0,columns,rows),findDetail(sample.getImageData(0,0,columns,rows).data,columns,rows)}function showMotion(){
-let{motion,paused,destination,progress:progress2}=pilot;gauge.show(zoomLevel(pilot.view),telling),telling=!1,sights.update(motion==="tour"?destination:void 0,progress2,
-paused);let button=action("auto"),running=motion==="auto";button.setAttribute("aria-pressed",String(running)),setIcon(button.querySelector("svg"),running&&!paused?
-"pause":"play");for(let[key,direction]of[["in",1],["out",-1]])action(key).setAttribute("aria-disabled",String(atLimit(direction)))}function atLimit(direction){let{
-minLevel,maxLevel}=pilot.camera,limit=direction>0?maxLevel:minLevel;return limit!==void 0&&direction*(Number(limit)-zoomLevel(pilot.view))<1e-6}function tellLimit(direction){
-dismissPassing=direction>0?notify("この図形の拡大はここまでです。",{action:{label:"最初の画面に戻る",onClick:reset}}):notify("これ以上は縮小できませ\
-ん。")}let openingView;function followGrowth(){if(name!=="dla"||pilot.motion==="tour")return;let before=openingView,{view}=pilot;openingView=initialClassicView(
-name,controls.options),before&&!pilot.motion&&view.x===before.x&&view.y===before.y&&Math.abs(zoomLevel(view)-zoomLevel(before))<.001&&pilot.show(name,openingView),
-gauge.setHome(zoomLevel(openingView))}function select(next2,{options,view=initialClassicView(next2,options),palette:given}={}){(next2!=="julia"||!options)&&(origin=
-void 0),clearTimeout(quietTimer),quietTimer=0,gestures.cancel(),dismissPassing?.(),failure.hidden=!0;let inPanel=element("panel").contains(document.activeElement);
-picture.show(next2),name=next2,pilot.show(name,view);let hasSettings=controls.select(name,options,{returning:!!origin});openingView=initialClassicView(name,controls.
-options),limitSpeed(),element("settings").hidden=!hasSettings,document.querySelector('[data-show="settings"]').disabled=!hasSettings,!hasSettings&&room.dataset.
-sheet==="settings"&&closeSheet();let{label:title,english}=diagrams[name],{minLevel,maxLevel}=pilot.camera;document.title=`${title}｜フラクタル探索室`,surface.
-setAttribute("aria-label",`${title}の図`),label.show(name),setText(element("caption").firstElementChild,title),setText(element("caption").lastElementChild,english),
-sights.select(name),gauge.select({min:minLevel===void 0?void 0:Number(minLevel),max:maxLevel===void 0?void 0:Number(maxLevel),start:zoomLevel(initialClassicView(
-name)),sights:diagrams[name].highlights.map(({zoom})=>zoom)}),gauge.setHome(zoomLevel(openingView)),setText(action("auto").querySelector("span"),solid2()?"自動で回す":
-"自動ズーム"),showKeys(),given!==void 0&&given!==paletteOf(name)&&(choice=given===suited()?automatic:given),showPalette(),catalogue.show(name),showMotion(),
-address.update(),requestDraw(),inPanel&&!element("panel").contains(document.activeElement)&&focusOn(element("diagram-name")),!grandTour.active&&started&&setText(
-element("announcement"),`${title}、${english}`)}function open(next2){grandTour.stop(),address.leave(),select(next2),element("panel").scrollTop=0}function openNeighbor(step){
-let names=Object.keys(diagrams);open(names[(names.indexOf(name)+step+names.length)%names.length])}function openLink(hash){let shared2=decodeSharedView(hash,diagrams,
-palettes.length);return shared2?(grandTour.stop(),select(shared2.diagram,{view:shared2.camera,options:shared2.options,palette:shared2.palette}),!0):!1}function hashOfView(){
-let hash=encodeSharedView(name,palette,pilot.view,controls.options);return decodeSharedView(hash,diagrams,palettes.length)?hash:void 0}function choosePalette(next2){
-choice=next2,writePreference("palette",choice),picture.fade(),showPalette(),address.update(),requestDraw()}function showPalette(){palette=paletteOf(name),applyTheme(
-palettes[palette]),palettePicker.show(choice,suited()),lens.update()}let complex=(re,im,digits2)=>`${re.toFixed(digits2)} ${im<0?"−":"+"} ${Math.abs(im).toFixed(
-digits2)}i`.replace("-","−");function exhibitAt([x,y]){let{x:cx,y:cy,level}=panView(pilot.view,pilot.camera,x,y),re=fromViewFixedAt(cx,level),im=fromViewFixedAt(
-cy,level),digits2=Math.min(8,Math.max(3,Math.ceil(2.6+.3*zoomLevel(pilot.view))));if(name==="mandelbrot")return{name:"julia",options:{x:cx,y:cy,level},text:`c =\
- ${complex(re,im,digits2)}`};let mu=[re,im+1.75];if(!insideMaskitSlice(mu))return;let{mx,my}=diagrams.kleinian.options,limited2=(value,{min,max})=>Math.max(min,
-Math.min(max,Math.round(value*kleinianScale)));return{name:"kleinian",text:`μ = ${complex(...mu,digits2)}`,options:{preset:kleinianSliceChoice,mx:limited2(mu[0]-
-2*Math.round(mu[0]/2),mx),my:limited2(mu[1],my)}}}function openPoint(point){let found=exhibitAt(point),from={view:pilot.view};return found?(ignoreSecondClick(),
-grandTour.stop(),address.leave(),name==="mandelbrot"&&(origin=from),select(found.name,{options:found.options}),!0):!1}let ignoring=!1,ignoreSecondClick=()=>{ignoring=
-!0};for(let type of["mousedown","click","dblclick"])window.addEventListener(type,event=>{type==="mousedown"&&event.detail<2&&(ignoring=!1),!(!ignoring||event.detail<
-2)&&(event.preventDefault(),event.stopImmediatePropagation())},!0);function takeOver(){dismissPassing?.(),grandTour.stop(),pilot.stop(),showMotion(),requestDraw()}
-function reset(){grandTour.stop();let view=openingView=initialClassicView(name,controls.options),target={...view,zoom:zoomLevel(view)};Math.abs(zoomLevel(pilot.
-view)-target.zoom)>14?(picture.fade(),pilot.show(name,view)):pilot.visit(target,{most:longestReset,...solid2()&&turning()}),drawInput()}function turning(sight){
-let{options}=controls,aim=controls.aim(sight),from={yaw:options.yaw,pitch:options.pitch},around2=(aim.yaw-from.yaw+3*Math.PI)%(2*Math.PI)-Math.PI;return{least:900,
-onWay(share){let yaw=from.yaw+around2*share;options.yaw=share===1?aim.yaw:yaw-2*Math.PI*Math.round(yaw/(2*Math.PI)),options.pitch=from.pitch+(aim.pitch-from.pitch)*
-share,address.update()}}}function visitSight(index,more){let sight=diagrams[name].highlights[index];!sight||picture.failed||(dismissPassing?.(),pilot.stop(),pilot.
-visit(sightTarget(sight,controls.options,pilot.camera),{index,...solid2()&&turning(sight),...more}),showMotion(),requestDraw())}function chooseSight(index){pilot.
-motion==="tour"&&pilot.destination===index&&!grandTour.active?togglePause():(grandTour.stop(),controls.stop(),visitSight(index),closeSheet())}function togglePause(){
-grandTour.active?grandTour.togglePause():["auto","tour"].includes(pilot.motion)?(pilot.setPaused(!pilot.paused),showMotion(),requestDraw()):controls.togglePlaying()}
-function toggleAuto(){if(pilot.motion==="auto")return pilot.paused?togglePause():takeOver();takeOver();let{level,phase}=pilot.view,outside3=level<0n||level===0n&&
-phase===0||zoomLevel(pilot.view)<=zoomLevel(initialClassicView(name,controls.options))+1e-9;pilot.startAuto(outside3?zoomTarget(name,controls.options):void 0),closeSheet(),
-showMotion(),requestDraw()}function showGrandTour(){let{active,paused,current}=grandTour,bar=element("tour-bar"),button=action("grand-tour");button.setAttribute(
-"aria-pressed",String(active)),keepAwake(active&&!paused);let focused=bar.contains(document.activeElement);if(!active&&pilot.motion==="tour"&&pilot.stop(),bar.hidden=
-!active,focused&&!active&&focusOn(button,action("more"),surface),active){let{label:title,highlights}=diagrams[current.diagram],[main,side,count]=element("grand-\
-tour-status").children;setText(main,title),setText(side,highlights[current.index].label),setText(count,`${grandTour.position+1} / ${grandTour.total}`);let pause2=action(
-"grand-tour-pause");pause2.setAttribute("aria-label",paused?"続ける":"一時停止"),setIcon(pause2.querySelector("svg"),paused?"play":"pause"),pilot.motion===
-"tour"&&pilot.paused!==paused&&pilot.setPaused(paused)}name&&showMotion(),requestDraw()}let gestures=setupGestures(surface,{picking:()=>controls.picking,frame(clientX,clientY){
-let{left,top}=stage.getBoundingClientRect();if(comparing()){let panels=dlaPanels(width,height2),localX=clientX-left,localY=clientY-top,panel=panels.find(({x,y,width:width2,
-height:height3})=>localX>=x&&localX<x+width2&&localY>=y&&localY<y+height3)??panels[1];return{x:left+panel.x+panel.width/2,y:top+panel.y+panel.height/2,size:Math.
-max(1,Math.min(panel.width,panel.height))}}return{x:left+width/2,y:top+height2/2,size:height2}},onGrab(){controls.picking||takeOver()},onPan(x,y,mouse2){pilot.pan(
-x,solid2()&&mouse2?-y:y),drawInput(),telling=!1},onGlide(x,y,mouse2){pilot.glide(x,solid2()&&mouse2?-y:y),requestDraw()},onZoom(levels2,x,y){pilot.zoom(levels2,
-...place(x,y)),drawInput()},onSpin(pace,x,y){pilot.spin(pace,...place(x,y)),requestDraw()},onWheel(levels2,x,y){grandTour.stop(),pilot.zoomToward(levels2,...place(
-x,y)),drawInput()},onStep(levels2,x,y){controls.picking||(grandTour.stop(),pilot.zoomSmoothly(levels2,...place(x,y),320),drawInput())},onTap(x,y){controls.picking&&
-controls.pick([x,y])}}),place=(x,y)=>solid2()?[0,0]:[x,y],closeSheet=()=>showSheet(void 0),topicButton=topic=>document.querySelector(`[data-show="${topic}"]`);function cancelPicking(){
-controls.stopPicking(),focusOn(document.querySelector('#exhibit-controls [data-action$="-pick"]'),surface)}function showSheet(topic){let last=room.dataset.sheet,
-panel=element("panel");if(topic===last)return;let focused=panel.contains(document.activeElement);topic?room.dataset.sheet=topic:delete room.dataset.sheet;for(let button of document.
-querySelectorAll("[data-show]"))button.setAttribute("aria-expanded",String(button.dataset.show===topic));topic?(panel.scrollTop=0,focusOn(panel)):focused&&focusOn(
-topicButton(last))}function showPanel(open2){room.dataset.panel=open2?"open":"closed",action("panel").setAttribute("aria-expanded",String(open2))}function toggleMenu(open2=!element(
-"tools").classList.contains("open")){let tools=element("tools");!open2&&tools.classList.contains("open")&&tools.contains(document.activeElement)&&focusOn(action(
-"more")),tools.classList.toggle("open",open2),action("more").setAttribute("aria-expanded",String(open2))}let commands={reset,auto:toggleAuto,catalogue:()=>catalogue.
-open(),nameplate:()=>catalogue.open(),previous:()=>openNeighbor(-1),next:()=>openNeighbor(1),save:()=>saving.open(),record:()=>recording.toggle(),share:()=>sharing.
-open(),fullscreen:()=>fullscreen.toggle(),help:()=>element("help-dialog").showModal(),more:()=>toggleMenu(),pause:togglePause,panel(){if(fullscreen.active)return;
-if(isShown(topicButton("about")))return showSheet(room.dataset.sheet?void 0:"about");let open2=room.dataset.panel==="closed";!open2&&element("panel").contains(document.
-activeElement)&&focusOn(action("panel")),showPanel(open2),writePreference("panel",open2)},palette(){choosePalette((palette+1)%palettes.length),notify(`配色：${palettes[palette].
-label}`,{time:1800})},"grand-tour"(){grandTour.active?grandTour.stop():(controls.stopPicking(),controls.stop(),closeSheet(),address.leave(),grandTour.start(name))},
-"grand-tour-pause":()=>grandTour.togglePause(),"grand-tour-skip":()=>grandTour.skip(),"grand-tour-stop":()=>grandTour.stop(),retry(){failure.hidden=!0,picture.retry(),
-surface.focus({preventScroll:!0})},sight:chooseSight,zoom(direction){if(atLimit(direction))return tellLimit(direction);grandTour.stop(),pilot.zoomSmoothly(direction*
-zoomStep),drawInput()},move([x,y],far){moveBy(x*keyStep*(far?4:1),y*keyStep*(far?4:1))},left:()=>moveBy(-buttonMove,0),right:()=>moveBy(buttonMove,0),up:()=>moveBy(
-0,buttonMove),down:()=>moveBy(0,-buttonMove)};function moveBy(x,y){grandTour.stop(),pilot.slide(x,y),drawInput()}room.addEventListener("click",({target})=>{let button=target.
-closest("[data-action], [data-show]");if(!button||button.disabled){target.closest(".tools")||toggleMenu(!1);return}let{action:action2,show}=button.dataset;action2!==
-"more"&&toggleMenu(!1),show?showSheet(room.dataset.sheet===show?void 0:show):commands[action2]?.()});for(let type of["input","click"])element("exhibit-controls").
-addEventListener(type,({target})=>{target.closest("button, input, select")&&grandTour.stop()});for(let[key,direction]of[["in",1],["out",-1]]){let button=action(
-key),timer,held,let_go=()=>{clearTimeout(timer),held&&pilot.motion==="cruise"&&takeOver()};button.addEventListener("pointerdown",({button:button2,pointerType,ctrlKey})=>{
-button2!==0||pointerType==="mouse"&&ctrlKey||(held=!1,timer=setTimeout(()=>{held=!0,takeOver(),pilot.cruise(direction*holdSpeed),requestDraw()},350))});for(let type of[
-"pointerup","pointercancel","pointerleave"])button.addEventListener(type,let_go);window.addEventListener("blur",let_go),button.addEventListener("contextmenu",event=>event.
-preventDefault()),button.addEventListener("click",({detail})=>{(!held||!detail)&&commands.zoom(direction),held=!1})}document.addEventListener("keydown",event=>{
-if(event.defaultPrevented||dialogOpen())return;let{target,key}=event;if(key==="Escape"){if(controls.picking)cancelPicking();else if(element("tools").classList.contains(
-"open"))toggleMenu(!1);else if(room.dataset.sheet)closeSheet();else{if(!fullscreen.leave()&&!grandTour.active)return;grandTour.stop()}event.preventDefault();return}
-if(controls.picking&&target===surface){if(key==="Enter"){event.preventDefault(),event.repeat||controls.pick(lens.point);return}lens.center()}if(target.closest('\
-select, textarea, input:not([type="range"], [type="radio"], [type="checkbox"])'))return;let found=commandOf(event);!found||found.letter&&!letters2||found.place&&
-target!==document.body&&target!==surface&&target.tabIndex>=0||found.sign&&!letters2&&target!==surface||(event.preventDefault(),!(event.repeat&&!["zoom","move"].
-includes(found.command))&&commands[found.command](found.value,found.far))});let fillSpeed=setupRange(speedInput);function showSpeed(){fillSpeed();let speed2=`${(10**
-speedInput.valueAsNumber).toLocaleString("ja-JP",{maximumSignificantDigits:2})}×`;setText(element("auto-speed-value"),speed2),speedInput.setAttribute("aria-val\
-uetext",`標準の${speed2.slice(0,-1)}倍`)}let wishedSpeed=speedInput.value;speedInput.addEventListener("input",()=>{wishedSpeed=speedInput.value,showSpeed()});
-function limitSpeed(){speedInput.max=String(Math.round(20*Math.log10(diagrams[name].maxSpeed??10))/20),speedInput.value=wishedSpeed,showSpeed()}function showKeys(){
-for(let[[key],text2,command]of shortcuts){let button=command&&action(command);if(!button||button.disabled)continue;let name2=command==="auto"?solid2()?"自動で回す":
-"自動ズーム":command==="fullscreen"&&fullscreen.active?"全画面を終了":text2;button.title=letters2||!/[A-Z]/.test(key)?`${name2}（${key}）`:name2}}for(let[
-name2,text2]of[["in","拡大（+）"],["out","縮小（−）"],["previous","前の図形（[）"],["next","次の図形（]）"]])action(name2).title=text2;for(let[
-name2,text2]of[["left","左へ"],["right","右へ"],["up","上へ"],["down","下へ"]])action(name2).title=`${text2}動かす`;fillHelp(element("help-content"),
-{letters:letters2,onLetters(value){letters2=value,writePreference("letter-keys",value),showKeys()}});function hint(){let kind=solid2()?"solid":"flat",seen=readPreference(
-"hints",[]);if(seen.includes(kind)||grandTour.active||notice.shown)return;writePreference("hints",[...seen,kind]);let touch3=matchMedia("(hover: none) and (poin\
-ter: coarse)").matches;dismissPassing=notify(touch3?`1本指で${solid2()?"回転":"移動"}、2本指で拡大できます。`:`ドラッグで${solid2()?"回転":
-"移動"}、ホイールで拡大できます。`,{time:9e3})}showPanel(readPreference("panel",!0)),showSheet(void 0),new ResizeObserver(resize).observe(stage),
-(function watchPixels(){matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener("change",()=>{resize(),watchPixels()},{once:!0})})(),openLink(
-location.hash)||(select(opening),location.hash.length>1&&notify(unreadable)),started=!0,new MutationObserver(()=>{picture.settled&&hint()}).observe(stage,{attributeFilter:[
-"data-state"]})}try{explore()}catch(error){console.error(error),stage.dataset.state="failed",setText(element("failure-text"),"このブラウザーでは図形を描けません。新しいブラウザーで開いてください\
-。"),failure.hidden=!1}
+element("exhibit-controls"),{redraw(other){controls.playing&&(resumePlayback=!1),followGrowth(),other&&picture.fade(),address.update(),requestDraw()},resetView(){
+grandTour.stop(),picture.fade(),dismissPassing?.(),openingView=initialClassicView(name,controls.options),pilot.show(name,openingView),gauge.setHome(zoomLevel(openingView)),
+address.update(),requestDraw()},visit(target){takeOver(),pilot.visit(sightTarget(target,controls.options,pilot.camera)),requestDraw()},onPicking(on,hint2){surface.
+classList.toggle("picking",on),on?(takeOver(),closeSheet(),notify(hint2,{time:0,action:{label:"やめる",onClick:cancelPicking}}),surface.focus({preventScroll:!0}),
+lens.open()):(dismiss(),document.activeElement===element("lens")&&surface.focus({preventScroll:!0}),lens.close())},openPoint,returnToMandelbrot(){origin&&(grandTour.
+stop(),address.leave(),select("mandelbrot",origin))}}),lens=setupLens(stage,{find(point){let found=exhibitAt(point);return found&&{...found,palette:paletteOf(found.
+name)}},onPick:point=>controls.pick(point)}),catalogue=setupCatalogue(element("catalogue"),next2=>{ignoreSecondClick(),open(next2)}),label=setupLabel(open),sights=setupSightList(
+element("sights"),chooseSight),gauge=setupGauge(element("gauge"),element("flag"),{onGrab:takeOver,onScrub(levels2){pilot.zoom(levels2,0,0),drawInput()},onFling(pace){
+pilot.spin(pace),requestDraw()},onStep(levels2){grandTour.stop(),pilot.zoomSmoothly(levels2),drawInput()},onHome:reset}),palettePicker=setupPalettePicker(element(
+"palettes"),choosePalette),fullscreen=setupFullscreen(room,action("fullscreen"),on=>{toggleMenu(!1),on&&closeSheet(),isShown(document.activeElement)||surface.focus(
+{preventScroll:!0}),showKeys()}),saving=setupSaving(element("save-dialog"),{notify,describe:()=>({name,title:diagrams[name].label,subtitle:diagrams[name].english,
+note:magnification(zoomLevel(pilot.view),zoomLevel(initialClassicView(name))),view:pilot.view,palette,options:controls.options&&{...controls.renderOptions},width,
+height:height2,failed:picture.failed})}),sharing=setupSharing(element("share-dialog"),()=>({title:`${diagrams[name].label}（フラクタル探索室）`,hash:hashOfView()})),
+address=createAddress({describe:hashOfView,restore(hash){openLink(hash)||(grandTour.stop(),select(opening),hash.length>1&&notify(unreadable))}}),grandTour=createGrandTour(
+{stops:planGrandTour(),onChange:showGrandTour,visit({diagram,index}){let other=diagram!==name;other&&select(diagram),visitSight(index,{delay:other&&!reducedMotion()?
+introduction:0}),grandTour.paused&&pilot.setPaused(!0),picture.failed&&grandTour.arrived()}});function draw(now){if(frame=0,picture.failed)return;pilot.motion===
+"auto"&&(telling=!0),pilot.advance(now),controls.advance(now);let travelling=pilot.moving&&!pilot.waiting,more=picture.draw(pilot.view,palette,controls.renderOptions,
+{moving:travelling||controls.playing||quietTimer!==0,ahead:travelling?pilot.ahead:void 0});(pilot.view!==drawn||controls.playing)&&address.update(),pilot.view!==
+drawn&&lens.update(),drawn=pilot.view,showMotion(),(more||pilot.moving||controls.playing)&&requestDraw()}function requestDraw(){frame||=requestAnimationFrame(draw)}
+function drawInput(){if(clearTimeout(quietTimer),quietTimer=setTimeout(()=>{quietTimer=0,requestDraw()},quietTime),telling=!0,dismissPassing?.(),inputDrawn)return requestDraw();
+inputDrawn=!0,requestAnimationFrame(()=>{inputDrawn=!1}),cancelAnimationFrame(frame),draw(performance.now())}function resize(){let{clientWidth,clientHeight}=stage;
+!clientWidth||!clientHeight||(width=clientWidth,height2=clientHeight,pilot.setAspect(width/height2),picture.resize(width,height2),cancelAnimationFrame(frame),draw(
+performance.now()))}let sample=Object.assign(document.createElement("canvas"),{height:64}).getContext("2d",{willReadFrequently:!0});function lookAround(){let{canvas}=picture;
+if(!canvas||diagrams[name].pattern!==void 0)return;let rows=sample.canvas.height,columns=Math.max(16,Math.round(rows*width/height2));return sample.canvas.width!==
+columns&&(sample.canvas.width=columns),sample.imageSmoothingQuality="medium",sample.drawImage(canvas,0,0,columns,rows),findDetail(sample.getImageData(0,0,columns,
+rows).data,columns,rows)}function showMotion(){let{motion,paused,destination,progress:progress2}=pilot;gauge.show(zoomLevel(pilot.view),telling),telling=!1,sights.
+update(motion==="tour"?destination:void 0,progress2,paused);let button=action("auto"),running=motion==="auto";button.setAttribute("aria-pressed",String(running)),
+setIcon(button.querySelector("svg"),running&&!paused?"pause":"play");for(let[key,direction]of[["in",1],["out",-1]])action(key).setAttribute("aria-disabled",String(
+atLimit(direction)))}function atLimit(direction){let{minLevel,maxLevel}=pilot.camera,limit=direction>0?maxLevel:minLevel;return limit!==void 0&&direction*(Number(
+limit)-zoomLevel(pilot.view))<1e-6}function tellLimit(direction){dismissPassing=direction>0?notify("この図形の拡大はここまでです。",{action:{label:"\
+最初の画面に戻る",onClick:reset}}):notify("これ以上は縮小できません。")}let openingView;function followGrowth(){if(name!=="dla"||pilot.motion===
+"tour")return;let before=openingView,{view}=pilot;openingView=initialClassicView(name,controls.options),before&&!pilot.motion&&view.x===before.x&&view.y===before.
+y&&Math.abs(zoomLevel(view)-zoomLevel(before))<.001&&pilot.show(name,openingView),gauge.setHome(zoomLevel(openingView))}function select(next2,{options,view=initialClassicView(
+next2,options),palette:given,from}={}){origin=from,resumePlayback=!1,clearTimeout(quietTimer),quietTimer=0,gestures.cancel(),dismissPassing?.(),failure.hidden=!0;
+let inPanel=element("panel").contains(document.activeElement);picture.show(next2),name=next2,pilot.show(name,view);let hasSettings=controls.select(name,options,
+{returning:!!origin});openingView=initialClassicView(name,controls.options),limitSpeed(),element("settings").hidden=!hasSettings,document.querySelector('[data-s\
+how="settings"]').disabled=!hasSettings,!hasSettings&&room.dataset.sheet==="settings"&&closeSheet();let{label:title,english}=diagrams[name],{minLevel,maxLevel}=pilot.
+camera;document.title=`${title}｜フラクタル探索室`,surface.setAttribute("aria-label",`${title}の図`),label.show(name),setText(element("caption").firstElementChild,
+title),setText(element("caption").lastElementChild,english),sights.select(name),gauge.select({min:minLevel===void 0?void 0:Number(minLevel),max:maxLevel===void 0?
+void 0:Number(maxLevel),start:zoomLevel(initialClassicView(name)),sights:diagrams[name].highlights.map(({zoom})=>zoom)}),gauge.setHome(zoomLevel(openingView)),setText(
+action("auto").querySelector("span"),solid2()?"自動で回す":"自動ズーム"),showKeys(),given!==void 0&&given!==paletteOf(name)&&(choice=given===suited()?
+automatic:given),showPalette(),catalogue.show(name),showMotion(),address.update(),requestDraw(),inPanel&&!element("panel").contains(document.activeElement)&&focusOn(
+element("diagram-name")),!grandTour.active&&started&&setText(element("announcement"),`${title}、${english}`)}function open(next2){grandTour.stop(),address.leave(),
+select(next2),element("panel").scrollTop=0}function openNeighbor(step){let names=Object.keys(diagrams);open(names[(names.indexOf(name)+step+names.length)%names.
+length])}function openLink(hash){let shared2=decodeSharedView(hash,diagrams,palettes.length);return shared2?(grandTour.stop(),select(shared2.diagram,{view:shared2.
+camera,options:shared2.options,palette:shared2.palette}),!0):!1}function hashOfView(){let hash=encodeSharedView(name,palette,pilot.view,controls.options);return decodeSharedView(
+hash,diagrams,palettes.length)?hash:void 0}function choosePalette(next2){choice=next2,writePreference("palette",choice),picture.fade(),showPalette(),address.update(),
+requestDraw()}function showPalette(){palette=paletteOf(name),applyTheme(palettes[palette]),palettePicker.show(choice,suited()),lens.update()}let complex=(re,im,digits2)=>`${re.
+toFixed(digits2)} ${im<0?"−":"+"} ${Math.abs(im).toFixed(digits2)}i`.replace("-","−");function exhibitAt([x,y]){let{x:cx,y:cy,level}=panView(pilot.view,pilot.
+camera,x,y),re=fromViewFixedAt(cx,level),im=fromViewFixedAt(cy,level),digits2=Math.min(8,Math.max(3,Math.ceil(2.6+.3*zoomLevel(pilot.view))));if(name==="mandelb\
+rot")return{name:"julia",options:{x:cx,y:cy,level},text:`c = ${complex(re,im,digits2)}`};let mu=[re,im+1.75];if(!insideMaskitSlice(mu))return;let{mx,my}=diagrams.
+kleinian.options,limited2=(value,{min,max})=>Math.max(min,Math.min(max,Math.round(value*kleinianScale)));return{name:"kleinian",text:`μ = ${complex(...mu,digits2)}`,
+options:{preset:kleinianSliceChoice,mx:limited2(mu[0]-2*Math.round(mu[0]/2),mx),my:limited2(mu[1],my)}}}function openPoint(point){let found=exhibitAt(point),from={
+view:pilot.view};return found?(ignoreSecondClick(),grandTour.stop(),address.leave(),select(found.name,{options:found.options,from:name==="mandelbrot"?from:void 0}),
+!0):!1}let ignoring=!1,ignoreSecondClick=()=>{ignoring=!0};for(let type of["mousedown","click","dblclick"])window.addEventListener(type,event=>{type==="mousedow\
+n"&&event.detail<2&&(ignoring=!1),!(!ignoring||event.detail<2)&&(event.preventDefault(),event.stopImmediatePropagation())},!0);function takeOver(){dismissPassing?.(),
+grandTour.stop(),pilot.stop(),showMotion(),requestDraw()}function reset(){grandTour.stop();let view=openingView=initialClassicView(name,controls.options),target={
+...view,zoom:zoomLevel(view)};Math.abs(zoomLevel(pilot.view)-target.zoom)>14?(picture.fade(),pilot.show(name,view)):pilot.visit(target,{most:longestReset,...solid2()&&
+turning()}),drawInput()}function turning(sight){let{options}=controls,aim=controls.aim(sight),from={yaw:options.yaw,pitch:options.pitch},around2=(aim.yaw-from.yaw+
+3*Math.PI)%(2*Math.PI)-Math.PI;return{least:900,onWay(share){let yaw=from.yaw+around2*share;options.yaw=share===1?aim.yaw:yaw-2*Math.PI*Math.round(yaw/(2*Math.PI)),
+options.pitch=from.pitch+(aim.pitch-from.pitch)*share,address.update()}}}function visitSight(index,more){let sight=diagrams[name].highlights[index];!sight||picture.
+failed||(dismissPassing?.(),pilot.stop(),pilot.visit(sightTarget(sight,controls.options,pilot.camera),{index,...solid2()&&turning(sight),...more}),showMotion(),
+requestDraw())}function chooseSight(index){pilot.motion==="tour"&&pilot.destination===index&&!grandTour.active?togglePause():(grandTour.stop(),controls.stop(),visitSight(
+index),closeSheet())}function togglePause(){if(grandTour.active)grandTour.togglePause();else if(["auto","tour"].includes(pilot.motion)){let pausing=!pilot.paused;
+pilot.setPaused(pausing),pausing?(resumePlayback=controls.playing,resumePlayback&&controls.stop()):resumePlayback&&(resumePlayback=!1,controls.togglePlaying()),
+showMotion(),requestDraw()}else controls.togglePlaying()}function toggleAuto(){if(pilot.motion==="auto")return pilot.paused?togglePause():takeOver();takeOver();
+let{level,phase}=pilot.view,outside3=level<0n||level===0n&&phase===0||zoomLevel(pilot.view)<=zoomLevel(initialClassicView(name,controls.options))+1e-9;pilot.startAuto(
+outside3?zoomTarget(name,controls.options):void 0),closeSheet(),showMotion(),requestDraw()}function showGrandTour(){let{active,paused,current}=grandTour,bar=element(
+"tour-bar"),button=action("grand-tour");button.setAttribute("aria-pressed",String(active)),keepAwake(active&&!paused);let focused=bar.contains(document.activeElement);
+if(!active&&pilot.motion==="tour"&&pilot.stop(),bar.hidden=!active,focused&&!active&&focusOn(button,action("more"),surface),active){let{label:title,highlights}=diagrams[current.
+diagram],[main,side,count]=element("grand-tour-status").children;setText(main,title),setText(side,highlights[current.index].label),setText(count,`${grandTour.position+
+1} / ${grandTour.total}`);let pause2=action("grand-tour-pause");pause2.setAttribute("aria-label",paused?"続ける":"一時停止"),setIcon(pause2.querySelector(
+"svg"),paused?"play":"pause"),pilot.motion==="tour"&&pilot.paused!==paused&&pilot.setPaused(paused)}name&&showMotion(),requestDraw()}let gestures=setupGestures(
+surface,{picking:()=>controls.picking,frame(clientX,clientY){let{left,top}=stage.getBoundingClientRect();if(comparing()){let panels=dlaPanels(width,height2),localX=clientX-
+left,localY=clientY-top,panel=panels.find(({x,y,width:width2,height:height3})=>localX>=x&&localX<x+width2&&localY>=y&&localY<y+height3)??panels[1];return{x:left+
+panel.x+panel.width/2,y:top+panel.y+panel.height/2,size:Math.max(1,Math.min(panel.width,panel.height))}}return{x:left+width/2,y:top+height2/2,size:height2}},onGrab(){
+controls.picking||takeOver()},onPan(x,y,mouse2){pilot.pan(x,solid2()&&mouse2?-y:y),drawInput(),telling=!1},onGlide(x,y,mouse2){pilot.glide(x,solid2()&&mouse2?-y:
+y),requestDraw()},onZoom(levels2,x,y){pilot.zoom(levels2,...place(x,y)),drawInput()},onSpin(pace,x,y){pilot.spin(pace,...place(x,y)),requestDraw()},onWheel(levels2,x,y){
+grandTour.stop(),pilot.zoomToward(levels2,...place(x,y)),drawInput()},onStep(levels2,x,y){controls.picking||(grandTour.stop(),pilot.zoomSmoothly(levels2,...place(
+x,y),320),drawInput())},onTap(x,y){controls.picking&&controls.pick([x,y])}}),place=(x,y)=>solid2()?[0,0]:[x,y],closeSheet=()=>showSheet(void 0),topicButton=topic=>document.
+querySelector(`[data-show="${topic}"]`);function cancelPicking(){controls.stopPicking(),focusOn(document.querySelector('#exhibit-controls [data-action$="-pick"]'),
+surface)}function showSheet(topic){let last=room.dataset.sheet,panel=element("panel");if(topic===last)return;let focused=panel.contains(document.activeElement);
+topic?room.dataset.sheet=topic:delete room.dataset.sheet;for(let button of document.querySelectorAll("[data-show]"))button.setAttribute("aria-expanded",String(button.
+dataset.show===topic));topic?(panel.scrollTop=0,focusOn(panel)):focused&&focusOn(topicButton(last))}function showPanel(open2){room.dataset.panel=open2?"open":"c\
+losed",action("panel").setAttribute("aria-expanded",String(open2))}function toggleMenu(open2=!element("tools").classList.contains("open")){let tools=element("to\
+ols");!open2&&tools.classList.contains("open")&&tools.contains(document.activeElement)&&focusOn(action("more")),tools.classList.toggle("open",open2),action("mor\
+e").setAttribute("aria-expanded",String(open2))}let commands={reset,auto:toggleAuto,catalogue:()=>catalogue.open(),nameplate:()=>catalogue.open(),previous:()=>openNeighbor(
+-1),next:()=>openNeighbor(1),save:()=>saving.open(),record:()=>recording.toggle(),share:()=>sharing.open(),fullscreen:()=>fullscreen.toggle(),help:()=>element("\
+help-dialog").showModal(),more:()=>toggleMenu(),pause:togglePause,panel(){if(fullscreen.active)return;if(isShown(topicButton("about")))return showSheet(room.dataset.
+sheet?void 0:"about");let open2=room.dataset.panel==="closed";!open2&&element("panel").contains(document.activeElement)&&focusOn(action("panel")),showPanel(open2),
+writePreference("panel",open2)},palette(){choosePalette((palette+1)%palettes.length),notify(`配色：${palettes[palette].label}`,{time:1800})},"grand-tour"(){grandTour.
+active?grandTour.stop():(controls.stopPicking(),controls.stop(),closeSheet(),address.leave(),grandTour.start(name))},"grand-tour-pause":()=>grandTour.togglePause(),
+"grand-tour-skip":()=>grandTour.skip(),"grand-tour-stop":()=>grandTour.stop(),retry(){failure.hidden=!0,picture.retry(),surface.focus({preventScroll:!0})},sight:chooseSight,
+zoom(direction){if(atLimit(direction))return tellLimit(direction);grandTour.stop(),pilot.zoomSmoothly(direction*zoomStep),drawInput()},move([x,y],far){moveBy(x*
+keyStep*(far?4:1),y*keyStep*(far?4:1))},left:()=>moveBy(-buttonMove,0),right:()=>moveBy(buttonMove,0),up:()=>moveBy(0,buttonMove),down:()=>moveBy(0,-buttonMove)};
+function moveBy(x,y){grandTour.stop(),pilot.slide(x,y),drawInput()}room.addEventListener("click",({target})=>{let button=target.closest("[data-action], [data-sh\
+ow]");if(!button||button.disabled){target.closest(".tools")||toggleMenu(!1);return}let{action:action2,show}=button.dataset;action2!=="more"&&toggleMenu(!1),show?
+showSheet(room.dataset.sheet===show?void 0:show):commands[action2]?.()});for(let type of["input","click"])element("exhibit-controls").addEventListener(type,({target})=>{
+target.closest("button, input, select")&&grandTour.stop()});for(let[key,direction]of[["in",1],["out",-1]]){let button=action(key),timer,held,let_go=()=>{clearTimeout(
+timer),held&&pilot.motion==="cruise"&&takeOver()};button.addEventListener("pointerdown",({button:button2,pointerType,ctrlKey})=>{button2!==0||pointerType==="mou\
+se"&&ctrlKey||(held=!1,timer=setTimeout(()=>{held=!0,takeOver(),pilot.cruise(direction*holdSpeed),requestDraw()},350))});for(let type of["pointerup","pointercan\
+cel","pointerleave"])button.addEventListener(type,let_go);window.addEventListener("blur",let_go),button.addEventListener("contextmenu",event=>event.preventDefault()),
+button.addEventListener("click",({detail})=>{(!held||!detail)&&commands.zoom(direction),held=!1})}document.addEventListener("keydown",event=>{if(event.defaultPrevented||
+dialogOpen())return;let{target,key}=event;if(key==="Escape"){if(controls.picking)cancelPicking();else if(element("tools").classList.contains("open"))toggleMenu(
+!1);else if(room.dataset.sheet)closeSheet();else{if(!fullscreen.leave()&&!grandTour.active)return;grandTour.stop()}event.preventDefault();return}if(controls.picking&&
+target===surface){if(key==="Enter"){event.preventDefault(),event.repeat||controls.pick(lens.point);return}lens.center()}if(target.closest('select, textarea, inp\
+ut:not([type="range"], [type="radio"], [type="checkbox"])'))return;let found=commandOf(event);!found||found.letter&&!letters2||found.place&&target!==document.body&&
+target!==surface&&target.tabIndex>=0||found.sign&&!letters2&&target!==surface||(event.preventDefault(),!(event.repeat&&!["zoom","move"].includes(found.command))&&
+commands[found.command](found.value,found.far))});let fillSpeed=setupRange(speedInput);function showSpeed(){fillSpeed();let speed2=`${(10**speedInput.valueAsNumber).
+toLocaleString("ja-JP",{maximumSignificantDigits:2})}×`;setText(element("auto-speed-value"),speed2),speedInput.setAttribute("aria-valuetext",`標準の${speed2.
+slice(0,-1)}倍`)}let wishedSpeed=speedInput.value;speedInput.addEventListener("input",()=>{wishedSpeed=speedInput.value,showSpeed()});function limitSpeed(){speedInput.
+max=String(Math.round(20*Math.log10(diagrams[name].maxSpeed??10))/20),speedInput.value=wishedSpeed,showSpeed()}function showKeys(){for(let[[key],text2,command]of shortcuts){
+let button=command&&action(command);if(!button||button.disabled)continue;let name2=command==="auto"?solid2()?"自動で回す":"自動ズーム":command==="full\
+screen"&&fullscreen.active?"全画面を終了":text2;button.title=letters2||!/[A-Z]/.test(key)?`${name2}（${key}）`:name2}}for(let[name2,text2]of[["in","拡大（+\
+）"],["out","縮小（−）"],["previous","前の図形（[）"],["next","次の図形（]）"]])action(name2).title=text2;for(let[name2,text2]of[["left","左へ"],
+["right","右へ"],["up","上へ"],["down","下へ"]])action(name2).title=`${text2}動かす`;fillHelp(element("help-content"),{letters:letters2,onLetters(value){
+letters2=value,writePreference("letter-keys",value),showKeys()}});function hint(){let kind=solid2()?"solid":"flat",seen=readPreference("hints",[]);if(seen.includes(
+kind)||grandTour.active||notice.shown)return;writePreference("hints",[...seen,kind]);let touch3=matchMedia("(hover: none) and (pointer: coarse)").matches;dismissPassing=
+notify(touch3?`1本指で${solid2()?"回転":"移動"}、2本指で拡大できます。`:`ドラッグで${solid2()?"回転":"移動"}、ホイールで拡大できます。`,
+{time:9e3})}showPanel(readPreference("panel",!0)),showSheet(void 0),new ResizeObserver(resize).observe(stage),(function watchPixels(){matchMedia(`(resolution: ${window.
+devicePixelRatio}dppx)`).addEventListener("change",()=>{resize(),watchPixels()},{once:!0})})(),openLink(location.hash)||(select(opening),location.hash.length>1&&
+notify(unreadable)),started=!0,new MutationObserver(()=>{picture.settled&&hint()}).observe(stage,{attributeFilter:["data-state"]})}try{explore()}catch(error){console.
+error(error),stage.dataset.state="failed",setText(element("failure-text"),"このブラウザーでは図形を描けません。新しいブラウザーで開いてください。"),
+failure.hidden=!1}
 </script>
 </head>
 <body>

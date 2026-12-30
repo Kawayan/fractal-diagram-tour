@@ -39,6 +39,7 @@ export function setupSharing(dialog, describe) {
       const { title: name, hash } = describe();
       // A copy on disk is only on this computer, so its links lead to the public page.
       const url = new URL(location.protocol === 'file:' ? publicAddress : location.href);
+      url.search = '';
       url.hash = hash ?? '';
       title = name;
       input.value = url.href;

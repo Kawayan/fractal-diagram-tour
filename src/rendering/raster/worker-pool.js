@@ -2,7 +2,7 @@ import { createRasterWorker } from './raster-worker-assets.js';
 import { createLanes } from './worker-lanes.js';
 
 const mostWorkers = 8;
-// ms after which a short background task goes before the others for once.
+// ms after which a background task gets a turn without further preemption.
 const longestWait = 400;
 // How often a task may lose its worker before it is given up.
 const mostLosses = 2;
@@ -140,6 +140,7 @@ export function createWorkerPool({
     const inTheWay = candidates.map((lane) => lane.live.find((run) => run.task.background && run.task.long));
     if (!inTheWay.length || inTheWay.includes(undefined)) return;
     const { task: other } = inTheWay[0];
+    if (performance.now() - other.since >= longestWait) return;
     dropRuns(other);
     waiting.push(other);
   }
@@ -159,7 +160,7 @@ export function createWorkerPool({
   function distribute() {
     scheduled = false;
     const now = performance.now();
-    const late = waiting.find((task) => task.background && !task.long);
+    const late = waiting.find((task) => task.background);
     const urgent = late && now - Math.max(lastBackground, late.since) > longestWait ? late : undefined;
     waiting.sort((a, b) => (b === urgent) - (a === urgent) || a.background - b.background || a.rank - b.rank || a.order - b.order);
     const kept = lanes.length >= 4 && waiting.some(({ background }) => background) ? Math.floor(lanes.length / 4) : 0;
