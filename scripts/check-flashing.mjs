@@ -3,11 +3,9 @@
 //
 //   node scripts/check-flashing.mjs [exhibit[:option=value,…] …] [--speed 1,10] [--palette 6] [--jobs 2] [--chrome <path>]
 //
-// The picture is reduced to cells of 8 × 8 CSS pixels in linear light. A block of 341 × 256
-// pixels, which stands for 10° of the field of view, flashes when the share of its cells that
-// brighten by a tenth, minus the share that darken, reaches a quarter within 50 ms, and the
-// opposite follows. So a bright edge that only moves through a block does not count. Give the
-// computer nothing else to do meanwhile: a slow picture jumps, and jumps look like flashes.
+// See lib/flashes.mjs for the sampled general and red flash checks.
+// Give the computer nothing else to do meanwhile: a slow picture jumps.
+import { countFlashes } from './lib/flashes.mjs';
 import { parseArgs } from 'node:util';
 import { diagrams, initialClassicView, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
 import { encodeSharedView } from '../src/view/shared-view.js';
@@ -26,7 +24,7 @@ const speeds = options.speed.split(',').map(Number);
 const allowed = 3;
 
 // Runs before the scripts of the page: looks at the picture after every frame.
-function installSampler() {
+function installSampler(measure) {
   const cell = 8;
   const request = window.requestAnimationFrame.bind(window);
   let record;
@@ -47,70 +45,25 @@ function installSampler() {
       const source = ['#classic-view', '#pattern-view'].map((selector) => document.querySelector(selector)).find(({ hidden }) => !hidden);
       context.drawImage(source, 0, 0, width, height);
       const { data } = context.getImageData(0, 0, width, height);
-      const lights = new Float32Array(columns * rows);
+      const colors = new Float32Array(3 * columns * rows);
       for (let y = 0; y < rows * cell; y++) {
         const row = Math.floor(y / cell) * columns;
         for (let x = 0, at = 4 * y * width; x < columns * cell; x++, at += 4) {
-          lights[row + (x >> 3)] += 0.2126 * linear[data[at]] + 0.7152 * linear[data[at + 1]] + 0.0722 * linear[data[at + 2]];
+          const i = 3 * (row + (x >> 3));
+          colors[i] += linear[data[at]];
+          colors[i + 1] += linear[data[at + 1]];
+          colors[i + 2] += linear[data[at + 2]];
         }
       }
-      record.frames.push(lights);
+      record.frames.push(colors);
       record.times.push(time);
     } };
   };
   window.countFlashes = () => {
-    const { columns, rows, frames, times } = record;
+    const { frames, times } = record;
+    const { general, red } = measure(record);
     record = undefined;
-    const count = columns * rows;
-    // Every change of a cell by a tenth or more from its last extreme, unless both are bright.
-    const changes = frames.map(() => []);
-    for (let index = 0; index < count; index++) {
-      let low = frames[0][index], high = low, direction = 0;
-      for (let frame = 1; frame < frames.length; frame++) {
-        const light = frames[frame][index];
-        if (direction >= 0) {
-          high = Math.max(high, light);
-          if (high - light >= 0.1 && light < 0.8) {
-            changes[frame].push([index, -1]);
-            direction = -1;
-            low = light;
-            continue;
-          }
-        }
-        if (direction <= 0) {
-          low = Math.min(low, light);
-          if (light - low >= 0.1 && low < 0.8) {
-            changes[frame].push([index, 1]);
-            direction = 1;
-            high = light;
-          }
-        }
-      }
-    }
-    const width = Math.min(columns, 43), height = Math.min(rows, 32);
-    const blocks = [];
-    for (let y = 0; y + height <= rows; y += 6) for (let x = 0; x + width <= columns; x += 6) blocks.push({ x, y, state: 0, turns: [] });
-    const last = new Float64Array(count).fill(-Infinity), sign = new Int8Array(count);
-    for (const [frame, time] of times.entries()) {
-      for (const [index, direction] of changes[frame]) {
-        last[index] = time;
-        sign[index] = direction;
-      }
-      for (const block of blocks) {
-        let net = 0;
-        for (let y = block.y; y < block.y + height; y++) {
-          for (let x = block.x; x < block.x + width; x++) if (time - last[y * columns + x] < 50) net += sign[y * columns + x];
-        }
-        const share = net / (width * height), state = share >= 0.25 ? 1 : share <= -0.25 ? -1 : 0;
-        if (state && state !== block.state) {
-          block.state = state;
-          block.turns.push(time);
-        }
-      }
-    }
-    // A flash is a pair of opposite changes.
-    const most = Math.max(...blocks.map(({ turns }) => Math.max(0, ...turns.map((from) => turns.filter((time) => time >= from && time < from + 1000).length)))) / 2;
-    return { flashes: most, frames: frames.length, framesPerSecond: Math.round(1000 * (frames.length - 1) / (times.at(-1) - times[0])) };
+    return { general, red, frames: frames.length, framesPerSecond: Math.round(1000 * (frames.length - 1) / (times.at(-1) - times[0])) };
   };
 }
 
@@ -122,7 +75,7 @@ const over = [], problems = [];
 async function work() {
   const chrome = await openChrome({ executable: options.chrome });
   await chrome.setForm('desktop');
-  await chrome.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${installSampler})()` });
+  await chrome.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${installSampler})(${countFlashes})` });
   const page = use(chrome, server.url);
   await page.open();
   await page.evaluate(() => localStorage.setItem('fractal-explorer:hints', '["flat","solid"]'));
@@ -149,13 +102,13 @@ async function work() {
         document.querySelector('.motion [data-action="auto"]').click();
       }, speed);
       await page.sleep(1000 * Number(options.seconds));
-      const { flashes, frames, framesPerSecond } = await page.evaluate(() => {
+      const { general, red, frames, framesPerSecond } = await page.evaluate(() => {
         const button = document.querySelector('.motion [data-action="auto"]');
         if (button.getAttribute('aria-pressed') === 'true') button.click();
         return window.countFlashes();
       });
-      results.push(`${String(speed).padStart(4)}×: ${flashes.toFixed(1).padStart(4)} (${framesPerSecond} fps)`);
-      if (flashes > allowed) over.push(`${entry} at ${speed}×`);
+      results.push(`${String(speed).padStart(4)}×: general ${general}, red ${red} (${framesPerSecond} fps)`);
+      if (Math.max(general, red) > allowed) over.push(`${entry} at ${speed}×`);
       if (frames < 10) problems.push(`${entry} at ${speed}× drew only ${frames} frames`);
     }
     console.log(`${entry.padEnd(wide)}  ${results.join('   ')}`);

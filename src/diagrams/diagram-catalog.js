@@ -1,4 +1,4 @@
-import { fromViewFixed, toViewFixed, viewUnit } from '../view/classic-view.js';
+import { fromViewFixedAt, toViewFixed, viewUnit } from '../view/classic-view.js';
 import { juliaCenter } from './julia-center.js';
 import { kleinianGroup, kleinianPresets, kleinianScale } from './kleinian.js';
 import { maskitCenter } from './maskit.js';
@@ -78,7 +78,7 @@ const squareRoot = ([x, y]) => {
   const size = Math.hypot(x, y);
   return [Math.sqrt((size + x) / 2), (y < 0 ? -1 : 1) * Math.sqrt((size - x) / 2)];
 };
-const juliaParameter = ({ x, y, level }) => [x, y].map((value) => fromViewFixed(value) * 2 ** -Number(level));
+const juliaParameter = ({ x, y, level }) => [x, y].map((value) => fromViewFixedAt(value, level));
 function juliaFixedPoint(options) {
   const [x, y] = juliaParameter(options), [rootX, rootY] = squareRoot([1 - 4 * x, -4 * y]);
   return [(1 - rootX) / 2, -rootY / 2];

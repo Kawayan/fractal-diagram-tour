@@ -10,8 +10,8 @@ import { diagrams, initialClassicView, initialExhibitOptions } from '../src/diag
 import { palettes } from '../src/rendering/palettes.js';
 import { shortcuts } from '../src/ui/shortcuts.js';
 import { cameraOf, panView, screenOfPoint, zoomLevel } from '../src/view/camera.js';
-import { fromViewFixed } from '../src/view/classic-view.js';
-import { decodeSharedView } from '../src/view/shared-view.js';
+import { fromViewFixed, viewUnit } from '../src/view/classic-view.js';
+import { decodeSharedView, encodeSharedView } from '../src/view/shared-view.js';
 import { createAttempts } from './lib/attempts.mjs';
 import { openChrome } from './lib/chrome.mjs';
 import { contrast, difference, problemsOf, use } from './lib/page.mjs';
@@ -498,6 +498,20 @@ check('opens the Julia set of a point and returns', async (page) => {
   assert.deepEqual((await page.view()).camera, initialClassicView('mandelbrot'));
 });
 
+check('opens Julia highlights from a very deep Mandelbrot point', { reducedMotion: true }, async (page) => {
+  const level = 1100n;
+  await page.open(encodeSharedView('mandelbrot', 0, { x: -viewUnit << level, y: 0n, level, phase: 0 }));
+  await page.click('[data-action="julia-pick"]');
+  assert.match(await page.text('#lens span'), /−1\.00000000 \+ 0\.00000000i/);
+  await page.press('Enter');
+  await page.waitFor(`document.querySelector('#diagram-name').textContent === ${JSON.stringify(diagrams.julia.label)}`);
+  for (const index of [0, 2]) {
+    await page.click(`[data-highlight="${index}"]`);
+    await page.settled();
+    near(await page.zoom(), fromOpening('julia', diagrams.julia.highlights[index].zoom), 0.01);
+  }
+});
+
 check('previews the Julia set of a point', async (page) => {
   await page.open();
   const lens = () => page.evaluate(() => {
@@ -875,6 +889,56 @@ check('ends the grand tour when a setting takes over', async (page) => {
   const { center: [x, y] } = await page.box();
   await page.drag([x, y], [x + 60, y]);
   assert(await barHidden(page), 'A drag');
+});
+
+check('stops the camera with the grand tour and keeps a skip paused', async (page) => {
+  await page.open();
+  const click = (suffix) => page.evaluate((suffix) => document.querySelector('[data-action="grand-tour' + suffix + '"]').click(), suffix);
+  await click('');
+  await page.waitFor(() => Number(document.querySelector('#tape').getAttribute('aria-valuenow')) > 0.05);
+  await click('-stop');
+  const stopped = await page.zoom();
+  await page.sleep(600);
+  assert.equal(await page.zoom(), stopped);
+  await click('');
+  await click('-pause');
+  await click('-skip');
+  const paused = await page.zoom();
+  await page.sleep(2400);
+  assert.equal(await page.zoom(), paused);
+  assert.equal(await page.evaluate(() => document.querySelector('[data-action="grand-tour-pause"]').getAttribute('aria-label')), '続ける');
+  await click('-pause');
+  await page.waitFor(`Number(document.querySelector('#tape').getAttribute('aria-valuenow')) !== ${paused}`);
+  await click('-stop');
+});
+
+check('keeps the recent DLA particle in a saved picture after the highlight fades', async (page) => {
+  await page.open();
+  await page.pick('dla');
+  await page.evaluate(catchDownloads);
+  await page.evaluate(() => {
+    document.querySelector('#dla-recent').click();
+    document.querySelector('[data-action="dla-step"]').click();
+    document.querySelector('.tools [data-action="save"]').click();
+  });
+  await page.sleep(600);
+  for (let index = 0; index < 2; index++) {
+    if (index) await page.click('.tools [data-action="save"]');
+    await page.evaluate(() => document.querySelector('#save-sizes [value="screen"]').click());
+    await page.click('[data-action="save-picture"]');
+    await page.waitFor(`window.downloads.length > ${index}`);
+  }
+  const changed = await page.evaluate(async () => {
+    const [marked, plain] = await Promise.all(window.downloads.map(async ({ href }) => {
+      const image = await createImageBitmap(await (await fetch(href)).blob());
+      const { width, height } = image;
+      const context = new OffscreenCanvas(width, height).getContext('2d');
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, width, height).data;
+    }));
+    return marked.some((value, i) => value > plain[i] + 10);
+  });
+  assert(changed, 'The first PNG should show a brighter particle');
 });
 
 check('saves a cluster while it grows', async (page) => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagrams, initialExhibitOptions } from '../src/diagrams/diagram-catalog.js';
-import { fromViewFixed, toViewFixed, toViewFixedText, viewUnit } from '../src/view/classic-view.js';
+import { fromViewFixed, fromViewFixedAt, toViewFixed, toViewFixedText, viewUnit } from '../src/view/classic-view.js';
 
 test('decimal text becomes exact fixed point at any level', () => {
   assert.equal(toViewFixedText('1'), viewUnit);
@@ -57,5 +57,14 @@ test('the first Julia set turns around its focus exactly, and its highlights fol
     assert(!near(point, fixed), label);
     for (let index = 0; index < 3; index++) point = step(point);
     assert(near(point, fixed), label);
+  }
+});
+
+test('the lens converts deep coordinates without losing small components or their sign', () => {
+  for (const sign of [1n, -1n]) {
+    const one = sign * viewUnit;
+    assert.equal(fromViewFixedAt(one, -2n), Number(sign) * 4);
+    assert.equal(fromViewFixedAt(one << 1100n, 1100n), Number(sign));
+    assert.equal(fromViewFixedAt(one << 26n, 1100n), Number(sign) * Number.MIN_VALUE);
   }
 });

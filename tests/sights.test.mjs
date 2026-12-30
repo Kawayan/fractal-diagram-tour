@@ -53,3 +53,15 @@ test('detail is found where it is, and nowhere in a flat picture', () => {
   const both = findDetail(picture((x, y) => (x < 12 && y < 12) || (x >= 40 && x < 52 && y >= 30 && y < 42) ? 255 * ((x + y) & 1) : 20), width, height);
   assert(Math.hypot(...both) < 0.15, both);
 });
+
+test('Julia highlights stay at the same places when picked at extreme depths', () => {
+  const camera = cameraOf('julia', 1.2);
+  for (const { options } of diagrams.julia.presets) {
+    for (const level of [975n, 1100n, 65536n]) {
+      const deep = { x: options.x << level, y: options.y << level, level };
+      for (const sight of diagrams.julia.highlights) {
+        assert.deepEqual(sightTarget(sight, deep, camera), sightTarget(sight, options, camera));
+      }
+    }
+  }
+});
