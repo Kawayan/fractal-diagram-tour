@@ -7,9 +7,9 @@ export function countFlashes({ columns, rows, frames, times }) {
   function measure(red) {
     // Pair opposite transitions in the same cell before measuring their area.
     // Neighbors changing in opposite directions can therefore flash together.
-    const pairs = [times.map(() => []), times.map(() => [])];
+    const pairs = times.map(() => []);
     for (let cell = 0; cell < count; cell++) {
-      let low = Infinity, high = -Infinity, saturated = false, direction = 0, previous, parity = 0;
+      let low = Infinity, high = -Infinity, saturated = false, direction = 0, previous;
       const i = 3 * cell;
       for (let frame = 0; frame < frames.length; frame++) {
         const rgb = frames[frame], r = rgb[i], g = rgb[i + 1], b = rgb[i + 2];
@@ -27,16 +27,11 @@ export function countFlashes({ columns, rows, frames, times }) {
         direction = up ? 1 : -1;
         low = high = value;
         saturated = isRed;
-        if (previous !== undefined) {
-          pairs[parity][frame].push([cell, previous]);
-          parity = 1 - parity;
-        }
-        previous = times[frame];
+        if (previous !== undefined) pairs[frame].push([cell, previous]);
+        previous = frame;
       }
     }
-    // A rolling second can start on either half of a cycle. Count both
-    // alignments separately so no transition contributes to two flashes.
-    return Math.max(...pairs.map(peak));
+    return peak(pairs);
   }
 
   function peak(events) {
@@ -47,10 +42,11 @@ export function countFlashes({ columns, rows, frames, times }) {
     for (let y = 0; y <= rows - height; y++) {
       if (y % 6 && y !== rows - height) continue;
       for (let x = 0; x <= columns - width; x++) {
-        if (x % 6 === 0 || x === columns - width) blocks.push({ x, y, last: -Infinity, starts: [] });
+        if (x % 6 === 0 || x === columns - width) blocks.push({ x, y, history: [] });
       }
     }
-    const ended = new Float64Array(count).fill(-Infinity), began = new Float64Array(count);
+    const ended = new Float64Array(count).fill(-Infinity), began = new Uint32Array(count);
+    const area = new Uint32Array(times.length);
     let most = 0;
     for (const [frame, time] of times.entries()) {
       if (!events[frame].length) continue;
@@ -59,20 +55,33 @@ export function countFlashes({ columns, rows, frames, times }) {
         began[cell] = start;
       }
       for (const block of blocks) {
-        let area = 0, first = time;
+        let total = 0;
+        area.fill(0, 0, frame);
         for (let y = block.y; y < block.y + height; y++) {
           const end = y * columns + block.x + width;
           for (let i = end - width; i < end; i++) {
-            if (ended[i] <= block.last || time - ended[i] >= 50 || time - began[i] >= 1000) continue;
-            area++;
-            first = Math.min(first, began[i]);
+            if (time - ended[i] >= 50) continue;
+            area[began[i]]++;
           }
         }
-        if (area < width * height / 4) continue;
-        block.last = time;
-        block.starts = block.starts.filter((start) => time - start < 1000);
-        block.starts.push(first);
-        most = Math.max(most, block.starts.length);
+        // Take the latest start that still covers a quarter of the block.
+        // Earlier starts cannot fit more preceding flashes in the window.
+        let first = frame;
+        while (first > 0 && total < width * height / 4) total += area[--first];
+        if (total < width * height / 4 || time - times[first] >= 1000) continue;
+
+        // Keep the latest possible start for each chain length. Extend only
+        // chains ending strictly before this pair, so no edge counts twice.
+        const history = block.history;
+        const prior = history.findLast((entry) => entry.frame < first);
+        const starts = history.at(-1)?.starts.slice() ?? [];
+        starts[0] = Math.max(starts[0] ?? 0, first);
+        for (const [index, start] of (prior?.starts ?? []).entries()) {
+          if (time - times[start] >= 1000) break;
+          starts[index + 1] = Math.max(starts[index + 1] ?? 0, start);
+        }
+        history.push({ frame, starts });
+        most = Math.max(most, starts.length);
       }
     }
     return most;

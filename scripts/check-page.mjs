@@ -356,12 +356,27 @@ check('says so when a link cannot be read', async (page) => {
   assert.equal(await page.name(), diagrams.mandelbrot.label);
 });
 
+check('recovers from malformed stored preferences', async (page) => {
+  await page.open();
+  await page.evaluate(() => {
+    localStorage.setItem('fractal-explorer:hints', 'null');
+    localStorage.setItem('fractal-explorer:palette', '"constructor"');
+    localStorage.setItem('fractal-explorer:recent', '[{"toString":false}]');
+  });
+  await page.open();
+  assert.equal(await page.name(), diagrams.mandelbrot.label);
+  await page.pick('dragon');
+});
+
 check('shares a link to the present view', async (page) => {
   await page.open();
   await page.click('[data-action="in"]');
   await page.sleep(400);
+  await page.evaluate(() => history.replaceState(null, '', '?private=example' + location.hash));
   await page.click('.tools [data-action="share"]');
   const link = await page.evaluate(() => document.querySelector('#share-link input').value);
+  assert.equal(new URL(link).search, '');
+  assert.equal(await page.evaluate(() => location.search), '?private=example');
   const shared = decodeSharedView(new URL(link).hash, diagrams, palettes.length);
   assert.equal(shared.diagram, 'mandelbrot');
   near(fromOpening('mandelbrot', zoomLevel(shared.camera)), 0.5, 0.001);
@@ -409,6 +424,27 @@ check('saves the picture in every size, with a caption if wanted', async (page) 
   assert.deepEqual([phone.width, phone.height], [1290, 2796], 'The caption belongs to the chosen size');
   assert(!await page.evaluate(() => document.querySelector('dialog[open]')));
   assert.match(await page.text('#notice'), /PNG/);
+});
+
+check('a 4K export finishes during DLA playback with one raster worker', async (page) => {
+  const hardwareConcurrency = await page.evaluate(() => navigator.hardwareConcurrency);
+  await page.cdp('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: 2 });
+  try {
+    await page.open();
+    await page.pick('dla');
+    await page.evaluate(catchDownloads);
+    await page.click('[data-action="dla-play"]');
+    await page.click('.tools [data-action="save"]');
+    await page.evaluate(() => document.querySelector('#save-sizes [value="uhd"]').click());
+    await page.click('[data-action="save-picture"]');
+    await page.waitFor(() => window.downloads.length === 1, { timeout: 25000, message: '4K export during playback' });
+    const { type, width, height } = await page.evaluate(() => window.downloads[0]);
+    assert.deepEqual([type, width, height], ['image/png', 3840, 2160]);
+    const particles = await page.evaluate(() => document.querySelector('#dla-timeline').valueAsNumber);
+    await page.waitFor(`document.querySelector('#dla-timeline').valueAsNumber > ${particles}`);
+  } finally {
+    await page.cdp('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency });
+  }
 });
 
 check('saves patterns, solids and computed pictures', async (page) => {
@@ -496,6 +532,17 @@ check('opens the Julia set of a point and returns', async (page) => {
   await page.click('[data-action="julia-back"]');
   await page.settled();
   assert.deepEqual((await page.view()).camera, initialClassicView('mandelbrot'));
+});
+
+check('a new Julia link forgets the origin of a previous point pick', async (page) => {
+  await page.open();
+  await page.click('[data-action="julia-pick"]');
+  await page.press('Enter');
+  await page.waitFor(() => document.querySelector('[data-action="julia-back"]') !== null);
+  await page.view();
+  await page.evaluate(() => { location.hash = location.hash.replace(/cx=[^&]*/, 'cx=0'); });
+  await page.waitFor(() => !document.querySelector('[data-action="julia-back"]'));
+  assert.equal((await page.view()).options.x, 0n);
 });
 
 check('opens Julia highlights from a very deep Mandelbrot point', { reducedMotion: true }, async (page) => {
@@ -637,6 +684,25 @@ check('draws patterns without WebGL', { args: ['--disable-3d-apis'] }, async (pa
   page.problems.length = 0;
 });
 
+check('space pauses and resumes simultaneous zoom and curve playback', async (page) => {
+  await page.open();
+  await page.pick('dragon');
+  await page.click('[data-action="path-play"]');
+  await page.click('.motion [data-action="auto"]');
+  await page.waitFor(() => document.querySelector('#path-progress').valueAsNumber > 5);
+  await page.evaluate(() => document.querySelector('#view').focus());
+  await page.press(' ');
+  await page.sleep(100);
+  const progress = () => page.evaluate(() => document.querySelector('#path-progress').valueAsNumber);
+  const paused = await progress(), zoom = await page.zoom();
+  await page.sleep(400);
+  assert.equal(await progress(), paused);
+  assert.equal(await page.zoom(), zoom);
+  await page.press(' ');
+  await page.waitFor(`document.querySelector('#path-progress').valueAsNumber > ${paused}`);
+  await page.waitFor(`Number(document.querySelector('#tape').ariaValueNow) > ${zoom}`);
+});
+
 check('plays the drawing of a curve and the growth of a cluster', async (page) => {
   await page.open();
   await page.pick('dragon');
@@ -748,6 +814,18 @@ check('works with fingers: drag, pinch, tap twice', { form: 'phone' }, async (pa
   await page.touch('touchEnd');
   await page.sleep(300);
   near(await page.zoom(), Math.log2(240 / 80), 0.2, 'the pinch');
+  // Each finger moves less than the tap threshold per event. Doubling
+  // the spread must still add a whole zoom level.
+  const beforeSlowPinch = await page.zoom();
+  await page.touch('touchStart', [x - 40, y], [x + 40, y]);
+  for (let radius = 42; radius <= 80; radius += 2) {
+    await page.touch('touchMove', [x - radius, y], [x + radius, y]);
+    await page.sleep(20);
+  }
+  await page.sleep(120);
+  await page.touch('touchEnd');
+  await page.settled();
+  near(await page.zoom(), beforeSlowPinch + 1, 0.05, 'the slow pinch');
   const pinched = await page.zoom();
   await page.taps(2, [x, y]);
   await page.sleep(500);

@@ -164,6 +164,20 @@ function describeLargest(out, at, px, py, step) {
   return true;
 }
 
+// λ = 1 - √(1 - 4c), λ' = 2 / (1 - λ). Rationalize the subtraction
+// near zero and use 2 Re(√z) Im(√z) = Im(z) near the real axis.
+export function describeCardioid(out, at, px, py, step) {
+  const x = 1 - 4 * px, y = -4 * py, length = Math.hypot(x, y);
+  const real = Math.sqrt((length + x) / 2);
+  const imaginary = real ? -2 * py / real : Math.sign(y) * Math.sqrt((length - x) / 2);
+  const divisor = 1 + 2 * real + length;
+  out[at] = 4 * (px * (1 + real) + py * imaginary) / divisor;
+  out[at + 1] = -imaginary;
+  out[at + 2] = 2 * step * real / length;
+  out[at + 3] = -2 * step * imaginary / length;
+  return inside;
+}
+
 // λ = 4 (c + 1). The coordinates are relative to the center of the disc.
 export function describePeriodTwo(out, at, x, y, step) {
   out[at] = 4 * x;

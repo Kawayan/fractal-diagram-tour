@@ -94,12 +94,13 @@ async function work() {
       await page.evaluate(() => document.querySelector('.motion [data-action="reset"]').click());
       await page.sleep(1300);
       await page.settled();
-      await page.evaluate((speed) => {
+      const actual = await page.evaluate((speed) => {
         const input = document.querySelector('#auto-speed');
         input.value = String(Math.log10(speed));
         input.dispatchEvent(new Event('input', { bubbles: true }));
         window.startSampling();
         document.querySelector('.motion [data-action="auto"]').click();
+        return Number((10 ** input.valueAsNumber).toPrecision(3));
       }, speed);
       await page.sleep(1000 * Number(options.seconds));
       const { general, red, frames, framesPerSecond } = await page.evaluate(() => {
@@ -107,9 +108,9 @@ async function work() {
         if (button.getAttribute('aria-pressed') === 'true') button.click();
         return window.countFlashes();
       });
-      results.push(`${String(speed).padStart(4)}×: general ${general}, red ${red} (${framesPerSecond} fps)`);
-      if (Math.max(general, red) > allowed) over.push(`${entry} at ${speed}×`);
-      if (frames < 10) problems.push(`${entry} at ${speed}× drew only ${frames} frames`);
+      results.push(`${String(actual).padStart(4)}×: general ${general}, red ${red} (${framesPerSecond} fps)`);
+      if (Math.max(general, red) > allowed) over.push(`${entry} at ${actual}×`);
+      if (frames < 10) problems.push(`${entry} at ${actual}× drew only ${frames} frames`);
     }
     console.log(`${entry.padEnd(wide)}  ${results.join('   ')}`);
   }

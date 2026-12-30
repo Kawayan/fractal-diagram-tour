@@ -80,3 +80,28 @@ test('a frame touching the period-two boundary still follows orbits', async () =
   const job = { name: 'mandelbrot', view, scale: 3, width: 5, height: 3 };
   assert.equal(await preparePicture(job, () => false), undefined);
 });
+
+test('the central cardioid retains tiny complex multipliers without orbit work', async () => {
+  for (const level of [18n, 300n, 1100n]) {
+    const view = { x: 0n, y: 0n, level, phase: 0 };
+    const job = { name: 'mandelbrot', view, scale: 3, width: 5, height: 3 };
+    const { follow, limit } = await preparePicture(job, () => assert.fail('unexpected orbit work'));
+    assert.equal(limit, 0);
+    const fates = new Uint8Array(2), values = new Float64Array(8);
+    follow([2, 3], [1, 0], 0, 2, fates, values);
+    const step = 2 ** -Number(level);
+    assert.deepEqual([...fates], [inside, inside]);
+    const [x, y, dx, dy, a, b, u, v] = values;
+    assert.deepEqual([x, y, dx, dy], [0, 0, 2 * step, 0]);
+    const near = (value) => assert(Math.abs(value - 2 * step) <= 1e-14 * step);
+    near(a - (a * a - b * b) / 2);
+    near(b - a * b);
+    near(u * (1 - a) + v * b);
+    assert(Math.abs(v * (1 - a) - u * b) <= 1e-14 * step);
+  }
+});
+
+test('a frame reaching the cardioid cusp still follows orbits', async () => {
+  const view = { x: toViewFixed(0.25) << level, y: 0n, level, phase: 0 };
+  assert.equal(await preparePicture({ name: 'mandelbrot', view, scale: 3, width: 5, height: 3 }, () => false), undefined);
+});
