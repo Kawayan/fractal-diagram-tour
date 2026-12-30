@@ -51,6 +51,8 @@ export function decodeSharedView(hash, diagramCatalog, paletteCount) {
     if (!parts.every((value) => /^-?\d+$/.test(value))) return;
     const [cx, cy, cl] = parts.map(BigInt);
     if (cl < classicMinLevel || cl > 65536n) return;
+    const limit = viewUnit << (cl + 32n);
+    if ([cx, cy].some((value) => value > limit || value < -limit)) return;
     shared.options = { x: cx, y: cy, level: cl };
   }
   if (exhibit.options) {

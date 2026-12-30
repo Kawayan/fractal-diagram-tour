@@ -1,8 +1,8 @@
-import { viewUnit } from '../../view/classic-view.js';
+import { fromViewFixedAt, viewUnit } from '../../view/classic-view.js';
 import { createDeepFollower } from './deep-orbits.js';
 import { createDomeFollower } from './julia-domes.js';
 import { createSkips } from './orbit-skips.js';
-import { bailoutFor, createShallowFollower, escaped, findTrap, roughest, undecided } from './point-orbits.js';
+import { bailoutFor, createShallowFollower, describePeriodTwo, escaped, findTrap, roughest, undecided } from './point-orbits.js';
 import { createKernelFollower } from './quadratic-kernel.js';
 import { createOrbit } from './reference-orbit.js';
 import { shallowViewport } from './viewport.js';
@@ -99,6 +99,21 @@ function chooseFollower({ name, view, scale, width, height, options }, { julia, 
   return { followUpTo, describeInside };
 }
 
+// If the entire frame is in the period-two disc, its multiplier is known
+// without following any orbits. Subtract the center before rounding to doubles.
+function periodTwoPicture({ view, scale, width, height }) {
+  const x = fromViewFixedAt(view.x + (viewUnit << view.level), view.level);
+  const y = fromViewFixedAt(view.y, view.level);
+  const step = scale / height * 2 ** -Number(view.level);
+  // Include the edges of the outermost pixels and leave the boundary to
+  // the ordinary deep follower when the distance rounds to the radius.
+  const farthest = Math.hypot(Math.abs(x) + width * step / 2, Math.abs(y) + height * step / 2);
+  if (farthest >= 0.25 - Number.EPSILON) return;
+  const follow = inBatches((column, row, out, at) => describePeriodTwo(out, at,
+    x + (column - (width - 1) / 2) * step, y - (row - (height - 1) / 2) * step, step));
+  return { limit: 0, follow, settles: false };
+}
+
 // Prepares a picture. Returns { limit, follow, describeInside, settles }, or nothing once
 // pause() says that the picture is no longer wanted. See createKernelFollower() for follow(), and
 // chooseFollower() for describeInside(), which there is for some Julia sets only. `settles`
@@ -108,6 +123,10 @@ function chooseFollower({ name, view, scale, width, height, options }, { julia, 
 // grid is left undecided, or no more of them get decided by doubling it.
 export async function preparePicture(job, pause, kernel) {
   const { name, options, width, height } = job, julia = name === 'julia';
+  if (!julia && job.view.level >= deepLevel) {
+    const disc = periodTwoPicture(job);
+    if (disc) return disc;
+  }
   const [cx, cy] = julia ? toFixed(options, 64).map((value) => toDouble(value, 64)) : [0, 0];
   const trap = julia ? findTrap(cx, cy) : undefined;
   const { followUpTo, describeInside } = chooseFollower(job, { julia, cx, cy, trap }, kernel, pause);

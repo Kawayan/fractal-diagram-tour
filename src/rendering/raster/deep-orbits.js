@@ -64,8 +64,10 @@ export function createDeepFollower({ julia, level, step, left, top }, main, crit
       index = 0;
       record = noMore;
     }
-    const linear = exponent + s + 1, square = 2 * s, next = Math.max(linear, square, spacing ? depth : -Infinity);
-    const p = powerOfTwo(linear - next), q = powerOfTwo(square - next), r = spacing ? powerOfTwo(depth - next) : 0;
+    // Newton's method holds c fixed (spacing = 0), but c still differs
+    // from the reference by (ox, oy). Only Julia orbits have no offset.
+    const linear = exponent + s + 1, square = 2 * s, next = Math.max(linear, square, julia ? -Infinity : depth);
+    const p = powerOfTwo(linear - next), q = powerOfTwo(square - next), r = julia ? 0 : powerOfTwo(depth - next);
     const nextVx = p * (zx * vx - zy * vy) + 2 * q * (dx * vx - dy * vy) + r * spacing;
     vy = p * (zx * vy + zy * vx) + 2 * q * (dx * vy + dy * vx);
     vx = nextVx;

@@ -160,12 +160,17 @@ function describeLargest(out, at, px, py, step) {
     return true;
   }
   if ((px + 1) ** 2 + py * py > 0.0625) return false;
-  // λ = 4 (c + 1).
-  out[at] = 4 * (px + 1);
-  out[at + 1] = 4 * py;
+  describePeriodTwo(out, at, px + 1, py, step);
+  return true;
+}
+
+// λ = 4 (c + 1). The coordinates are relative to the center of the disc.
+export function describePeriodTwo(out, at, x, y, step) {
+  out[at] = 4 * x;
+  out[at + 1] = 4 * y;
   out[at + 2] = 4 * step;
   out[at + 3] = 0;
-  return true;
+  return inside;
 }
 
 // Returns a function (column, row, out, at) that follows the point at a place of the picture.

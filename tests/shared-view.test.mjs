@@ -29,6 +29,7 @@ test('a Julia link preserves the original fixed-point parameter separately from 
   const options = { x: -(3n << 495n) + 1n, y: 17n, level: 500n };
   const hash = encodeSharedView('julia', 2, camera, options);
   assert.deepEqual(decodeSharedView(hash, diagrams, palettes.length), { diagram: 'julia', palette: 2, camera, options });
+  assert.equal(decodeSharedView(hash.replace('cl=500', 'cl=0'), diagrams, palettes.length), undefined);
   assert.equal(decodeSharedView(hash.replace('cl=500', 'cl=999999'), diagrams, palettes.length), undefined);
 });
 

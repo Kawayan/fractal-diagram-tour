@@ -27,7 +27,7 @@ import { applyTheme } from './ui/theme.js';
 import { keepAwake } from './ui/wake-lock.js';
 import { createAddress } from './view/address.js';
 import { panView, zoomLevel } from './view/camera.js';
-import { fromViewFixed } from './view/classic-view.js';
+import { fromViewFixedAt } from './view/classic-view.js';
 import { findDetail } from './view/detail.js';
 import { dlaComparing, dlaPanels } from './view/dla-layout.js';
 import { setupGestures } from './view/gestures.js';
@@ -220,7 +220,7 @@ function explore() {
     notify,
     describe: () => ({
       name, title: diagrams[name].label, subtitle: diagrams[name].english, note: magnification(zoomLevel(pilot.view), zoomLevel(initialClassicView(name))),
-      view: pilot.view, palette, options: controls.options && { ...controls.options }, width, height,
+      view: pilot.view, palette, options: controls.options && { ...controls.renderOptions }, width, height,
       failed: picture.failed,
     }),
   });
@@ -242,6 +242,8 @@ function explore() {
       const other = diagram !== name;
       if (other) select(diagram);
       visitSight(index, { delay: other && !reducedMotion() ? introduction : 0 });
+      // Skipping replaces the motion after onChange has paused the old one.
+      if (grandTour.paused) pilot.setPaused(true);
       // Where nothing can be drawn there is no way to travel either.
       if (picture.failed) grandTour.arrived();
     },
@@ -442,8 +444,8 @@ function explore() {
   // The exhibit that belongs to a point of the stage: the Julia set of a point of the
   // Mandelbrot set, or the limit set of the group at a point of the Maskit slice, inside of it.
   function exhibitAt([x, y]) {
-    const { x: cx, y: cy, level } = panView(pilot.view, pilot.camera, x, y), scale = 2 ** Number(level);
-    const re = fromViewFixed(cx) / scale, im = fromViewFixed(cy) / scale;
+    const { x: cx, y: cy, level } = panView(pilot.view, pilot.camera, x, y);
+    const re = fromViewFixedAt(cx, level), im = fromViewFixedAt(cy, level);
     const digits = Math.min(8, Math.max(3, Math.ceil(2.6 + 0.3 * zoomLevel(pilot.view))));
     if (name === 'mandelbrot') return { name: 'julia', options: { x: cx, y: cy, level }, text: `c = ${complex(re, im, digits)}` };
     const mu = [re, im + maskitCenter];
@@ -565,6 +567,7 @@ function explore() {
     button.setAttribute('aria-pressed', String(active));
     keepAwake(active && !paused);
     const focused = bar.contains(document.activeElement);
+    if (!active && pilot.motion === 'tour') pilot.stop();
     bar.hidden = !active;
     if (focused && !active) focusOn(button, action('more'), surface);
     if (active) {
